@@ -57,8 +57,9 @@ export class Renderizador {
     this.perfil = perfil;
     this.webgl.shadowMap.enabled = perfil.sombras;
     const quierePost = perfil.postproceso && this.soportaHDR();
-    if (quierePost && !this.post) this.post = new PostProceso(perfil.muestrasMSAA);
-    if (quierePost && this.post) this.post.fijarMuestras(perfil.muestrasMSAA);
+    const opciones = { muestras: perfil.muestrasMSAA, bloom: perfil.bloom, ssao: perfil.ssao };
+    if (quierePost && !this.post) this.post = new PostProceso(opciones);
+    if (quierePost && this.post) this.post.fijarOpciones(opciones);
     if (!quierePost && this.post) {
       this.post.liberar();
       this.post = null;

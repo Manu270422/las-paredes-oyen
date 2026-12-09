@@ -23,6 +23,8 @@ const PRESETS: Record<TipoReverb, PresetReverb> = {
   ducto: { duracion: 2.3, amortiguacion: 0.3, mezcla: 0.5, metalico: true },
   // Colchones en las paredes: casi no hay eco. Mis pasos suenan secos, pegados, como dentro de una almohada.
   acolchado: { duracion: 0.22, amortiguacion: 0.95, mezcla: 0.04 },
+  // La calle (C4): al aire libre casi no hay cola; solo el rebote corto de las fachadas mojadas.
+  exterior: { duracion: 0.9, amortiguacion: 0.8, mezcla: 0.07 },
 };
 
 function crearImpulso(contexto: BaseAudioContext, preset: PresetReverb): AudioBuffer {

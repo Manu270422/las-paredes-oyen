@@ -14,6 +14,9 @@ import { IndicadorInteraccion } from './IndicadorInteraccion';
 import { EstadoJugadorHUD } from './EstadoJugadorHUD';
 import { MedidorGrabacion } from './MedidorGrabacion';
 import { ContadorFps } from './ContadorFps';
+import { SistemaDialogo } from '../../voz/SistemaDialogo';
+import { crearMotorVoz } from '../../voz/MotorVoz';
+import { t } from '../../i18n/Idioma';
 
 export interface EstadoHUD {
   interaccion: string | null;
@@ -38,6 +41,8 @@ export class HUD {
   /** ¿Lo que suena en (x, z) me llega? El juego lo fija con el piso armado (un cuarto acolchado aísla). */
   oyeDesde: (x: number, z: number) => boolean = () => true;
   private readonly subtitulos = new Subtitulos();
+  /** Las líneas del guion: subtítulo traducido y, si tienen voz, la voz sintetizada (también para la intro). */
+  readonly dialogo: SistemaDialogo;
   private readonly objetivo = new AvisoObjetivo();
   private readonly tarjeta = new TarjetaLugar();
   /** La tarjeta de capítulo vive DENTRO del fundido: solo se ve mientras la pantalla está a negro. */
@@ -61,6 +66,7 @@ export class HUD {
     private readonly dificultad: () => ValoresDificultad,
   ) {
     this.pistas = new Pistas(modo);
+    this.dialogo = new SistemaDialogo(bus, ajustes, this.subtitulos, crearMotorVoz());
     this.elemento = document.createElement('div');
     this.elemento.className = 'hud hud--oculto';
     this.fundido = document.createElement('div');
@@ -86,15 +92,10 @@ export class HUD {
       this.avisoRaton,
     );
 
-    bus.on('subtitulo', (s) => {
-      const efecto = s.tipo === 'efecto';
-      const permitido = efecto ? this.ajustes.valores.subtitulos || this.ajustes.valores.subtitulosEfectos : this.ajustes.valores.subtitulos;
-      if (permitido) this.subtitulos.mostrar(s.texto, s.duracion ?? 3, efecto);
-    });
     bus.on('sonido-relevante', (s) => {
       // Lo que no me llega (un cuarto acolchado lo aísla) tampoco sale escrito: los subtítulos no oyen más que yo.
       if (!this.ajustes.valores.subtitulosEfectos || !s.descripcion || !this.oyeDesde(s.x, s.z)) return;
-      this.subtitulos.mostrar(`[${s.descripcion} ${direccion(s.x, s.z)}]`, 2.6, true);
+      this.subtitulos.mostrar(`[${t(s.descripcion)} ${direccion(s.x, s.z)}]`, 2.6, true);
     });
     bus.on('objetivo', (o) => this.objetivo.mostrar(o.texto, o.nuevo));
     bus.on('tarjeta', (t) => (t.estilo === 'capitulo' ? this.capitulo : this.tarjeta).mostrar(t.titulo, t.subtitulo, t.estilo));
@@ -107,7 +108,20 @@ export class HUD {
     this.elemento.classList.toggle('hud--oculto', !visible);
   }
 
+  /** Modo cine (la introducción): del HUD solo se ven los subtítulos. */
+  modoCine(activo: boolean): void {
+    this.elemento.classList.toggle('hud--cine', activo);
+    if (activo) this.elemento.classList.remove('hud--oculto');
+    else this.elemento.classList.add('hud--oculto');
+  }
+
+  /** El audio del juego: los subtítulos van con su reloj y la voz se calla cuando se suspende. */
+  conectarAudio(contexto: BaseAudioContext): void {
+    this.dialogo.conectarAudio(contexto);
+  }
+
   limpiar(): void {
+    this.dialogo.callar();
     this.subtitulos.limpiar();
     this.objetivo.ocultar();
     this.tarjeta.ocultar();

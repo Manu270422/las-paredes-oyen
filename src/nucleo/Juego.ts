@@ -5,9 +5,11 @@
 import { Color, FogExp2, HemisphereLight, Scene } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import { GestorAjustes } from '../config/Ajustes';
-import { PERFILES, type NivelCalidad, type PerfilCalidad } from '../config/PerfilesCalidad';
+import type { PerfilCalidad } from '../config/PerfilesCalidad';
 import { DIFICULTAD_POR_DEFECTO, puntoDeControlDe, TABLA_DIFICULTAD, type IdDificultad } from '../config/Dificultad';
-import { detectarDispositivo, sugerirCalidad } from '../plataforma/DetectorDispositivo';
+import { detectarDispositivo } from '../plataforma/DetectorDispositivo';
+import { GestorCalidad } from '../render/GestorCalidad';
+import { PolvoAmbiente } from '../render/PolvoAmbiente';
 import { GestorPantalla } from '../plataforma/GestorPantalla';
 import { GestorEntrada } from '../entrada/GestorEntrada';
 import { soloMirada } from '../entrada/AccionesEntrada';
@@ -46,12 +48,14 @@ import { SecuenciaMuerte, type SalidaMuerte } from './SecuenciaMuerte';
 import { ViajeEscalera } from './ViajeEscalera';
 import { FinDePiso } from './FinDePiso';
 import { FondoMenu } from './FondoMenu';
+import { Introduccion } from './Introduccion';
+import { conectarNavegador } from './EventosNavegador';
 import { DificultadPartida } from './DificultadPartida';
 import { mostrarSusto } from './Susto';
 import type { ContextoJuego } from './ContextoJuego';
 
 /** 'viaje': voy por una escalera a otro piso (a oscuras, unos segundos, sin poder moverme). */
-type EstadoApp = 'cargando' | 'inicio' | 'menu' | 'jugando' | 'pausa' | 'documento' | 'muerte' | 'fin' | 'viaje';
+type EstadoApp = 'cargando' | 'inicio' | 'intro' | 'menu' | 'jugando' | 'pausa' | 'documento' | 'muerte' | 'fin' | 'viaje';
 
 /** Cómo empiezo a jugar: una partida nueva, continuar la guardada o reintentar tras morir. */
 type OrigenPartida = 'nueva' | 'continuar' | 'reintento';
@@ -73,12 +77,18 @@ export class Juego {
   /** Mejores marcas y totales del jugador: sobrevive a todas las partidas. */
   private readonly perfilGuardado = new Perfil();
   private readonly escena = new Scene();
+  /** El gestor dinámico de rendimiento: el perfil gráfico y la autodetección por FPS. */
+  private readonly calidad = new GestorCalidad(this.ajustes, this.dispositivo);
+  /** El polvo que flota en el haz de la linterna (la cantidad la pone el perfil). */
+  private readonly polvo = new PolvoAmbiente(this.escena);
   private readonly interaccion = new SistemaInteraccion();
   /** Telemetría local de playtesting: escucha el bus, no toca la lógica de nadie. */
   private readonly telemetria = new Telemetria(this.bus, this.ajustes);
   private readonly muerte = new SecuenciaMuerte();
   /** El menú se dibuja sobre el pasillo real: cámara que respira y, a veces, algo al fondo. */
   private readonly fondoMenu = new FondoMenu();
+  /** La introducción de cine: la primera vez sale sola antes del menú (después, desde el menú). */
+  private readonly intro = new Introduccion();
   /** Lo que la secuencia de muerte le pide al juego. */
   private readonly salidaMuerte: SalidaMuerte = {
     fundir: (aNegro, segundos) => this.ui.hud.fundir(aNegro, segundos),
@@ -175,7 +185,7 @@ export class Juego {
   // ---------------------------------------------------------------------------
   async arrancar(): Promise<void> {
     aplicarParametroTelemetria(this.ajustes);
-    this.perfil = PERFILES[this.calidadElegida()];
+    this.perfil = this.calidad.perfil;
     this.renderizador = new Renderizador(this.lienzo, this.perfil);
     Object.assign(this.renderizador, { brillo: this.ajustes.valores.brillo, reducirDestellos: this.ajustes.valores.reducirDestellos });
     this.entrada = new GestorEntrada(this.lienzo, this.raizUI, this.ajustes, this.dispositivo.esTactil);
@@ -196,6 +206,7 @@ export class Juego {
         // En Pesadilla no hay punto de control: reintentar es una partida nueva (sin tocar la guardada).
         reiniciarPunto: () => (this.guardado.sinGuardado ? this.nuevaPartida(this.dificultadPartida.actual, 'reintento') : this.comenzar(this.guardado.cargar(), 'reintento')),
         salirAlMenu: () => this.salirAlMenu(),
+        verIntro: () => this.verIntro(),
         objetivo: () => this.progreso.objetivoActual()?.texto ?? null,
         documentosLeidos: () => this.progreso.documentosLeidos,
         sonar: (tipo) => this.audio?.reproducir('ui', { bus: 'interfaz', volumen: tipo === 'pasar' ? 0.25 : 0.5, tono: tipo === 'volver' ? 0.8 : 1 }),
@@ -219,6 +230,7 @@ export class Juego {
     // 1) Sonidos (0% → 30%).
     this.audio = new MotorAudio(this.perfil.audioHRTF);
     this.audio.aplicarVolumenes(this.ajustes.valores);
+    this.ui.hud.conectarAudio(this.audio.contexto);
     await this.audio.generarSonidos((p) => this.ui.carga.fijarProgreso(p * 0.3));
 
     // 2) Texturas y materiales (30% → 85%).
@@ -234,7 +246,7 @@ export class Juego {
     for (const p of PISOS) if (p.id !== this.piso.id) precalentarPiso(p, this.materiales.detalle);
     this.ui.carga.fijarProgreso(1);
 
-    this.bucle = new BucleJuego((dt) => this.fotograma(dt));
+    this.bucle = new BucleJuego((dt) => this.fotograma(dt), (dt, dtReal) => this.dibujar(dt, dtReal));
     this.bucle.iniciar();
     // Solo en desarrollo: expongo el juego en la consola para depurar (window.__juego).
     if (import.meta.env.DEV) (window as unknown as { __juego: unknown }).__juego = this;
@@ -247,12 +259,19 @@ export class Juego {
     await this.audio.reanudar();
     this.ambiente.iniciar();
     if (this.dispositivo.esTactil) void this.pantalla.entrarPantallaCompleta();
-    this.irAlMenu();
+    if (this.intro.saleSola(this.ajustes.valores.introVista)) this.verIntro();
+    else this.irAlMenu();
   }
 
-  private calidadElegida(): NivelCalidad {
-    const elegida = this.ajustes.valores.calidad;
-    return elegida === 'auto' ? sugerirCalidad(this.dispositivo) : elegida;
+  /** Un perfil gráfico nuevo (lo eligió el jugador o lo bajó la autodetección): se aplica a todo lo que depende de él. */
+  private aplicarPerfil(perfil: PerfilCalidad): void {
+    this.perfil = perfil;
+    this.renderizador.aplicarPerfil(perfil);
+    this.linterna.aplicarPerfil(perfil);
+    this.audio.fijarHRTF(perfil.audioHRTF);
+    this.materiales.marcarParaRecompilar();
+    this.polvo.fijarCantidad(perfil.particulas);
+    this.redimensionar();
   }
 
   private construirMundo(): void {
@@ -264,6 +283,7 @@ export class Juego {
 
     this.escena.add(this.jugador.camara);
     this.linterna = new Linterna(this.escena, this.perfil, crearCookieLinterna());
+    this.polvo.fijarCantidad(this.perfil.particulas);
     this.grabadora = new Grabadora(this.escena);
     this.nivel = this.crearNivel(this.piso);
     this.entidad = new Entidad(this.escena, this.nivel.rejilla);
@@ -368,30 +388,14 @@ export class Juego {
     });
     this.perfilGuardado.conectar(this.bus);
 
-    this.pantalla.alCambiar(() => this.redimensionar());
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) this.pausar();
-    });
-    // Si el navegador suelta el ratón (Esc) mientras juego con teclado, pauso.
-    document.addEventListener('pointerlockchange', () => {
-      if (!this.entrada.teclado.bloqueado && this.estado === 'jugando' && this.entrada.modo === 'teclado') this.pausar();
-    });
-    this.lienzo.addEventListener('click', () => {
-      if (this.estado === 'jugando' && this.entrada.modo === 'teclado') this.entrada.teclado.pedirBloqueo();
-    });
+    const { lienzo, entrada, pantalla } = this;
+    conectarNavegador({ lienzo, entrada, pantalla, jugando: () => this.estado === 'jugando', pausar: () => this.pausar(), redimensionar: () => this.redimensionar() });
 
-    this.ajustes.suscribir((valores, clave) => {
+    this.ajustes.suscribir((valores) => {
       this.audio.aplicarVolumenes(valores);
       Object.assign(this.renderizador, { brillo: valores.brillo, reducirDestellos: valores.reducirDestellos });
-      if (clave === 'calidad' || clave === null) {
-        this.perfil = PERFILES[this.calidadElegida()];
-        this.renderizador.aplicarPerfil(this.perfil);
-        this.linterna.aplicarPerfil(this.perfil);
-        this.audio.fijarHRTF(this.perfil.audioHRTF);
-        this.materiales.marcarParaRecompilar();
-        this.redimensionar();
-      }
     });
+    this.calidad.alCambiar = (perfil) => this.aplicarPerfil(perfil);
   }
 
   private redimensionar(): void {
@@ -416,6 +420,16 @@ export class Juego {
     this.entrada.fijarEnJuego(false);
     this.ui.hud.fundir(false, 0.8);
     this.ui.mostrarMenu();
+  }
+
+  private verIntro(): void {
+    this.estado = 'intro';
+    this.ui.cerrarTodo();
+    this.fondoMenu.preparar(this.ctx);
+    this.intro.empezar(this.ctx, this.raizUI, this.ui.hud, () => {
+      this.fondoMenu.preparar(this.ctx);
+      this.irAlMenu();
+    });
   }
 
   private nuevaPartida(dificultad: IdDificultad, origen: OrigenPartida = 'nueva'): void {
@@ -444,7 +458,7 @@ export class Juego {
     this.telemetria.empezarPartida(origen === 'reintento', this.ctx, this.puntoControl, {
       entrada: this.entrada.modo,
       tactil: this.dispositivo.esTactil,
-      calidad: this.calidadElegida(),
+      calidad: this.calidad.nivel,
       aspecto: Math.round((ancho / Math.max(1, alto)) * 100) / 100,
       hrtf: this.perfil.audioHRTF,
       dificultad: this.dificultadPartida.actual,
@@ -599,6 +613,9 @@ export class Juego {
         }
         this.muerte.actualizar(dt, this.ctx, this.salidaMuerte);
         break;
+      case 'intro':
+        this.intro.actualizar(dt, this.ctx);
+        break;
       case 'menu':
       case 'inicio':
         this.fondoMenu.actualizar(dt, this.ctx, this.estado === 'menu');
@@ -618,10 +635,16 @@ export class Juego {
       case 'cargando':
         break;
     }
+  }
+
+  /** Una vez por fotograma, después de simular (los pasos que hicieran falta para ir al tiempo real). */
+  private dibujar(dt: number, dtReal: number): void {
     if (this.estado === 'cargando') return;
     const enJuego = this.estado === 'jugando' || this.estado === 'muerte' || this.estado === 'viaje';
     this.efectosPantalla.actualizar(dt, this.renderizador.efectos, enJuego, this.ctx);
-    this.renderizador.dibujar(this.escena, this.jugador.camara, dt, this.bucle.dtReal);
+    this.polvo.actualizar(dt, this.jugador.camara, this.linterna.luz, this.linterna.factor, this.lienzo.height);
+    this.calidad.medir(dtReal, this.estado === 'jugando', this.renderizador.resolucionDinamica);
+    this.renderizador.dibujar(this.escena, this.jugador.camara, dt, dtReal);
   }
 
   private navegarMenus(dt: number): void {

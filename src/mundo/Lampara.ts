@@ -16,7 +16,8 @@ import {
 } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { DefLampara, EstadoLampara, TipoLampara } from './datos/TiposMapa';
-import { aleatorio } from '../utilidades/Matematicas';
+import { aleatorio, GRADOS } from '../utilidades/Matematicas';
+import { BRAZO_FAROL, modeloFarol } from './ModeloExterior';
 
 export class Lampara {
   readonly id: string;
@@ -26,6 +27,8 @@ export class Lampara {
   readonly objeto = new Group();
   readonly color: Color;
   readonly intensidad: number;
+  /** Dónde está el pie del poste (solo un farol): ahí choca y ahí se llega. */
+  readonly pie: { readonly x: number; readonly z: number } | null;
   estado: EstadoLampara;
   /** Brillo actual entre 0 y 1 (incluye parpadeo). */
   factor = 0;
@@ -43,11 +46,12 @@ export class Lampara {
     this.tipo = def.tipo;
     this.estado = def.estado;
     this.estadoInicial = def.estado;
-    this.color = new Color(def.color ?? (def.tipo === 'tubo' ? 0xdfeee6 : 0xffd9a8));
+    this.color = new Color(def.color ?? (def.tipo === 'tubo' ? 0xdfeee6 : def.tipo === 'farol' ? 0xffa64d : 0xffd9a8));
     this.intensidad = def.intensidad ?? (def.tipo === 'tubo' ? 1.2 : 1);
-    const altura = def.altura ?? CONFIG.alturaTecho - (def.tipo === 'bombillo' ? 0.45 : 0.06);
+    const altura = def.altura ?? (def.tipo === 'farol' ? 6.2 : CONFIG.alturaTecho - (def.tipo === 'bombillo' ? 0.45 : 0.06));
     this.posicion = new Vector3(def.x * C, altura, def.y * C);
     this.objeto.position.copy(this.posicion);
+    this.pie = null;
 
     this.emisivo = new MeshStandardMaterial({ color: 0x222222, emissive: this.color, emissiveIntensity: 0, roughness: 0.4 });
     const carcasa = new MeshStandardMaterial({ color: 0x2b2926, roughness: 0.7, metalness: 0.3 });
@@ -69,6 +73,12 @@ export class Lampara {
       tubo.position.y = -0.045;
       this.objeto.add(base, tubo);
       // Oriento el tubo a lo largo del pasillo (este-oeste).
+    } else if (def.tipo === 'farol') {
+      // El farol de la calle: la cabeza aquí arriba, el brazo y el poste detrás (hacia donde no mira).
+      const giro = (def.rot ?? 0) * GRADOS;
+      this.objeto.add(modeloFarol(altura, this.emisivo));
+      this.objeto.rotation.y = giro;
+      this.pie = { x: this.posicion.x + Math.sin(giro) * BRAZO_FAROL, z: this.posicion.z + Math.cos(giro) * BRAZO_FAROL };
     } else {
       // Luz de emergencia: caja en la pared con dos focos.
       const caja = new Mesh(new BoxGeometry(0.34, 0.12, 0.08), carcasa);

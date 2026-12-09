@@ -26,7 +26,7 @@ export class Rejilla {
 
   esMuro(gx: number, gy: number): boolean {
     const c = this.caracter(gx, gy);
-    return c !== '.' && c !== 'P' && c !== 'E' && c !== 'A';
+    return c !== '.' && c !== 'P' && c !== 'E' && c !== 'A' && c !== 'S' && c !== ',';
   }
 
   esPuerta(gx: number, gy: number): boolean {
@@ -49,8 +49,30 @@ export class Rejilla {
     return this.caracter(gx, gy) === 'E';
   }
 
+  /**
+   * El portal ('S'): la entrada del edificio, detrás de la puerta principal. Se pisa como cualquier piso, pero para
+   * la vista y el sonido cuenta como una puerta: mientras la puerta principal no se abra del todo, tapa (lo responde
+   * la misma consulta de puertas). Ella no entra (Nivel.costoCriatura): de ahí en adelante es la calle.
+   */
+  esPortal(gx: number, gy: number): boolean {
+    return this.caracter(gx, gy) === 'S';
+  }
+
+  /**
+   * Afuera (','): la calle. No es muro (la vista y el sonido pasan) pero tampoco es transitable: ni ella, ni el
+   * director, ni los ruidos del edificio van ahí. Solo el jugador la pisa (esPisable).
+   */
+  esExterior(gx: number, gy: number): boolean {
+    return this.caracter(gx, gy) === ',';
+  }
+
   esTransitable(gx: number, gy: number): boolean {
-    return !this.esMuro(gx, gy) && !this.esHueco(gx, gy);
+    return !this.esMuro(gx, gy) && !this.esHueco(gx, gy) && !this.esExterior(gx, gy);
+  }
+
+  /** Lo que pisa el jugador: lo transitable y, además, la calle. */
+  esPisable(gx: number, gy: number): boolean {
+    return this.esTransitable(gx, gy) || this.esExterior(gx, gy);
   }
 
   /** Paso de metros a índice de celda. */
@@ -103,7 +125,7 @@ export class Rejilla {
     let total = 0;
     let enMuro = false;
     this.recorrer(ax, az, bx, bz, (gx, gy) => {
-      if (this.esPuerta(gx, gy) || this.esCabina(gx, gy)) {
+      if (this.esPuerta(gx, gy) || this.esCabina(gx, gy) || this.esPortal(gx, gy)) {
         if (puertaCerrada(gx, gy)) total += 0.6;
         enMuro = false;
       } else if (this.esMuro(gx, gy)) {
@@ -122,7 +144,7 @@ export class Rejilla {
   hayLineaDeVision(ax: number, az: number, bx: number, bz: number, puertaCerrada: ConsultaPuertaCerrada): boolean {
     let libre = true;
     this.recorrer(ax, az, bx, bz, (gx, gy) => {
-      if (this.esMuro(gx, gy) || ((this.esPuerta(gx, gy) || this.esCabina(gx, gy)) && puertaCerrada(gx, gy))) {
+      if (this.esMuro(gx, gy) || ((this.esPuerta(gx, gy) || this.esCabina(gx, gy) || this.esPortal(gx, gy)) && puertaCerrada(gx, gy))) {
         libre = false;
         return false;
       }

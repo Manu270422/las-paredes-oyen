@@ -23,6 +23,8 @@ export default defineConfig({
     channel: navegador === 'chromium' ? undefined : navegador,
     headless: true,
     viewport: { width: 1280, height: 720 },
+    // El juego elige el idioma del sistema: las pruebas buscan los textos en español, así que el navegador es de aquí.
+    locale: 'es-CO',
     launchOptions: {
       // WebGL sin GPU (SwiftShader) y audio sin exigir un clic real.
       args: ['--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'],
@@ -34,6 +36,7 @@ export default defineConfig({
     cwd: fileURLToPath(new URL('..', import.meta.url)),
     url: `http://localhost:${PUERTO}`,
     reuseExistingServer: false,
-    timeout: 60_000,
+    // Vite arranca en menos de 1 s, pero con el equipo cargado llegó a tardar 26 s (y una corrida se cayó al minuto).
+    timeout: 180_000,
   },
 });

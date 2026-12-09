@@ -5,6 +5,7 @@
 // Cuando el proyecto crezca, puedo reemplazar cualquier receta por una
 // grabación de foley real sin cambiar nada más del juego (mismo IdSonido).
 import type { IdSonido } from '../TiposAudio';
+import { RECETAS_CALLE } from './RecetasCalle';
 import {
   PasaAltos,
   PasaBajos,
@@ -830,4 +831,6 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
       return terminar(crearMuestras(0.07, tasa, (t) => bp.procesar(t < 0.002 ? 1 : 0) * 4 + Math.sin(DOS_PI * 900 * t) * envolvente(t, 0.001, 0.012) * 0.3), tasa, 0.35);
     },
   },
+  // La calle y el derrumbe (C4): en su archivo, para no engordar este.
+  ...RECETAS_CALLE,
 };

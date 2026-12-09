@@ -26,8 +26,8 @@ const MATERIAL_PISO: Record<AcabadoPiso, IdMaterial> = {
   concreto: 'pisoConcreto',
 };
 
-/** Acumulo vértices de un material antes de crear su malla. */
-class Acumulador {
+/** Acumulo vértices de un material antes de crear su malla. (También lo usa lo de afuera: ModeloExterior.) */
+export class Acumulador {
   readonly posiciones: number[] = [];
   readonly normales: number[] = [];
   readonly uvs: number[] = [];

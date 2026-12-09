@@ -3,6 +3,9 @@
 // escalera y la cabina del ascensor están en las mismas celdas que arriba (la cabina es una sola). La escalera no
 // sirve: hacia arriba la taparon con tablas y escombros, y hacia abajo (el sótano) la reja no tiene llave. La salida
 // es la puerta principal, en el muro sur del vestíbulo, con tres cerraduras.
+// Afuera (C4, tanda 1): la puerta principal da a un portal con techo (dos celdas 'S') y a la calle (','): el andén,
+// la calzada, el andén de enfrente con su farol y el muro de un lote. A los lados, las vallas de la demolición
+// cierran la calle. Todo lo de afuera está oculto hasta que se abre la puerta (ver mundo/Exterior.ts).
 // La luz: el circuito general está muerto. Solo la emergencia de la escalera, la lámpara de la portería (titila) y,
 // al llegar, el tubo de la cabina, que se apaga para siempre cuando se abren las puertas.
 import type { DefMapa } from '../../mundo/datos/TiposMapa';
@@ -26,12 +29,20 @@ export const MAPA_PISO_1: DefMapa = {
     '#EEE#A###..............#.....###', // 11  (A: la cabina del ascensor)
     '#EEE#####..............#.....###', // 12
     '#########..............#########', // 13  en el muro de abajo (y 14), la puerta principal
-    '################################', // 14
-    '################################', // 15
-    '################################', // 16
-    '################################', // 17
-    '################################', // 18
-    '################################', // 19
+    '###############SS###############', // 14  el portal: la entrada detrás de la puerta (S), con techo
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 15  afuera (C4): el andén de este lado (3.5 m)
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 16
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 17  la calzada (7 m, 12 cm más abajo)
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 18
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 19
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 20
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 21
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 22
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 23  el andén de enfrente (3.8 m), con el farol
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 24
+    '##,,,,,,,,,,,,,,,,,,,,,,,,,,,,##', // 25  el muro del lote cierra la calle (y 26); las vallas, los lados (columnas 1 y 30)
+    '################################', // 26
+    '################################', // 27
   ],
 
   habitaciones: [
@@ -44,6 +55,10 @@ export const MAPA_PISO_1: DefMapa = {
     { id: 'contadores', nombre: 'Cuarto de contadores', x0: 13, y0: 1, x1: 18, y1: 3, reverb: 'ducto', pared: 'concreto', piso: 'concreto' },
     // La cabina del ascensor, en la misma celda que en los otros pisos: es la misma cabina.
     { id: 'ascensor', nombre: 'Ascensor', x0: 5, y0: 11, x1: 5, y1: 11, reverb: 'bano', pared: 'concreto', piso: 'concreto' },
+    // La entrada: el portal entre la puerta principal y la calle, con su techo.
+    { id: 'zaguan', nombre: 'Entrada del edificio', x0: 15, y0: 14, x1: 16, y1: 14, reverb: 'pasillo', pared: 'pintura', piso: 'granito', paso: true },
+    // Afuera (C4): la calle, de muro a muro del lote y de valla a valla.
+    { id: 'calle', nombre: 'Calle', x0: 2, y0: 15, x1: 29, y1: 25, reverb: 'exterior', pared: 'concreto', piso: 'concreto', paso: true },
   ],
 
   puertas: [
@@ -64,6 +79,9 @@ export const MAPA_PISO_1: DefMapa = {
     { id: 'lamparaContadores', x: 15.5, y: 2.5, tipo: 'tubo', circuito: 'general', estado: 'rota' },
     // El tubo de la cabina: llega titilando y se apaga cuando se abren las puertas (ver el guion).
     { id: 'luzAscensor', x: 5.5, y: 11.5, tipo: 'tubo', circuito: 'ascensor', estado: 'parpadeante', color: 0xe4ecff, intensidad: 1.1 },
+    // Afuera (C4): el farol de sodio del andén de enfrente, con el brazo sobre la calle. Desde su poste se mira el
+    // edificio. Se prende con la puerta abierta (ver el paquete): antes no hay calle que alumbrar.
+    { id: 'poste', x: 9.54, y: 22.38, altura: 6.2, rot: 0, tipo: 'farol', circuito: 'calle', estado: 'apagada', intensidad: 9 },
   ],
 
   muebles: [
@@ -140,4 +158,18 @@ export const MAPA_PISO_1: DefMapa = {
   // vestíbulo apenas se oye, y junto a la puerta, sí. En los otros pisos el viento sube por la escalera; aquí la
   // escalera está tapada y lo que llama es la salida.
   viento: { x: 16, y: 13.7 },
+
+  // Afuera (C4): el Almendros visto desde la calle (5 pisos), el hueco de la entrada (el portal) y la calle.
+  exterior: {
+    visibleCon: 'puerta:abierta',
+    edificio: { x0: 0, y0: 0, x1: 32, y1: 15, pisos: 5 },
+    entrada: { x0: 15, x1: 17 },
+    calle: { anden: 3.5, calzada: 7, andenOpuesto: 3.8 },
+    // Parqueados contra los bordillos, lejos del camino de la puerta al farol.
+    carros: [
+      { x: 6.2, y: 18.46, rot: 0, color: 0x5a1e1a },
+      { x: 24.6, y: 18.5, rot: 180, color: 0x6f7377 },
+      { x: 21.6, y: 22.3, rot: 0, color: 0xb9b4a8 },
+    ],
+  },
 };

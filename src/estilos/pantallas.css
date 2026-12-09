@@ -11,7 +11,9 @@
   pointer-events: auto;
   opacity: 1;
   transition: opacity 400ms ease;
-  z-index: 10;
+  /* Por encima del fundido del HUD (30) y de la intro (31): si el juego se pausa con la pantalla a negro (el ratón se
+     suelta, la app pasa a segundo plano), la pausa tiene que verse. Antes quedaba tapada y parecía colgado. */
+  z-index: 32;
 }
 
 .pantalla--oculta {

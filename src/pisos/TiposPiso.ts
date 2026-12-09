@@ -231,6 +231,11 @@ export interface PaquetePiso {
   readonly id: string;
   /** Cómo se llama el piso para el jugador ("Piso 4"). */
   readonly nombre: string;
+  /**
+   * El inglés de los textos del piso (documentos, guion, objetivos, lugares): texto español exacto → inglés. Lo
+   * común a todos los pisos y la interfaz están en src/i18n/catalogo/.
+   */
+  readonly ingles?: Readonly<Record<string, string>>;
   readonly mapa: DefMapa;
   readonly objetivos: readonly Objetivo[];
   readonly documentos: Readonly<Record<string, Documento>>;

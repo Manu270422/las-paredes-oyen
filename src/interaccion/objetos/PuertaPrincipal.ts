@@ -9,10 +9,14 @@
 // Cada cerradura abierta queda en una bandera ("cerradura:1", ":2", ":3"); al cargar, la puerta queda como diga el
 // progreso. Morir sin un punto de control en medio las vuelve a cerrar (sus banderas no alcanzaron a guardarse).
 // Abiertas las tres, se marca la bandera de salida del paquete: lo que pasa después (salir) es del guion del piso.
+// Abiertas las tres, las hojas quedan entreabiertas; el guion las abre del todo (`abrirDelTodo`) cuando se puede
+// salir: hasta entonces la puerta tapa el paso al portal que tiene detrás (C4: ahí empieza la calle).
 // Del paquete solo sé qué llave pide la última (`objeto`) y qué bandera marco al final (`bandera`).
 import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { IdSonido } from '../../audio/TiposAudio';
+import type { CajaColision } from '../../mundo/Colisiones';
+import type { Rejilla } from '../../mundo/Rejilla';
 import type { DefInteractuable } from '../../mundo/datos/TiposMapa';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import { GRADOS } from '../../utilidades/Matematicas';
@@ -76,6 +80,10 @@ export const banderaCerradura = (i: number): string => `cerradura:${i}`;
 
 /** Medidas de la puerta, en metros. */
 const PUERTA = { hoja: 0.78, alto: 2.25, grosor: 0.06 } as const;
+/** Lo que mide la puerta entera (las dos hojas): el marco de la entrada se arma alrededor (mundo/Exterior.ts). */
+export const MEDIDAS_PUERTA_PRINCIPAL = { ancho: PUERTA.hoja * 2, alto: PUERTA.alto } as const;
+/** Cuánto giran las hojas (rad): entreabiertas al ceder la tercera y abiertas del todo para salir. */
+const GIRO = { entreabierta: 0.5, delTodo: 1.45, porSegundo: 1.1 } as const;
 
 export class PuertaPrincipal implements Interactuable {
   readonly id: string;
@@ -91,6 +99,14 @@ export class PuertaPrincipal implements Interactuable {
   private momento = 0;
   /** Dónde estaba yo al empezarla (si me alejo, la suelto). */
   private desde = { x: 0, z: 0 };
+  /** Abierta del todo (se puede pasar). */
+  private delTodo = false;
+  /** El giro actual de las hojas (rad). */
+  private giro = 0;
+  /** Lo que tapa mientras no esté abierta del todo: el hueco que deja entre las jambas. */
+  private readonly caja: CajaColision;
+  /** Hacia atrás de la puerta (el lado de afuera), en el piso. */
+  private readonly atras: { x: number; z: number };
 
   constructor(def: DefInteractuable) {
     this.id = def.id;
@@ -129,6 +145,41 @@ export class PuertaPrincipal implements Interactuable {
     this.objeto.position.set(def.x * CONFIG.celda, 0, def.y * CONFIG.celda);
     this.objeto.rotation.y = (def.rot ?? 0) * GRADOS;
     vincular(this.objeto, this);
+    const r = (def.rot ?? 0) * GRADOS;
+    this.atras = { x: -Math.sin(r), z: -Math.cos(r) };
+    const p = this.objeto.position;
+    const [cx, cz] = [p.x + this.atras.x * 0.15, p.z + this.atras.z * 0.15];
+    const hx = Math.abs(Math.cos(r)) * PUERTA.hoja + Math.abs(Math.sin(r)) * 0.15;
+    const hz = Math.abs(Math.sin(r)) * PUERTA.hoja + Math.abs(Math.cos(r)) * 0.15;
+    this.caja = { minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz };
+  }
+
+  /** ¿Se puede pasar? (Abierta del todo.) */
+  get pasable(): boolean {
+    return this.delTodo;
+  }
+
+  /** Abro las hojas del todo para salir (lo pide el guion). Solo con las tres cerraduras abiertas. */
+  abrirDelTodo(): void {
+    if (this.abiertas >= CERRADURAS.length) this.delTodo = true;
+  }
+
+  /** Lo que tapa (null si ya se puede pasar). */
+  cajaColision(): CajaColision | null {
+    return this.delTodo ? null : this.caja;
+  }
+
+  /** Las celdas que tengo detrás (el portal): mientras no me abra del todo, para la vista y el sonido las tapo. */
+  celdasDetras(rejilla: Rejilla): Array<{ gx: number; gy: number }> {
+    const p = this.objeto.position;
+    const lado = { x: -this.atras.z, z: this.atras.x };
+    const celdas = new Map<string, { gx: number; gy: number }>();
+    for (const t of [-0.45, 0, 0.45]) {
+      const gx = rejilla.aCelda(p.x + this.atras.x * 0.4 + lado.x * t);
+      const gy = rejilla.aCelda(p.z + this.atras.z * 0.4 + lado.z * t);
+      celdas.set(`${gx},${gy}`, { gx, gy });
+    }
+    return [...celdas.values()];
   }
 
   /** Mientras dura el momento de una cerradura, o ya abierta del todo, no respondo. */
@@ -173,6 +224,7 @@ export class PuertaPrincipal implements Interactuable {
 
   /** Cada fotograma: si estoy en el momento de una cerradura, la suelto si me alejé o, cuando cede, queda abierta. */
   actualizar(dt: number, ctx: ContextoJuego): void {
+    this.moverHojas(dt);
     if (this.momento <= 0) return;
     const c = CERRADURAS[this.abiertas];
     const j = ctx.jugador.posicion;
@@ -211,6 +263,7 @@ export class PuertaPrincipal implements Interactuable {
   restablecer(ctx: ContextoJuego): void {
     this.momento = 0;
     this.abiertas = 0;
+    this.delTodo = false;
     while (this.abiertas < CERRADURAS.length && ctx.progreso.tiene(banderaCerradura(this.abiertas + 1))) this.abiertas++;
     this.posar();
   }
@@ -227,9 +280,27 @@ export class PuertaPrincipal implements Interactuable {
   private posar(): void {
     this.cadena.visible = this.abiertas < 1;
     this.cerrojo.position.x = this.abiertas >= 2 ? 0.2 : 0;
-    const abierta = this.abiertas >= CERRADURAS.length ? 0.5 : 0;
+    this.giro = this.giroBuscado();
+    this.girarHojas();
+  }
+
+  private giroBuscado(): number {
+    if (this.delTodo) return GIRO.delTodo;
+    return this.abiertas >= CERRADURAS.length ? GIRO.entreabierta : 0;
+  }
+
+  /** Las hojas van hacia donde deben, sin saltos (abrirse del todo tarda casi un segundo). */
+  private moverHojas(dt: number): void {
+    const buscado = this.giroBuscado();
+    if (this.giro === buscado) return;
+    const paso = GIRO.porSegundo * dt;
+    this.giro = Math.abs(buscado - this.giro) <= paso ? buscado : this.giro + Math.sign(buscado - this.giro) * paso;
+    this.girarHojas();
+  }
+
+  private girarHojas(): void {
     // La de la izquierda gira hacia un lado y la de la derecha hacia el otro: las dos hacia el vestíbulo.
-    this.hojas[0].rotation.y = -abierta;
-    this.hojas[1].rotation.y = abierta;
+    this.hojas[0].rotation.y = -this.giro;
+    this.hojas[1].rotation.y = this.giro;
   }
 }

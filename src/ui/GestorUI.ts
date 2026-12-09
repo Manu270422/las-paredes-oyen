@@ -28,6 +28,7 @@ import { AvisoOrientacion } from './pantallas/AvisoOrientacion';
 import { confirmar } from './componentes/Dialogo';
 import { conectarSonidoUI, type TipoSonidoUI } from './componentes/SonidoUI';
 import { navegar } from './NavegacionMando';
+import { fijarIdioma } from '../i18n/Idioma';
 
 export interface AccionesUI {
   /** Un documento del piso que se juega (para el lector y la lista). */
@@ -39,6 +40,8 @@ export interface AccionesUI {
   reanudar(): void;
   reiniciarPunto(): void;
   salirAlMenu(): void;
+  /** La introducción de cine (desde el menú). */
+  verIntro(): void;
   objetivo(): string | null;
   documentosLeidos(): readonly string[];
   sonar(tipo: TipoSonidoUI): void;
@@ -75,6 +78,9 @@ export class GestorUI {
     direccion: DireccionRelativa,
   ) {
     conectarSonidoUI((tipo) => acciones.sonar(tipo));
+    // El idioma lo manda el ajuste: al cambiarlo (también desde la pausa), el traductor del DOM retraduce todo.
+    fijarIdioma(ajustes.valores.idioma);
+    ajustes.suscribir((valores) => fijarIdioma(valores.idioma));
     this.hud = new HUD(bus, ajustes, () => entrada.modo, direccion, () => acciones.dificultadEnJuego());
 
     this.menu = new MenuPrincipal({
@@ -83,6 +89,7 @@ export class GestorUI {
       nuevaPartida: () => this.abrir(this.eleccion),
       ajustes: () => this.abrir(this.ajustesPantalla),
       creditos: () => this.abrir(this.creditos),
+      introduccion: () => acciones.verIntro(),
       piso: () => acciones.pisoDelMenu(),
     });
     this.pausa = new MenuPausa({
@@ -94,6 +101,8 @@ export class GestorUI {
       reinicioDesdeCero: () => acciones.dificultad.enCursoSinGuardado(),
       salirAlMenu: () => void this.confirmarSalir(),
       telemetria: acciones.telemetria,
+      idioma: () => ajustes.valores.idioma,
+      cambiarIdioma: (idioma) => ajustes.cambiar('idioma', idioma),
     });
     this.ajustesPantalla = new PantallaAjustes(ajustes, raiz, () => this.cerrarActual(), acciones.telemetria, acciones.dificultad);
     this.lector = new LectorDocumento((id) => acciones.documento(id));

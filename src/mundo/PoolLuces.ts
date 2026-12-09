@@ -43,7 +43,8 @@ export class PoolLuces {
       luz.position.set(l.posicion.x, l.posicion.y - 0.1, l.posicion.z);
       luz.color.copy(l.color);
       luz.intensity = l.brillo * CANDELAS;
-      luz.distance = l.tipo === 'emergencia' ? 6 : 9;
+      // El farol de la calle está alto y lejos: alcanza más (pero no tanto que entre al vestíbulo por los muros).
+      luz.distance = l.tipo === 'emergencia' ? 6 : l.tipo === 'farol' ? 14 : 9;
     }
   }
 }

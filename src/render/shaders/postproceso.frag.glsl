@@ -6,6 +6,14 @@
 // - Tone mapping ACES + sRGB: lo hago aqui porque renderizo en HDR a un buffer intermedio.
 
 uniform sampler2D tEscena;
+// Bloom (1/4 y, en cinematografico, 1/8 de resolucion) y oclusion ambiental (1/2). Con intensidad 0 no se ven.
+uniform sampler2D tBloom;
+uniform sampler2D tBloom2;
+uniform float uBloom;
+uniform float uBloom2;
+uniform sampler2D tAO;
+uniform float uAO;
+uniform vec2 uTexelAO;
 uniform vec2 uResolucion;
 uniform float uTiempo;
 uniform float uBrillo;
@@ -61,6 +69,19 @@ void main() {
   color.r = texture2D(tEscena, uv + desplazamiento).r;
   color.g = texture2D(tEscena, uv).g;
   color.b = texture2D(tEscena, uv - desplazamiento).b;
+
+  // Oclusion ambiental: promedio 4 lecturas desplazadas medio texel (suaviza el ruido del pase a media resolucion).
+  if (uAO > 0.0) {
+    float ao = texture2D(tAO, uv + uTexelAO * vec2(-0.5, -0.5)).r;
+    ao += texture2D(tAO, uv + uTexelAO * vec2(0.5, -0.5)).r;
+    ao += texture2D(tAO, uv + uTexelAO * vec2(-0.5, 0.5)).r;
+    ao += texture2D(tAO, uv + uTexelAO * vec2(0.5, 0.5)).r;
+    color *= mix(1.0, ao * 0.25, uAO);
+  }
+
+  // Bloom: el halo se suma en HDR, antes del tone mapping (asi satura como una lente de verdad).
+  if (uBloom > 0.0) color += texture2D(tBloom, uv).rgb * uBloom;
+  if (uBloom2 > 0.0) color += texture2D(tBloom2, uv).rgb * uBloom2;
 
   // Exposicion (el ajuste de brillo del jugador) y tone mapping.
   color *= uBrillo;

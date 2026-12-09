@@ -4,6 +4,7 @@
 import type { NivelCalidad } from './PerfilesCalidad';
 import { DIFICULTAD_POR_DEFECTO, esDificultad, type IdDificultad } from './Dificultad';
 import { escribirJSON } from '../utilidades/Almacenamiento';
+import { esIdioma, idiomaDelSistema, type Idioma } from '../i18n/Idioma';
 import { leerVersionado } from '../guardado/AlmacenVersionado';
 import type { Migracion } from '../guardado/Versionado';
 
@@ -30,6 +31,8 @@ function sanear(valores: Record<string, unknown>): Partial<AjustesJugador> {
   }
   // La dificultad es un texto, pero no cualquiera: una que no existe vuelve a la de por defecto.
   if (!esDificultad(limpio.dificultad)) delete limpio.dificultad;
+  // El idioma también: uno que el juego no tiene vuelve al del sistema.
+  if (!esIdioma(limpio.idioma)) delete limpio.idioma;
   return limpio as Partial<AjustesJugador>;
 }
 
@@ -64,6 +67,14 @@ export interface AjustesJugador {
    * girando en el descanso puede marear (accesibilidad).
    */
   escalerasConFundido: boolean;
+  /** Idioma de la interfaz, los subtítulos y las voces. Se cambia en vivo (también desde la pausa). */
+  idioma: Idioma;
+  /** Leer en voz alta las líneas con voz y la narración de la intro (voz sintetizada del sistema). */
+  vocesNarradas: boolean;
+  /** Volumen de esas voces (se multiplica por el general). */
+  volumenVoces: number;
+  /** Ya vio la introducción (la primera vez sale sola antes del menú). */
+  introVista: boolean;
 }
 
 export const AJUSTES_POR_DEFECTO: AjustesJugador = {
@@ -88,6 +99,11 @@ export const AJUSTES_POR_DEFECTO: AjustesJugador = {
   sinSustosFuertes: false,
   ayudaVisualAire: false,
   escalerasConFundido: false,
+  // El de verdad lo pone GestorAjustes con el idioma del sistema, si el jugador nunca eligió uno.
+  idioma: 'es',
+  vocesNarradas: true,
+  volumenVoces: 0.9,
+  introVista: false,
 };
 
 type Oyente = (ajustes: Readonly<AjustesJugador>, clave: keyof AjustesJugador | null) => void;
@@ -101,7 +117,7 @@ export class GestorAjustes {
   constructor() {
     // Mezclo lo guardado con los valores por defecto, por si agrego ajustes nuevos en el futuro.
     const carga = leerVersionado<AjustesGuardados>(CLAVE, VERSION_AJUSTES, MIGRACIONES, sonAjustes);
-    this.datos = { ...AJUSTES_POR_DEFECTO, ...(carga.estado === 'ok' ? sanear(carga.datos.valores) : {}) };
+    this.datos = { ...AJUSTES_POR_DEFECTO, idioma: idiomaDelSistema(), ...(carga.estado === 'ok' ? sanear(carga.datos.valores) : {}) };
     this.guardable = carga.estado !== 'futuro';
   }
 
@@ -117,7 +133,8 @@ export class GestorAjustes {
   }
 
   restablecer(): void {
-    this.datos = { ...AJUSTES_POR_DEFECTO };
+    // Restablecer no olvida el idioma ni la intro vista: nadie quiere volver a buscar su idioma en otro.
+    this.datos = { ...AJUSTES_POR_DEFECTO, idioma: this.datos.idioma, introVista: this.datos.introVista };
     this.guardar();
     for (const oyente of this.oyentes) oyente(this.datos, null);
   }

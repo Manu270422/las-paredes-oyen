@@ -90,13 +90,94 @@
 }
 
 .subtitulo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15em;
+  max-width: 100%;
+  /* El alto de siempre: tres efectos a la vez no deben montarse sobre la nota de examinar (notaExaminar.spec). */
   padding: 0.25em 0.7em;
-  background: rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+  border-radius: 6px;
+  /* Cine: fondo oscuro translúcido que desenfoca lo de atrás (se lee sobre cualquier imagen). */
+  background: rgba(6, 5, 4, 0.5);
+  -webkit-backdrop-filter: blur(8px) saturate(0.8);
+  backdrop-filter: blur(8px) saturate(0.8);
+  box-shadow: 0 2px 18px rgba(0, 0, 0, 0.45);
   font-size: var(--texto-m);
   line-height: 1.4;
   color: #eee6d4;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
   animation: aparecer 250ms ease;
-  transition: opacity 400ms ease;
+  transition: opacity 400ms ease, transform 400ms ease;
+}
+
+/* Sin desenfoque (navegadores viejos o gama baja que no lo soportan): un poco más opaco para que se lea igual. */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .subtitulo {
+    background: rgba(0, 0, 0, 0.72);
+  }
+}
+
+.subtitulo__hablante {
+  font-size: 0.68em;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.subtitulo--voz {
+  /* Las líneas con voz (nombre del hablante y barra de progreso) respiran un poco más. */
+  padding: 0.4em 0.95em 0.55em;
+  border-left: 2px solid var(--color-hablante, #eee6d4);
+}
+
+.subtitulo__descripcion {
+  font-style: italic;
+  color: #a8a092;
+}
+
+.subtitulo__cita {
+  quotes: '«' '»' '“' '”';
+}
+
+/* En inglés, las comillas inglesas (el html cambia de lang al cambiar de idioma, también desde la pausa). */
+:lang(en) .subtitulo__cita {
+  quotes: '“' '”' '‘' '’';
+}
+
+/* La narración (la intro) no es una cita: va sin comillas (más específica que la regla de :lang). */
+.subtitulo .subtitulo__cita.subtitulo__cita--narracion {
+  quotes: none;
+}
+
+/* Palabra por palabra: lo que todavía no se dijo queda tenue (se lee la frase entera, pero la voz marca el paso). */
+.subtitulo__palabra {
+  opacity: 0.28;
+  transition: opacity 160ms ease, color 160ms ease;
+}
+
+.subtitulo__palabra--dicha {
+  opacity: 1;
+}
+
+/* La barra de progreso: lo que le queda a la línea en pantalla. */
+.subtitulo__progreso {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.subtitulo__progreso i {
+  display: block;
+  height: 100%;
+  background: var(--color-hablante, rgba(238, 230, 212, 0.45));
+  opacity: 0.55;
+  transform-origin: left center;
 }
 
 .subtitulo--efecto {
@@ -106,6 +187,24 @@
 
 .subtitulo--saliendo {
   opacity: 0;
+  transform: translateY(4px);
+}
+
+/* Modo cine (la introducción): del HUD solo quedan los subtítulos. */
+.hud--cine > :not(.subtitulos) {
+  display: none !important;
+}
+
+/* Con controles táctiles, el grupo de botones ocupa la esquina de abajo a la derecha (unos 3,9 botones desde el
+   borde, ver tactil.css): los subtítulos se centran en el espacio libre a su izquierda para no quedar debajo. */
+[data-modo-entrada="tactil"] .hud:not(.hud--cine) .subtitulos {
+  --ocupado-der: calc(var(--seguro-der) + clamp(50px, 10.5vmin, 80px) * var(--escala-controles) * 3.9);
+  left: calc((100% - var(--ocupado-der)) / 2);
+  width: min(calc(100% - var(--ocupado-der) - var(--seguro-izq) * 2), 52em);
+}
+
+.hud--cine .subtitulos {
+  bottom: calc(var(--seguro-abajo) + clamp(64px, 15vh, 150px));
 }
 
 @keyframes aparecer {

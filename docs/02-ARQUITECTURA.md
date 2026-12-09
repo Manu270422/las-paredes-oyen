@@ -38,11 +38,15 @@ LasParedesOyen/
    │  └─ estados/              Paredes, investigando (con encuentro), cazando, acechando, retirada
    ├─ director/                Director de terror, memoria del mundo, visibilidad
    │  └─ eventos/              13 eventos dinámicos + catálogo
+   ├─ i18n/                    Idioma (t(), plantillas), traductor del DOM y catálogo inglés del motor
+   ├─ voz/                     Hablantes, motor de voz (nativo / Web Speech / ninguno) y sistema de diálogo
    ├─ narrativa/               Progreso, acciones del guion, tipos de documento/objetivo/cinta, explicaciones de muerte
    ├─ pisos/                   Catálogo de pisos y la forma de un paquete (TiposPiso)
    │  ├─ piso4/                El Piso 4: mapa, objetivos, documentos, cintas, guion y secuencia final
    │  ├─ piso3/                El Piso 3: mapa, documentos, examinables y guion (la libreta de Andrés)
-   │  └─ piso2/                El Piso 2: mapa, documentos, cinta y guion (Hernando y el cuarto sordo)
+   │  ├─ piso2/                El Piso 2: mapa, documentos, cinta y guion (Hernando y el cuarto sordo)
+   │  └─ piso1/                El Piso 1: la portería, don Aurelio, el citófono y la puerta principal
+   │     (cada piso trae su ingles.ts; introduccion.ts e inglesIntro.ts son el guion de la intro)
    ├─ telemetria/              Telemetría LOCAL de playtesting: recolector, almacén, resumen, reacción, vigilancia, ?telemetria=1
    ├─ guardado/                Sistema de guardado versionado
    ├─ ui/                      Gestor de UI, íconos, navegación con mando
@@ -422,6 +426,42 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 - Pruebas: `puertaPrincipal.test.ts` y el recorrido `piso1.spec.ts` (llegar en la cabina desde el 4, el libro, las
   llaves, las tres cerraduras y "Sobreviviste"); `piso2.spec` y `cabinaDetenida.spec` ahora terminan en el Piso 1.
 
+## Tiempo real, calidad, idioma y voz (2026-12-08)
+
+- **Bucle con pasos fijos** (`nucleo/BucleJuego.ts`): cada fotograma se reparte en pasos de simulación de hasta 1/20 s
+  (`repartirPasos`; como mucho 5 pasos y 0,25 s de atraso) y se dibuja una vez. Antes, un fotograma lento se recortaba y
+  el juego iba en cámara lenta mientras el audio (que corre con su propio reloj) seguía: esa era la desincronía.
+  `Juego.dibujar()` hace lo que va una vez por imagen (efectos, polvo, medición de FPS, dibujo).
+- **Audio en tiempo real** (`audio/MotorAudio.ts`): con el contexto suspendido (pausa, app en segundo plano) los sonidos
+  de un solo golpe se descartan en vez de acumularse y salir todos juntos al volver. La criatura (bus `entidad`) usa
+  siempre HRTF, también en calidad Baja: es el sonido que dice dónde está.
+- **Calidad** (`config/PerfilesCalidad.ts`, `render/GestorCalidad.ts`): Auto / Baja (75 % de resolución, pixelRatio 1,
+  sin sombras ni posproceso) / Media (nativa, 1,5, sombras 1024, halo básico) / Ultra (hasta 2, sombras 2048, MSAA,
+  halo de dos escalas, SSAO, polvo denso). En Auto, `MedidorFps` mira ventanas de 4 s: si con la resolución dinámica ya
+  en el piso sigue por debajo de 24 FPS, baja un nivel en vivo; si sobra (más de 55 FPS a resolución completa por 10
+  ventanas), sube solo para el próximo arranque (`calidad-medida` en el almacenamiento). El posproceso
+  (`render/PostProceso.ts`) hace halo por umbral y desenfoque separable, y SSAO a media resolución con la profundidad.
+  No hay reflejos especulares en tiempo real (SSR): los brillos de la linterna salen del PBR.
+- **Idioma** (`i18n/`): el texto fuente es el español. `t(texto)` lo traduce con el catálogo (exacto → con mayúscula →
+  plantillas `{0}` que traducen también lo capturado → partes separadas por " · "). `TraductorDOM` traduce todo texto
+  que entra a la interfaz y lo retraduce en vivo al cambiar de idioma (también desde la pausa, sin reiniciar). El
+  inglés del motor está en `i18n/catalogo/`; el de cada piso, en `pisos/pisoN/ingles.ts` (campo `ingles` del paquete,
+  registrado por `pisos/catalogo.ts`): el motor sigue sin conocer el contenido de un piso. `catalogoIngles.test.ts`
+  exige traducción para todo texto del juego, comillas inglesas en las voces y las teclas `{…}` intactas. El texto
+  pintado en las texturas (pintadas, estaturas, la placa del ascensor) queda en español a propósito.
+- **Voz y diálogo** (`voz/`): `SistemaDialogo` escucha `subtitulo` y la narración de la intro. Si la línea tiene una
+  cita con una voz reconocible en su descripción española («Una voz de mujer…»), la dice con la voz sintetizada del
+  dispositivo en el idioma elegido y el subtítulo revela la cita palabra por palabra (por los límites de palabra de la
+  voz, o estimados si el motor no los da), con el nombre del hablante en su color y una barra de progreso. Motores:
+  el plugin nativo `TextToSpeech` de Capacitor en Android (la Web Speech API del WebView de Android no es confiable),
+  `speechSynthesis` en navegadores, o ninguno (solo subtítulos). La voz se calla al suspenderse el audio. **Límite:**
+  la voz del sistema no pasa por Web Audio, así que no tiene HRTF; la dirección la dan los efectos 3D que la acompañan.
+- **Táctil** (`entrada/ControlesTactiles.ts`): joystick con zona muerta (0,14) y curva, base que sigue al pulgar si se
+  pasa del borde, y correr solo al sostenerlo en el borde 220 ms (con histéresis). Con controles táctiles, los
+  subtítulos se centran a la izquierda del grupo de botones.
+- **Intro** (`nucleo/Introduccion.ts` + `pisos/introduccion.ts`): un minuto de cine sobre el pasillo del piso del menú;
+  cada narración espera a que la voz termine (tope 9 s). Su capa va sobre el fundido del HUD (z-index 31 > 30).
+
 ## Lo que se lee y lo que se examina
 
 - **Documentos** (`interaccion/objetos/Documento.ts`): abren el lector y **pausan** el mundo (estado `documento`).
@@ -437,7 +477,10 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 
 ## Estados de la aplicación
 
-`cargando → inicio (gesto: audio + pantalla completa) → menú ⇄ jugando ⇄ pausa / documento / viaje → muerte | fin`
+`cargando → inicio (gesto: audio + pantalla completa) → [intro, la primera vez] → menú ⇄ jugando ⇄ pausa / documento / viaje → muerte | fin`
+
+La intro también se abre desde el menú ("Ver la introducción"). En las pruebas automáticas (servidor de desarrollo y
+`navigator.webdriver`) no sale sola: cada recorrido espera el menú; `idiomaEIntro.spec.ts` la abre desde ahí.
 
 ## Extensibilidad prevista (sin implementar todavía)
 
@@ -456,3 +499,19 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 - **Publicado:** Vercel ejecuta `npm run build` y sirve `dist/` en `almendros.elmundodemanu.com` (dominio en Hostinger).
 - **PC nativo:** Tauri 2 (ejecutable ~10 MB).
 - **Móvil nativo:** Capacitor (Android/iOS, con orientación horizontal forzada desde el manifiesto nativo).
+
+## La calle (C4, desde 2026-12-08)
+
+- **Celdas nuevas de la rejilla:** `S` (portal: se pisa; para la vista y el sonido es una puerta que la puerta principal tapa hasta abrirse del todo; ella no entra) y `,` (afuera: no es muro ni transitable; solo el jugador la pisa, `Rejilla.esPisable`). La rejilla no dibuja piso ni techo en `,`.
+- **`DefMapa.exterior`** (solo el Piso 1): el edificio visto desde afuera, el hueco de la entrada, las medidas de la calle y los carros. `Nivel` arma un `Exterior` (`mundo/Exterior.ts`): `portal` (jambas y dintel, siempre) y `afuera` (oculto hasta la bandera `visibleCon`; Three compila también lo oculto, así que no hay tirón al abrir).
+- **Las piezas** salen de `mundo/ModeloExterior.ts` (fachada por módulos de 2.6 × 2.9 m, calle, vallas, carros, vecinos, faroles) con texturas de lienzo 2D (`render/texturas/TexturasExterior.ts`, guardadas y precalentadas en la carga) y el cielo de `render/CieloExterior.ts`.
+- **El aire:** `Exterior` toma la niebla (`FogExp2`) y la luz hemisférica de la escena y las mezcla con las de afuera según la cámara; al ocultarse o al soltar el piso, las devuelve como estaban.
+- **El farol** es una lámpara del mapa (`tipo: 'farol'`, con `rot`): su luz sale del pool (cantidad fija de luces), su poste choca (`Lampara.pie`).
+- **La lluvia** (`render/LluviaExterior.ts`, desde 2026-12-09): una sola malla de trazos en una caja que sigue a la cámara; cada gota tiene su lugar en el mundo y todo lo calcula el shader. Se descarta detrás de la línea de la fachada (adentro no llueve; desde el vestíbulo se ve por la puerta) y brilla cerca del farol. Gotas por calidad: 700 / 1500 / 2600. Su sonido (`lluvia`) y el de la ciudad lejos (`ciudad`) son bucles del bus de ambiente que suben al salir.
+- **El derrumbe** (`mundo/Derrumbe.ts`): armado oculto con el piso; lo empieza el guion. La fachada fija se cambia por piezas (los mismos paneles: `ModeloExterior.panelesFachada`, partidos 2×2 en media y alta, enteros en baja) en UNA `InstancedMesh` con el atlas por instancia (atributo `atlasUv` metido con `onBeforeCompile`). La base cede (0.6 s) y la masa se hunde acelerando (2.2 m/s²), inclinándose hacia la calle; cada pieza se suelta al tocar el montón y cae con cinemática en la CPU (gravedad, aire, rebote, fricción). Detrás, un núcleo oscuro que se hunde; escombros de concreto en cada golpe; un montón (malla de alturas) que crece. Los tiempos de los golpes (`momentoDeCaida`) los comparte el sonido `derrumbe`. Unas 4 llamadas de dibujo más el polvo y los vidrios.
+- **Partículas en la GPU** (`render/NubeParticulas.ts`): cuadros instanciados que se mueven solos con la edad (arrastre, gravedad, crecer, aparecer, apagarse); la CPU solo escribe cada una al nacer, en un anillo. Dos usos: el polvo (340 / 680 / 1100 motas según la calidad; en baja más grandes) y los vidrios que revientan. Se iluminan a mano (la luz del aire y la del farol) y llevan la niebla de la escena.
+- **El polvo te traga:** `Derrumbe.espesor` (0..1) espesa la niebla de `Exterior` (color de polvo, +0.2 de densidad) y tapa la lluvia y los halos; se asienta sin irse del todo. Ojo con el brillo: el tono del juego aclara mucho lo oscuro, así que el polvo va tan oscuro como la niebla de la calle (más claro, todo se veía crema; más oscuro que la niebla, cada mota era una mancha).
+- **`Nivel.ocultarAdentro()`:** al empezar a caer, oculta todo lo de adentro (menos la calle, el farol y las luces del pool) y apaga sus lámparas; `restablecer` lo devuelve.
+- **La secuencia** es contenido del Piso 1 (`pisos/piso1/finalCalle.ts`): el golpe en el vidrio, las ventanas que revientan subiendo, el farol (solo mirar y la vista que gira despacio hacia el edificio), el crujido, su grito apagado (`dentroPared`), el derrumbe, el temblor (con "Reducir destellos y sacudidas", al 30 %), la vibración (si está activa), el polvo, el fundido, "Sobreviviste" y la pantalla final. Con "Sin sustos fuertes", su grito suena a un tercio.
+- **Sonidos sintetizados nuevos** en `audio/sintesis/RecetasCalle.ts` (para no engordar `RecetasSonidos.ts`): `lluvia`, `ciudad`, `vidrio_golpe`, `vidrios`, `crujido_concreto`, `derrumbe`, `escombros`.
+- **Medir:** `MEDIR_DERRUMBE=1 npx playwright test --config pruebas/playwright.config.ts medirDerrumbe` recarga el juego en baja, media y alta, para frente al farol, guarda capturas y anota el tiempo entre fotogramas (en SwiftShader: sirve para comparar, no para el celular).

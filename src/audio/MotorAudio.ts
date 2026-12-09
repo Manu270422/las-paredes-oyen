@@ -138,15 +138,28 @@ export class MotorAudio {
   }
 
   reproducir(id: IdSonido, opciones: OpcionesSonido = {}): FuenteSonido | null {
+    // Quien escucha el mundo (la grabadora) se entera siempre, suene o no por los parlantes.
+    for (const observador of this.observadores) observador(id, opciones);
     if (this.contexto.state === 'closed') return null;
+    // Con el contexto suspendido (sin gesto todavía, la app en segundo plano) el reloj del audio está detenido: un
+    // sonido suelto pedido ahora sonaría al reanudar, junto con todos los demás y fuera de tiempo. Lo descarto.
+    // Los bucles sí se crean: deben estar sonando cuando el audio vuelva.
+    if (this.contexto.state !== 'running' && !opciones.bucle) return null;
     const buffer = this.biblioteca.obtener(id);
     if (!buffer) return null;
     const destino = this.buses[opciones.bus ?? 'efectos'];
-    const fuente = new FuenteSonido(this.contexto, buffer, destino, this.reverb.entrada, opciones, this.hrtf);
+    // Ella siempre suena binaural (HRTF), también en gama baja: ubicarla de oído es la regla del juego. El resto
+    // usa HRTF solo si el perfil lo permite (cuesta CPU en celulares modestos).
+    const hrtf = this.hrtf || opciones.bus === 'entidad';
+    const fuente = new FuenteSonido(this.contexto, buffer, destino, this.reverb.entrada, opciones, hrtf);
     this.activas.add(fuente);
     this.aplicarOclusion(fuente);
-    for (const observador of this.observadores) observador(id, opciones);
     return fuente;
+  }
+
+  /** Segundos de audio que todavía no salen por el parlante (el búfer de salida del sistema). */
+  get latenciaSalida(): number {
+    return (this.contexto.outputLatency || 0) + (this.contexto.baseLatency || 0);
   }
 
   /** Me suscribo a cada sonido que se reproduzca. Devuelve la función para desuscribirme. */

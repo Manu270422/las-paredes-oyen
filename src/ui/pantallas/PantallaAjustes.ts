@@ -12,6 +12,7 @@ import type { PuenteTelemetria } from '../PuenteTelemetria';
 import type { PuenteDificultad } from '../PuenteDificultad';
 import { DIFICULTADES, NOMBRE_DIFICULTAD, TABLA_DIFICULTAD, type IdDificultad } from '../../config/Dificultad';
 import { Pantalla } from './Pantalla';
+import { IDIOMAS, NOMBRE_IDIOMA, type Idioma } from '../../i18n/Idioma';
 
 type Pestana = 'juego' | 'video' | 'audio' | 'controles' | 'accesibilidad' | 'pruebas';
 
@@ -106,17 +107,27 @@ export class PantallaAjustes extends Pantalla {
     const v = a.valores;
     switch (this.pestana) {
       case 'juego':
-        return [this.selectorDificultad()];
+        return [
+          crearSelector<Idioma>({
+            etiqueta: 'Idioma',
+            ayuda: 'Menús, subtítulos, documentos y voces. Se cambia al instante, también desde la pausa.',
+            opciones: IDIOMAS.map((i) => ({ valor: i, texto: NOMBRE_IDIOMA[i] })),
+            valor: v.idioma,
+            alCambiar: (i) => a.cambiar('idioma', i),
+          }),
+          this.selectorDificultad(),
+        ];
       case 'video':
         return [
           crearSelector({
             etiqueta: 'Calidad gráfica',
-            ayuda: 'Automática ajusta según tu equipo. La resolución también se adapta sola si bajan los FPS.',
+            ayuda:
+              'Auto mide los FPS mientras juegas y baja de nivel si tu equipo no da más. Baja: 75 % de resolución, sin sombras. Media: resolución nativa, sombras y halo de luces. Ultra: máxima resolución, sombras finas, oclusión ambiental y polvo en el aire.',
             opciones: [
               { valor: 'auto', texto: 'Auto' },
               { valor: 'baja', texto: 'Baja' },
               { valor: 'media', texto: 'Media' },
-              { valor: 'alta', texto: 'Alta' },
+              { valor: 'alta', texto: 'Ultra' },
             ],
             valor: v.calidad,
             alCambiar: (c) => a.cambiar('calidad', c),
@@ -157,6 +168,13 @@ export class PantallaAjustes extends Pantalla {
           crearDeslizador({ etiqueta: 'Volumen general', minimo: 0, maximo: 1, paso: 0.05, valor: v.volumenMaestro, formato: porcentaje, alCambiar: (x) => a.cambiar('volumenMaestro', x) }),
           crearDeslizador({ etiqueta: 'Efectos', ayuda: 'Pasos, puertas, la criatura.', minimo: 0, maximo: 1, paso: 0.05, valor: v.volumenEfectos, formato: porcentaje, alCambiar: (x) => a.cambiar('volumenEfectos', x) }),
           crearDeslizador({ etiqueta: 'Ambiente', ayuda: 'El edificio: zumbidos, goteras, maderas.', minimo: 0, maximo: 1, paso: 0.05, valor: v.volumenAmbiente, formato: porcentaje, alCambiar: (x) => a.cambiar('volumenAmbiente', x) }),
+          crearInterruptor({
+            etiqueta: 'Voces',
+            ayuda: 'Las voces que se oyen en las cintas y la narración de la introducción, leídas por la voz de tu dispositivo en tu idioma. Los subtítulos salen igual.',
+            valor: v.vocesNarradas,
+            alCambiar: (b) => a.cambiar('vocesNarradas', b),
+          }),
+          crearDeslizador({ etiqueta: 'Volumen de las voces', minimo: 0, maximo: 1, paso: 0.05, valor: v.volumenVoces, formato: porcentaje, alCambiar: (x) => a.cambiar('volumenVoces', x) }),
         ];
       case 'controles':
         return [
@@ -331,7 +349,7 @@ export class PantallaAjustes extends Pantalla {
       <h3>Mando</h3>
       <p>Stick izq. mover · Stick der. mirar · L3 / LT correr · B agacharse · A interactuar · Y linterna · RB contener respiración · LB escuchar · X señuelo · Start pausa</p>
       <h3>Pantalla táctil</h3>
-      <p>Pulgar izquierdo: joystick (llévalo al borde para correr) · Arrastra a la derecha para mirar · Botones a la derecha</p>`;
+      <p>Pulgar izquierdo: joystick (llévalo al borde y sostenlo para correr) · Arrastra a la derecha para mirar · Botones a la derecha</p>`;
     return tabla;
   }
 }

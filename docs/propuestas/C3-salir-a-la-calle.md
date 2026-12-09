@@ -1,5 +1,9 @@
 # C3 — Salir a la calle: un tramo corto antes de "Sobreviviste" (solo documento)
 
+> **2026-12-08: el final cambió.** El creador decidió que, al salir, ella intenta seguirte por los muros, tumba el
+> edificio y muere en el derrumbe: ver [C4 — El derrumbe](C4-el-derrumbe.md). De aquí siguen valiendo la calle, el
+> cielo, la niebla, la lluvia y el golpe en el vidrio; la ventana del 401 queda fuera y A4 ya no frena la calle.
+
 > **Sin programar, a la espera de A4.** Pedido por el creador el 2026-10-17, que ya decidió las preguntas (al final).
 > Costos en días de una persona, con pruebas caminando. La calle completa (barrio y más presencias) es para la
 > **1.1**: mi recomendación está al final.

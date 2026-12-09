@@ -7,8 +7,9 @@
 //   se queda escuchando por la línea: es un encuentro con las reglas de siempre (quieto y sin aire, se corta; si me
 //   oye, sale del muro y caza).
 // - La puerta principal (tanda 3): la primera vez que suena una cerradura, la pista de su regla ("la puerta la llama").
-// - El final: cuando la puerta principal termina de abrirse (sus tres cerraduras), salgo. Afuera llueve; a mi
-//   espalda, en el cuarto piso, una ventana tiene luz: la del 401. "Sobreviviste".
+// - El final (C4): cuando la puerta principal termina de abrirse (sus tres cerraduras), se abre del todo y salgo
+//   caminando a la calle. Lo que pasa afuera (el golpe en el vidrio, las ventanas que revientan, el farol, el
+//   derrumbe, el polvo, su grito y "Sobreviviste") está en finalCalle.ts.
 // Todo se basa en banderas, así funciona igual al cargar partida.
 import type { FuenteSonido } from '../../audio/FuenteSonido';
 import { EncuentroSinCuerpo, type ResultadoEncuentro } from '../../ia/EncuentroSinCuerpo';
@@ -16,6 +17,7 @@ import type { Citofono } from '../../interaccion/objetos/Citofono';
 import type { AccionesGuion } from '../../narrativa/AccionesGuion';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { GuionPiso } from '../TiposPiso';
+import { FinalCalle } from './finalCalle';
 
 /** La puerta principal se abrió del todo (la marca la puerta al abrir su última cerradura). */
 export const PUERTA_ABIERTA = 'puerta:abierta';
@@ -23,10 +25,14 @@ export const PUERTA_ABIERTA = 'puerta:abierta';
 export const SIN_CORRIENTE = 'ascensor:sin_corriente';
 /** Lo que se oye al abrirse la puerta. BORRADOR: lo revisa el creador. */
 export const AFUERA_LLUEVE = '[La puerta se abre. Afuera llueve]';
-/** El título del final del juego. */
-export const SOBREVIVISTE = 'Sobreviviste';
-/** Lo último que se lee, sobre el negro. BORRADOR: lo revisa el creador. */
-export const LA_VENTANA_DEL_401 = 'A tu espalda, en el cuarto piso, una ventana tiene luz: la del 401.';
+/** Llegué a salvo al farol de enfrente (o pasé un rato afuera): el final. */
+export const A_SALVO = 'final:a_salvo';
+/** El farol de enfrente (la lámpara del mapa): desde su poste se mira el edificio. */
+const FAROL = 'poste';
+/** A esta distancia del poste del farol (m) llegué. */
+export const EN_EL_FAROL = 2;
+/** Segundos en el andén tras los que el final llega aunque no camine hasta el farol ("o a los ~20 s", C4). */
+export const AFUERA_BASTA = 20;
 
 /** Ya vi la pista del citófono. */
 export const CITOFONO_VISTO = 'citofono:visto';
@@ -78,13 +84,23 @@ export class GuionPiso1 implements GuionPiso {
   private pistaPuerta = false;
   /** La puerta quedó abierta mientras ella me cazaba: salgo cuando ya no me cace y vuelva a la puerta. */
   private salidaPendiente = false;
+  /** Segundos que llevo afuera (en el andén o más allá) desde que se abrió la puerta. */
+  private afuera = 0;
+  /** Lo que pasa en la calle hasta "Sobreviviste". */
+  private readonly final: FinalCalle;
 
-  constructor(private readonly acciones: AccionesGuion) {}
+  constructor(acciones: AccionesGuion) {
+    this.final = new FinalCalle(acciones);
+  }
 
   conectar(ctx: ContextoJuego): void {
     this.cancelaciones.push(
       ctx.bus.on('bandera', ({ nombre }) => {
-        if (nombre === PUERTA_ABIERTA) this.salir(ctx);
+        if (nombre === PUERTA_ABIERTA) {
+          // La calle ya se ve por la rendija: su farol se prende (las luces de una bandera, en vivo, las pide el guion).
+          ctx.nivel.aplicarLuzDe(PUERTA_ABIERTA);
+          this.salir(ctx);
+        }
         if (nombre === LLAVES && !ctx.progreso.tiene(LLAMO)) this.llamaEn = LLAMA_TRAS_LLAVES;
       }),
       // La primera cerradura que suena: la regla de la puerta, antes de que ella llegue.
@@ -104,6 +120,8 @@ export class GuionPiso1 implements GuionPiso {
   reiniciar(ctx: ContextoJuego): void {
     this.enFinal = false;
     this.salidaPendiente = false;
+    this.afuera = 0;
+    this.final.reiniciar();
     this.llamaEn = null;
     this.cortarLinea();
     // Su llamada pasa una vez: si cargo con las llaves (su punto de control es de antes de que llamara), ya no llama.
@@ -115,6 +133,7 @@ export class GuionPiso1 implements GuionPiso {
     this.pistaDelCitofono(ctx);
     this.escucha?.actualizar(dt, ctx);
     this.salidaQueEspera(ctx);
+    this.caminarAfuera(dt, ctx);
     if (this.llamaEn === null) return;
     this.llamaEn -= dt;
     // Si el citófono está ocupado (acabo de timbrar) o ella me está cazando, espera y vuelve a intentar.
@@ -228,7 +247,21 @@ export class GuionPiso1 implements GuionPiso {
     return ctx.nivel.citofonos[0];
   }
 
-  /** La puerta se abrió del todo: afuera llueve, la ventana del 401 y la pantalla final. */
+  /**
+   * Camino afuera: lo lleva FinalCalle. Llego al farol de enfrente (o paso AFUERA_BASTA segundos en el andén) y se
+   * marca el final (A_SALVO): desde ahí solo miro.
+   */
+  private caminarAfuera(dt: number, ctx: ContextoJuego): void {
+    if (!this.enFinal) return;
+    const j = ctx.jugador.posicion;
+    const enElAnden = (ctx.nivel.exterior?.cuantoAfuera(j.z) ?? 0) >= 1;
+    if (enElAnden) this.afuera += dt;
+    const pie = ctx.nivel.lampara(FAROL)?.pie;
+    const enElFarol = pie ? Math.hypot(j.x - pie.x, j.z - pie.z) < EN_EL_FAROL : false;
+    if (this.final.actualizar(dt, ctx, enElAnden, enElFarol || this.afuera >= AFUERA_BASTA)) ctx.progreso.marcar(A_SALVO);
+  }
+
+  /** La puerta se abrió del todo: afuera llueve y salgo caminando (el final lo cierra caminarAfuera). */
   private salir(ctx: ContextoJuego): void {
     if (this.enFinal) return;
     // Si la última cerradura cedió con ella escuchándome, su ruido me delató: me está cazando y la puerta abierta no
@@ -243,30 +276,21 @@ export class GuionPiso1 implements GuionPiso {
     this.enFinal = true;
     this.llamaEn = null;
     this.cortarLinea();
-    ctx.director.bloquear(60);
+    // Desde aquí el piso es del final: ni el director ni ella, por mucho que tarde en salir.
+    ctx.director.bloquear(600);
     ctx.director.activo = false;
     ctx.entidad.puedeManifestarse = false;
     if (ctx.entidad.estado !== 'paredes') ctx.entidad.cambiarEstado('paredes', ctx);
-    this.acciones.fijarSoloMirar(true);
-    const puerta = ctx.nivel.salidas[0]?.objeto.position;
-    ctx.programador.secuencia(
-      [
-        [0.4, () => {
-          if (puerta) {
-            ctx.audio.reproducir('viento', { posicion: { x: puerta.x, y: 1.4, z: puerta.z }, volumen: 0.8 });
-            ctx.audio.reproducir('goteo', { posicion: { x: puerta.x, y: 0.2, z: puerta.z }, volumen: 0.7 });
-          }
-          ctx.bus.emit('subtitulo', { texto: AFUERA_LLUEVE, duracion: 3, tipo: 'efecto' });
-        }],
-        [2.6, () => this.acciones.fundido(true, 2)],
-        // Sobre el negro (la tarjeta de capítulo vive dentro del fundido, como la de un piso superado).
-        [4.6, () => ctx.bus.emit('tarjeta', { titulo: SOBREVIVISTE, subtitulo: LA_VENTANA_DEL_401, estilo: 'capitulo' })],
-        [9.2, () => {
-          this.acciones.fijarSoloMirar(false);
-          this.acciones.terminarPartida();
-        }],
-      ],
-      'final',
-    );
+    const salida = ctx.nivel.salidas[0];
+    salida?.abrirDelTodo();
+    this.final.empezar();
+    const puerta = salida?.objeto.position;
+    ctx.programador.despues(0.4, () => {
+      if (puerta) {
+        ctx.audio.reproducir('viento', { posicion: { x: puerta.x, y: 1.4, z: puerta.z }, volumen: 0.8 });
+        ctx.audio.reproducir('goteo', { posicion: { x: puerta.x, y: 0.2, z: puerta.z }, volumen: 0.7 });
+      }
+      ctx.bus.emit('subtitulo', { texto: AFUERA_LLUEVE, duracion: 3, tipo: 'efecto' });
+    });
   }
 }

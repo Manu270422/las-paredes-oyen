@@ -4,8 +4,10 @@
 import type { PaquetePiso } from '../pisos/TiposPiso';
 import { precalentarLetreros } from './Letreros';
 import { precalentarRastro, type DetalleTexturas } from './Rastros';
+import { precalentarTexturasExterior } from '../render/texturas/TexturasExterior';
 
 export function precalentarPiso(piso: PaquetePiso, detalle: DetalleTexturas): void {
   for (const d of piso.rastros ?? []) precalentarRastro(d, detalle);
   precalentarLetreros(piso.placas ?? [], piso.rotulos ?? []);
+  if (piso.mapa.exterior) precalentarTexturasExterior();
 }

@@ -5,8 +5,17 @@ import { PISO_2 } from './piso2';
 import { PISO_3 } from './piso3';
 import { PISO_4 } from './piso4';
 import type { PaquetePiso } from './TiposPiso';
+import { INGLES_INTRO } from './inglesIntro';
+import { registrarCatalogo } from '../i18n/Idioma';
+
+export { INTRODUCCION } from './introduccion';
 
 export const PISOS: readonly PaquetePiso[] = [PISO_4, PISO_3, PISO_2, PISO_1];
+
+// El inglés de cada piso y de la intro, para el traductor: se registra al cargar el catálogo, antes de que se muestre
+// cualquier texto (main.ts carga el juego, y el juego este catálogo, antes de arrancar).
+for (const piso of PISOS) if (piso.ingles) registrarCatalogo(piso.ingles);
+registrarCatalogo(INGLES_INTRO);
 
 /** El piso con el que empieza una partida nueva. */
 export const PISO_INICIAL: PaquetePiso = PISO_4;

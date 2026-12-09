@@ -9,9 +9,18 @@ import './estilos/documento.css';
 import './estilos/hud.css';
 import './estilos/tactil.css';
 import './estilos/orientacion.css';
+import './estilos/intro.css';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Juego } from './nucleo/Juego';
 import { conectarAppNativa } from './plataforma/AppNativa';
+import { esIdioma, fijarIdioma, idiomaDelSistema } from './i18n/Idioma';
+import { iniciarTraductorDOM } from './i18n/TraductorDOM';
+import { leerJSON } from './utilidades/Almacenamiento';
+
+// El idioma, antes que nada: la pantalla de carga ya sale en el idioma del jugador.
+const idiomaGuardado = leerJSON<{ valores?: { idioma?: unknown } }>('ajustes')?.valores?.idioma;
+fijarIdioma(esIdioma(idiomaGuardado) ? idiomaGuardado : idiomaDelSistema());
+iniciarTraductorDOM(document.body);
 
 /**
  * Permite que el navegador pinte los cambios de la barra de progreso en el DOM

@@ -2,7 +2,7 @@
 // lámparas, muebles e interactuables. También respondo consultas del mundo
 // (¿en qué habitación estoy?, ¿qué me bloquea?) y restauro su estado
 // según las banderas de progreso al cargar una partida.
-import { Group, Texture, type Material } from 'three';
+import { Group, Texture, type Light, type Material, type Object3D } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { BibliotecaMateriales } from '../render/Materiales';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
@@ -14,7 +14,7 @@ import { Recogible } from '../interaccion/objetos/Recogible';
 import { Examinable } from '../interaccion/objetos/Examinable';
 import { PuntoMedicion } from '../interaccion/objetos/PuntoMedicion';
 import { Tablero } from '../interaccion/objetos/Tablero';
-import { PuertaPrincipal } from '../interaccion/objetos/PuertaPrincipal';
+import { MEDIDAS_PUERTA_PRINCIPAL, PuertaPrincipal } from '../interaccion/objetos/PuertaPrincipal';
 import { Citofono } from '../interaccion/objetos/Citofono';
 import { Radio } from '../interaccion/objetos/Radio';
 import { construirGeometria } from './ConstructorGeometria';
@@ -36,6 +36,7 @@ import { Ascensor, numerosDelPanel } from './Ascensor';
 import { MarcoCabina } from './MarcoCabina';
 import { ModeloAscensor } from './ModeloAscensor';
 import { crearMueble, type Mueble } from './Muebles';
+import { Exterior } from './Exterior';
 import type { CajaColision } from './Colisiones';
 import type { DefHabitacion, DefMapa, EstadoLampara, PuntoAparicion } from './datos/TiposMapa';
 
@@ -62,16 +63,25 @@ export class Nivel {
   /** El ascensor del piso, si tiene (su cabina es la celda 'A' de la rejilla). */
   readonly ascensor: Ascensor | null = null;
 
+  /** Lo de afuera (la calle, C4), si el mapa la trae. */
+  readonly exterior: Exterior | null = null;
+  /** Lo que oculté para el derrumbe (lo de adentro): vuelve a verse al restablecer. */
+  private readonly ocultos: Object3D[] = [];
+
   /** La uso en toda consulta de visión y sonido: ¿hay una puerta cerrada en esta celda? (La cabina, con las suyas.) */
   readonly consultaPuertaCerrada: ConsultaPuertaCerrada = (gx, gy) => {
     const puerta = this.puertaEn(gx, gy);
     if (puerta) return !puerta.abierta;
+    // El portal tapa mientras la puerta principal no se abra del todo.
+    const salida = this.salidaPorCelda.get(this.clave(gx, gy));
+    if (salida) return !salida.pasable;
     return this.ascensor?.tapa(gx, gy) ?? false;
   };
 
   /** Lo que le cuesta a ella pasar por una celda: una puerta la retrasa (la abre); la cabina cerrada no se pasa. */
   readonly costoCriatura = (gx: number, gy: number): number => {
-    if (this.ascensor?.tapa(gx, gy)) return Infinity;
+    // Al portal no entra: de la puerta principal para afuera es la calle, y la calle no es suya.
+    if (this.ascensor?.tapa(gx, gy) || this.rejilla.esPortal(gx, gy)) return Infinity;
     return this.consultaPuertaCerrada(gx, gy) ? 3 : 0;
   };
 
@@ -92,6 +102,8 @@ export class Nivel {
   }
 
   private readonly puertaPorCelda = new Map<number, Puerta>();
+  /** Las celdas del portal y la puerta principal que las tapa. */
+  private readonly salidaPorCelda = new Map<number, PuertaPrincipal>();
   private readonly habitacionPorCelda: Array<DefHabitacion | null>;
   private readonly cajasEstaticas: CajaColision[];
   private readonly cajasTemporales: CajaColision[] = [];
@@ -232,6 +244,17 @@ export class Nivel {
       }
     }
 
+    // La puerta principal tapa las celdas del portal que tiene detrás, hasta abrirse del todo.
+    for (const salida of this.salidas) {
+      for (const c of salida.celdasDetras(this.rejilla)) if (this.rejilla.esPortal(c.gx, c.gy)) this.salidaPorCelda.set(this.clave(c.gx, c.gy), salida);
+    }
+    // Lo de afuera (la calle): se arma ahora, oculto hasta que se abra la puerta.
+    if (def.exterior) {
+      this.exterior = new Exterior(def.exterior, this.rejilla, materiales, this.lamparas, MEDIDAS_PUERTA_PRINCIPAL);
+      this.grupo.add(this.exterior.portal, this.exterior.afuera);
+      this.cajasEstaticas.push(...this.exterior.cajas);
+    }
+
     this.pool = new PoolLuces(this.grupo, lucesMaximas);
   }
 
@@ -295,7 +318,7 @@ export class Nivel {
         const cy = gy + oy;
         // Un hueco de escalera bloquea igual que un muro (por ahí se cae), salvo para quien camina sus tramos.
         const hueco = pie !== undefined && this.rejilla.esHueco(cx, cy);
-        if (!hueco && !this.rejilla.esTransitable(cx, cy)) salida.push({ minX: cx * C, maxX: (cx + 1) * C, minZ: cy * C, maxZ: (cy + 1) * C });
+        if (!hueco && !this.rejilla.esPisable(cx, cy)) salida.push({ minX: cx * C, maxX: (cx + 1) * C, minZ: cy * C, maxZ: (cy + 1) * C });
         const puerta = this.puertaEn(cx, cy);
         const caja = puerta?.cajaColision();
         if (caja) salida.push(caja);
@@ -306,6 +329,10 @@ export class Nivel {
     for (const c of this.cajasEstaticas) if (cerca(c)) salida.push(c);
     for (const m of this.muebles) if (m.caja && cerca(m.caja)) salida.push(m.caja);
     if (puertasCabina && cerca(puertasCabina)) salida.push(puertasCabina);
+    for (const principal of this.salidas) {
+      const caja = principal.cajaColision();
+      if (caja && cerca(caja)) salida.push(caja);
+    }
     if (pie !== undefined) salida.push(...this.escaleras.cajas(pie, x, z));
     return salida;
   }
@@ -337,17 +364,38 @@ export class Nivel {
     if (ctx) for (const salida of this.salidas) salida.actualizar(dt, ctx);
     if (ctx) for (const citofono of this.citofonos) citofono.actualizar(dt, ctx);
     if (ctx) this.ascensor?.actualizar(dt, ctx);
+    if (ctx) this.exterior?.actualizar(dt, ctx);
   }
 
   /** Se marcó una bandera en plena partida: aviso a los objetos que dependen de ella. */
   alBandera(nombre: string, ctx: ContextoJuego): void {
     for (const i of this.interactuables) i.alBandera?.(nombre, ctx);
     this.ascensor?.alBandera(nombre, ctx);
+    this.exterior?.alBandera(nombre);
+  }
+
+  /**
+   * El derrumbe (C4): oculto todo lo de adentro (desde la calle no se ve, y dibujarlo cuesta) y apago sus lámparas
+   * (no deben alumbrar los pedazos que caen). Quedan la calle, sus faroles y las luces del pool.
+   */
+  ocultarAdentro(): void {
+    if (!this.exterior) return;
+    const quedan = new Set<Object3D>([this.exterior.afuera]);
+    for (const l of this.lamparas) {
+      if (l.pie) quedan.add(l.objeto);
+      else l.fijarEstado('apagada');
+    }
+    for (const o of this.grupo.children) {
+      if (quedan.has(o) || (o as Light).isLight || !o.visible) continue;
+      o.visible = false;
+      this.ocultos.push(o);
+    }
   }
 
   /** Dejo el mundo como corresponde a las banderas de progreso actuales. */
   restablecer(ctx: ContextoJuego): void {
     const p = ctx.progreso;
+    for (const o of this.ocultos.splice(0)) o.visible = true;
     for (const puerta of this.puertas) {
       puerta.restablecer();
       if (p.tiene(`abierta:${puerta.id}`)) puerta.desbloquear();
@@ -357,6 +405,7 @@ export class Nivel {
     for (const i of this.interactuables) i.restablecer?.(ctx);
     for (const citofono of this.citofonos) citofono.restablecer();
     this.ascensor?.restablecer(ctx);
+    this.exterior?.restablecer((bandera) => p.tiene(bandera));
 
     for (const bandera of Object.keys(this.piso.luzPorBandera)) if (p.tiene(bandera)) this.aplicarLuzDe(bandera);
   }
@@ -366,6 +415,8 @@ export class Nivel {
    * Solo dispongo los recursos propios; los materiales de BibliotecaMateriales son compartidos.
    */
   destruir(materiales: BibliotecaMateriales): void {
+    // La niebla y la luz ambiente son de la escena: si la calle las cambió, las devuelve.
+    this.exterior?.destruir();
     this.grupo.traverse((objeto) => {
       const mesh = objeto as { geometry?: { dispose(): void }; material?: Material | Material[] };
       if (mesh.geometry) mesh.geometry.dispose();

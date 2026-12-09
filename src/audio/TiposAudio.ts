@@ -46,7 +46,15 @@ export type IdSonido =
   | 'campanilla'
   | 'puertas_ascensor'
   | 'timbre'
-  | 'ui';
+  | 'ui'
+  // La calle y el derrumbe (C4, sintesis/RecetasCalle.ts).
+  | 'lluvia'
+  | 'ciudad'
+  | 'vidrio_golpe'
+  | 'vidrios'
+  | 'crujido_concreto'
+  | 'derrumbe'
+  | 'escombros';
 
 /** Grupos de mezcla. Cada uno tiene su volumen y reacciona distinto al "escuchar". */
 export type NombreBus = 'ambiente' | 'efectos' | 'entidad' | 'voz' | 'interfaz';

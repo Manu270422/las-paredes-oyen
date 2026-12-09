@@ -3,6 +3,7 @@
 // apartamentos ni sus banderas (lo vigilan motorSinPisos y motorSinContenido).
 import { PARADA_AL_1_DESDE_ARRIBA, PARADA_AL_2 } from '../paradasAscensor';
 import type { PaquetePiso } from '../TiposPiso';
+import { INGLES_PISO_4 } from './ingles';
 import { DOCUMENTOS } from './documentos';
 import { GuionPiso4 } from './guion';
 import { MAPA_PISO_4 } from './mapa';
@@ -12,6 +13,7 @@ import { TRANSCRIPCIONES } from './transcripciones';
 export const PISO_4: PaquetePiso = {
   id: 'piso4',
   nombre: 'Piso 4',
+  ingles: INGLES_PISO_4,
   mapa: MAPA_PISO_4,
   objetivos: OBJETIVOS,
   documentos: DOCUMENTOS,

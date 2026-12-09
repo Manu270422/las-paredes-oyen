@@ -2,11 +2,14 @@
 // 1) llego en la cabina desde el 2 (aguanto el aire cuando se detiene). Al abrirse las puertas el tubo revienta y el
 //    ascensor se queda sin corriente: ningún botón sube.
 // 2) en la portería leo el libro de minuta de don Aurelio; en su cuarto tomo las llaves (guarda ANTES de la puerta).
-// 3) en el vestíbulo abro las tres cerraduras de la puerta principal: la cadena, el cerrojo y la llave. Salgo:
-//    "Sobreviviste", la ventana del 401 y los créditos.
+// 3) en el vestíbulo abro las tres cerraduras de la puerta principal: la cadena, el cerrojo y la llave. Antes, la
+//    puerta no deja pasar. Se abre del todo y salgo caminando a la calle (C4): por el portal, el andén y la calzada
+//    hasta el farol de enfrente. En el andén golpean el vidrio de la puerta desde adentro y revientan las ventanas,
+//    cada vez más arriba. En el farol quedo mirando: el edificio se viene abajo (lo de adentro deja de dibujarse), el
+//    polvo me traga (la niebla se espesa), y "Sobreviviste" (sin nada más: el final es cerrado) y los créditos.
 // Ella y el director quedan quietos: aquí se prueba el camino del piso (las cerraduras con ella cerca, en su tanda).
 import { expect, test, type Page } from '@playwright/test';
-import { abrirEleccion, elegirYEmpezar, esperarJugando, PREFIJO } from './acciones';
+import { abrirEleccion, elegirYEmpezar, esperarJugando, PREFIJO, queSeVe } from './acciones';
 import { calmar, instalarAyudas, llegarAlPiso1 } from './ayudasPiso2';
 
 test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
@@ -29,6 +32,7 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
       const registro: string[] = [];
       window.__juego!.ctx.bus.on('subtitulo', (s) => registro.push(s.texto));
       window.__juego!.ctx.bus.on('tarjeta', (t) => registro.push(`tarjeta: ${t.titulo} / ${t.subtitulo}`));
+      window.__juego!.ctx.bus.on('sonido-relevante', (s) => registro.push(`sonido: ${s.descripcion}`));
       (window as unknown as { __subtitulos: string[] }).__subtitulos = registro;
     });
   });
@@ -128,14 +132,26 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
     expect(r.guardada, 'tomar las llaves guarda antes de la puerta, en el vestíbulo').toBe('vestibulo');
   });
 
-  test('las tres cerraduras de la puerta principal y salir: "Sobreviviste" y los créditos', async ({}, info) => {
+  test('las tres cerraduras, salir a la calle hasta el farol y ver caer el edificio: "Sobreviviste" y los créditos', async ({}, info) => {
     await calmar(page);
-    const r = await page.evaluate(async () => {
+    // Primero, la puerta cerrada: empujarla no deja pasar al portal (ni se ve la calle).
+    const cerrada = await page.evaluate(async () => {
+      const { ctx } = window.__juego!;
+      const P = window.__piloto!;
+      await P.caminar([[28.2, 3.5], [26.5, 6.2], [26.5, 7.5], [26.5, 8.6], [25, 10.5], [22.4, 10.5], [16, 12.9]], 0.18);
+      P.mirarA(16 * 1.3, 1.6, 15 * 1.3);
+      P.sostener('KeyW');
+      await P.esperarJuego(1.5);
+      P.soltar('KeyW');
+      return { z: ctx.jugador.posicion.z / 1.3, calle: ctx.nivel.exterior?.visible ?? null };
+    });
+    expect(cerrada.z, 'la puerta cerrada no deja pasar').toBeLessThan(13.98);
+    expect(cerrada.calle, 'la calle no se dibuja con la puerta cerrada').toBe(false);
+    const r: Record<string, unknown> & { textos: Array<string | null>; abiertas: number } = await page.evaluate(async () => {
       const J = window.__juego!;
       const { ctx } = J;
       const P = window.__piloto!;
-      const subs = (window as unknown as { __subtitulos: string[] }).__subtitulos;
-      await P.caminar([[28.2, 3.5], [26.5, 6.2], [26.5, 7.5], [26.5, 8.6], [25, 10.5], [22.4, 10.5], [16, 12.9]], 0.18);
+      await P.caminar([[16, 12.9]], 0.18);
       const textos: Array<string | null> = [];
       const salida = ctx.nivel.salidas[0];
       for (let i = 0; i < 3; i++) {
@@ -146,24 +162,113 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
         const fin = performance.now() + 8000;
         while (salida.cerradurasAbiertas < i + 1 && performance.now() < fin) await P.esperarReal(30);
       }
-      const finPartida = performance.now() + 25_000;
-      while (J.estado !== 'fin' && performance.now() < finPartida) await P.esperarReal(50);
-      return {
-        textos,
-        abiertas: salida.cerradurasAbiertas,
-        afuera: subs.includes('[La puerta se abre. Afuera llueve]'),
-        tarjeta: subs.find((s) => s.startsWith('tarjeta: Sobreviviste')) ?? null,
-        estado: J.estado,
+      // La puerta se abre del todo (las hojas tardan casi un segundo) y la calle se ve.
+      const abre = performance.now() + 8000;
+      while (!salida.pasable && performance.now() < abre) await P.esperarReal(30);
+      await P.esperarJuego(1.2);
+      const objetivoAlAbrir = ctx.progreso.objetivoActual()?.id ?? null;
+      const calleVisible = ctx.nivel.exterior?.visible ?? false;
+      const nieblaAdentro = (ctx.escena.fog as { density: number }).density;
+      // Salgo caminando: el portal, el andén, la calzada (entre los carros) y el andén de enfrente.
+      await P.caminar([[16, 14.5], [16, 16.2], [13, 19.5], [11.6, 21.9]], 0.25);
+      const enLaCalle = { z: ctx.jugador.posicion.z / 1.3, lugar: ctx.nivel.habitacionEn(ctx.jugador.posicion.x, ctx.jugador.posicion.z)?.id ?? null };
+      const nieblaAfuera = (ctx.escena.fog as { density: number }).density;
+      const antesDelFarol = ctx.progreso.tiene('final:a_salvo');
+      // Miro el edificio (para la captura) y doy los últimos pasos hasta el farol: ahí quedo mirando.
+      P.mirarA(16 * 1.3, 6, 15 * 1.3);
+      await P.esperarJuego(0.4);
+      return { textos, abiertas: salida.cerradurasAbiertas, objetivoAlAbrir, calleVisible, nieblaAdentro, enLaCalle, nieblaAfuera, antesDelFarol };
+    }).then(async (parcial) => {
+      await page.screenshot({ path: info.outputPath('3-la-calle.png') });
+      return page.evaluate(async (parcial) => {
+        const { ctx } = window.__juego!;
+        const P = window.__piloto!;
+        const pie = ctx.nivel.lampara('poste')!.pie!;
+        P.mirarA(pie.x, 1.6, pie.z);
+        P.sostener('KeyW');
+        const llega = performance.now() + 10_000;
+        while (!ctx.progreso.tiene('final:a_salvo') && performance.now() < llega) {
+          P.mirarA(pie.x, 1.6, pie.z);
+          await P.esperarReal(30);
+        }
+        P.soltar('KeyW');
+        const enElFarol = Math.hypot(ctx.jugador.posicion.x - pie.x, ctx.jugador.posicion.z - pie.z);
+        return { ...parcial, enElFarol, aSalvo: ctx.progreso.tiene('final:a_salvo') };
+      }, parcial);
+    });
+    // En el farol solo miro; el edificio se viene abajo. Dos capturas: cayendo y con el polvo encima.
+    const derrumbe = (t: number) =>
+      page.waitForFunction((t) => (window.__juego!.ctx.nivel.exterior?.derrumbe.tiempo ?? 0) >= t, t, { timeout: 90_000, polling: 50 });
+    const nieblaAntes = await page.evaluate(() => (window.__juego!.ctx.escena.fog as { density: number }).density);
+    await derrumbe(2.6);
+    await page.screenshot({ path: info.outputPath('3-se-derrumba.png') });
+    const cayendo = await page.evaluate(() => {
+      const { ctx } = window.__juego!;
+      // ¿Se dibuja? Visible él y todos sus padres.
+      const seDibuja = (o: { visible: boolean; parent: unknown } | null): boolean => {
+        for (let x = o; x; x = x.parent as typeof o) if (!x.visible) return false;
+        return true;
+      };
+      const salida = ctx.nivel.salidas[0].objeto as unknown as { visible: boolean; parent: unknown };
+      return { puertaSeDibuja: seDibuja(salida) };
+    });
+    await derrumbe(7.5);
+    await page.screenshot({ path: info.outputPath('3-el-polvo.png') });
+    const nieblaPolvo = await page.evaluate(() => (window.__juego!.ctx.escena.fog as { density: number }).density);
+    Object.assign(
+      r,
+      await page.evaluate(async () => {
+        const P = window.__piloto!;
+        const subs = (window as unknown as { __subtitulos: string[] }).__subtitulos;
+        // Espero la tarjeta "Sobreviviste", que sale con la pantalla a negro.
+        const enNegro = performance.now() + 60_000;
+        while (!subs.some((s) => s.startsWith('tarjeta: Sobreviviste')) && performance.now() < enNegro) await P.esperarReal(50);
+        return {
+          afuera: subs.includes('[La puerta se abre. Afuera llueve]'),
+          golpeVidrio: subs.includes('[Golpean el vidrio de la puerta. Desde adentro]'),
+          ventanas: subs.filter((s) => s === 'sonido: un vidrio revienta, cada vez más arriba').length,
+          cae: subs.includes('[El edificio se viene abajo]'),
+          grito: subs.includes('sonido: su grito, dentro del edificio'),
+          tarjeta: subs.find((s) => s.startsWith('tarjeta: Sobreviviste')) ?? null,
+        };
+      }),
+    );
+    // El creador se quedó en negro aquí (2026-12-08): tomó una captura, el ratón se soltó y el juego se pausó, pero
+    // la pausa quedaba DEBAJO del fundido negro y el final, detenido. Ahora la pausa se ve y al seguir llega el final.
+    await page.evaluate(() => window.__piloto!.pulsar('Escape'));
+    await page.waitForFunction(() => window.__juego?.estado === 'pausa');
+    expect(await queSeVe(page, '.pausa .boton--principal'), 'la pausa se ve encima del negro').toBe('visible');
+    await page.locator('.pausa').getByRole('button', { name: 'Continuar', exact: true }).click();
+    await page.waitForFunction(() => window.__juego?.estado === 'fin', null, { timeout: 25_000 });
+    await expect.poll(() => queSeVe(page, '.fin__titulo'), { message: 'la pantalla final se ve, no queda en negro', timeout: 5000 }).toBe('visible');
+    Object.assign(
+      r,
+      await page.evaluate(() => ({
+        estado: window.__juego!.estado,
         titulo: document.querySelector('.fin__titulo')?.textContent ?? null,
         creditos: document.querySelector('.fin__creditos')?.textContent ?? null,
         siguienteVisible: !(document.querySelector('.fin__siguiente') as HTMLElement | null)?.hidden,
-      };
-    });
+      })),
+    );
     await page.screenshot({ path: info.outputPath('3-sobreviviste.png') });
     expect(r.textos).toEqual(['Quitar la cadena', 'Correr el cerrojo', 'Abrir con la llave']);
     expect(r.abiertas).toBe(3);
     expect(r.afuera, 'la puerta se abre: afuera llueve').toBe(true);
-    expect(r.tarjeta ?? '', 'sobre el negro, Sobreviviste y la ventana del 401').toContain('la del 401');
+    expect(r.objetivoAlAbrir, 'abierta la puerta, el objetivo es salir a la calle').toBe('alejarse');
+    expect(r.calleVisible, 'con la puerta abierta, la calle se dibuja').toBe(true);
+    expect((r.enLaCalle as { lugar: string | null }).lugar, 'caminando, salí a la calle').toBe('calle');
+    expect((r.enLaCalle as { z: number }).z, 'hasta el andén de enfrente').toBeGreaterThan(21);
+    expect(r.antesDelFarol, 'en la calle, antes del farol, todavía no termina').toBe(false);
+    expect(r.nieblaAfuera as number, 'afuera la niebla es más rala').toBeLessThan(r.nieblaAdentro as number);
+    expect(r.aSalvo, 'en el farol, a salvo').toBe(true);
+    expect(r.enElFarol as number, 'llegó caminando hasta el farol').toBeLessThan(2.1);
+    expect(r.golpeVidrio, 'en el andén golpean el vidrio de la puerta, desde adentro').toBe(true);
+    expect(r.ventanas, 'revientan cuatro ventanas, cada vez más arriba').toBe(4);
+    expect(r.cae, 'el edificio se viene abajo').toBe(true);
+    expect(r.grito, 'su grito, adentro, con su subtítulo de dirección').toBe(true);
+    expect(cayendo.puertaSeDibuja, 'cayendo, lo de adentro (la puerta) ya no se dibuja').toBe(false);
+    expect(nieblaPolvo, 'el polvo espesa la niebla: te traga').toBeGreaterThan(nieblaAntes + 0.12);
+    expect(r.tarjeta, 'sobre el negro, solo "Sobreviviste": el final es cerrado').toBe('tarjeta: Sobreviviste / ');
     expect(r.estado).toBe('fin');
     expect(r.titulo).toBe('Sobreviviste');
     expect(r.creditos ?? '').toContain('Desarrollado por El Mundo de Manu');

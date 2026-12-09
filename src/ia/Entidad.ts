@@ -281,7 +281,7 @@ export class Entidad {
       for (let ox = -radioCeldas; ox <= radioCeldas; ox++) {
         const gx = gx0 + ox;
         const gy = gy0 + oy;
-        if (!r.esTransitable(gx, gy) || r.esPuerta(gx, gy) || r.esCabina(gx, gy)) continue;
+        if (!r.esTransitable(gx, gy) || r.esPuerta(gx, gy) || r.esCabina(gx, gy) || r.esPortal(gx, gy)) continue;
         const cx = r.centro(gx);
         const cz = r.centro(gy);
         // De un muro acolchado no salgo: los colchones no me dejan (al cuarto sordo se entra por la puerta).

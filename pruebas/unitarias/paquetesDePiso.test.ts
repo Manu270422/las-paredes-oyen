@@ -54,13 +54,15 @@ describe.each(PISOS.map((p) => [p.id, p] as const))('Paquete %s', (_id, piso) =>
   });
 
   it('ningún mueble, interactuable ni lámpara tiene su centro dentro de un muro o del hueco de la escalera', () => {
+    // En la calle (C4) también se puede estar: ahí van el farol y lo que haya afuera (se pisa aunque no sea transitable).
+    const pisable = (x: number, y: number) => rejilla.esPisable(Math.floor(x), Math.floor(y));
     const m = piso.mapa;
     const rotos = [
       ...m.muebles.map((d) => [`mueble ${d.tipo}`, d.x, d.y] as const),
       ...m.interactuables.map((d) => [`interactuable ${d.id}`, d.x, d.y] as const),
       ...m.lamparas.map((d) => [`lámpara ${d.id}`, d.x, d.y] as const),
     ]
-      .filter(([, x, y]) => !transitable(x, y))
+      .filter(([, x, y]) => !pisable(x, y))
       .map(([que, x, y]) => `${que} en (${x}, ${y})`);
     expect(rotos).toEqual([]);
   });

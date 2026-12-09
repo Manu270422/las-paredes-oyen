@@ -2,7 +2,8 @@
 // no código: así puedo diseñar pisos nuevos (o hacer un editor) sin tocar
 // la lógica del juego. Todas las posiciones están en unidades de celda.
 
-export type TipoReverb = 'pasillo' | 'sala' | 'habitacion' | 'bano' | 'escalera' | 'ducto' | 'acolchado';
+/** 'exterior': la calle (C4). Casi no hay eco: solo el rebote corto de las fachadas. */
+export type TipoReverb = 'pasillo' | 'sala' | 'habitacion' | 'bano' | 'escalera' | 'ducto' | 'acolchado' | 'exterior';
 /**
  * 'acolchado': colchones clavados a las paredes (el Piso 2). No es solo cómo se ve: un cuarto acolchado AÍSLA el
  * sonido en los dos sentidos (ver Nivel.consultaAislamiento): lo de adentro no sale y lo de afuera no entra.
@@ -43,7 +44,8 @@ export interface DefPuerta {
   llave?: string;
 }
 
-export type TipoLampara = 'bombillo' | 'tubo' | 'emergencia';
+/** 'farol': el de la calle (C4), de sodio, en lo alto de su poste; la lámpara es su cabeza (ver `rot`). */
+export type TipoLampara = 'bombillo' | 'tubo' | 'emergencia' | 'farol';
 export type EstadoLampara = 'encendida' | 'apagada' | 'parpadeante' | 'rota';
 
 export interface DefLampara {
@@ -57,6 +59,8 @@ export interface DefLampara {
   estado: EstadoLampara;
   color?: number;
   intensidad?: number;
+  /** Hacia dónde mira, en grados (0 = norte). Solo el farol: su brazo sale del poste hacia allá. */
+  rot?: number;
 }
 
 export type TipoMueble =
@@ -153,6 +157,30 @@ export interface PuntoAparicion {
   sino?: string;
 }
 
+/** Un carro parqueado en la calle (C4), en celdas; `rot` en grados (0: de oriente a occidente). */
+export interface DefCarro {
+  x: number;
+  y: number;
+  rot: number;
+  color: number;
+}
+
+/**
+ * Lo de afuera del edificio (C4: la calle, mundo/Exterior.ts). La calle está al SUR: la fachada es el borde de
+ * abajo del edificio (`edificio.y1`), y las celdas de afuera de la rejilla (',') son lo que se camina de ella.
+ */
+export interface DefExterior {
+  /** La bandera con la que lo de afuera empieza a dibujarse (la de la puerta que da a la calle). Antes, ni se dibuja. */
+  visibleCon: string;
+  /** El edificio visto desde afuera: su planta en celdas (de borde a borde) y cuántos pisos tiene. */
+  edificio: { x0: number; y0: number; x1: number; y1: number; pisos: number };
+  /** El hueco de la entrada en la fachada, en celdas (de borde a borde): da al portal ('S'). */
+  entrada: { x0: number; x1: number };
+  /** La calle en metros, desde la fachada hacia afuera: el andén de este lado, la calzada y el andén de enfrente. */
+  calle: { anden: number; calzada: number; andenOpuesto: number };
+  carros?: DefCarro[];
+}
+
 export interface DefMapa {
   nombre: string;
   /**
@@ -160,6 +188,9 @@ export interface DefMapa {
    * UNA sola boca (el lado que da a celdas transitables); los otros tres lados son muro. Ahí construyo
    * los tramos que bajan y suben (ver ConstructorEscalera). 'A' es la cabina de un ascensor: una celda con tres
    * lados de muro y el cuarto, donde van sus puertas, abierto a una celda de piso (ver mundo/Ascensor.ts).
+   * 'S' es el portal: la entrada del edificio detrás de la puerta principal (se
+   * pisa; para la vista y el sonido es una puerta que la puerta principal cierra). ',' es afuera, la calle: solo
+   * el jugador la pisa, y no lleva piso ni techo de la rejilla (los dibuja el exterior).
    */
   rejilla: readonly string[];
   habitaciones: readonly DefHabitacion[];
@@ -172,4 +203,6 @@ export interface DefMapa {
   guaridaEntidad: { x: number; y: number };
   /** De dónde sopla el viento (el hueco de una escalera): un sonido en bucle en ese punto, en celdas. */
   viento?: { x: number; y: number };
+  /** Lo de afuera (la calle), si el piso da a ella. */
+  exterior?: DefExterior;
 }
