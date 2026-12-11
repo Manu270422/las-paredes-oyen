@@ -104,6 +104,9 @@ async function iniciarJuego(): Promise<void> {
     // Etapa 2: Arranque completo del juego (acústica de sala HRTF, sonidos y mundo 3D)
     await actualizarProgreso('80%', 'SINTETIZANDO ACÚSTICA DE SALA...');
     await juego.arrancar();
+    // El modo creador (F8): SOLO en desarrollo. Con import.meta.env.DEV falso, Vite quita esta rama al compilar y la
+    // versión publicada no trae ni una línea de él.
+    if (import.meta.env.DEV) void import('./creador/ModoCreador').then((m) => m.instalarModoCreador(juego));
 
     // Etapa 3: Completado al 100%
     await actualizarProgreso('100%', 'LISTO');

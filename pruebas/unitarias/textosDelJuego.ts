@@ -14,6 +14,7 @@ const ARCHIVOS_DE_DESARROLLO = [
   'src/mundo/HuecoEscalera.ts',
   'src/i18n/',
   'src/telemetria/',
+  'src/creador/', // el modo creador solo existe en `npm run dev`: el jugador nunca lo ve
 ];
 
 /** Los catálogos ingleses de los pisos y de la intro: sus valores son la traducción, no textos fuente. */
