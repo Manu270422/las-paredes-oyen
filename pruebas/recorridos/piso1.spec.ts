@@ -6,7 +6,8 @@
 //    puerta no deja pasar. Se abre del todo y salgo caminando a la calle (C4): por el portal, el andén y la calzada
 //    hasta el farol de enfrente. En el andén golpean el vidrio de la puerta desde adentro y revientan las ventanas,
 //    cada vez más arriba. En el farol quedo mirando: el edificio se viene abajo (lo de adentro deja de dibujarse), el
-//    polvo me traga (la niebla se espesa), y "Sobreviviste" (sin nada más: el final es cerrado) y los créditos.
+//    polvo me traga (la niebla se espesa), y "Sobreviviste"; los créditos y la escena tras los créditos (tres días
+//    después, la radio, la misma voz y tres golpes en tu pared) y la pantalla final.
 // Ella y el director quedan quietos: aquí se prueba el camino del piso (las cerraduras con ella cerca, en su tanda).
 import { expect, test, type Page } from '@playwright/test';
 import { abrirEleccion, elegirYEmpezar, esperarJugando, PREFIJO, queSeVe } from './acciones';
@@ -239,7 +240,19 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
     await page.waitForFunction(() => window.__juego?.estado === 'pausa');
     expect(await queSeVe(page, '.pausa .boton--principal'), 'la pausa se ve encima del negro').toBe('visible');
     await page.locator('.pausa').getByRole('button', { name: 'Continuar', exact: true }).click();
-    await page.waitForFunction(() => window.__juego?.estado === 'fin', null, { timeout: 25_000 });
+    // Tras "Sobreviviste", los créditos y la escena de después (unos 47 s sobre el negro) y la pantalla final.
+    await page.waitForFunction(() => window.__juego?.estado === 'fin', null, { timeout: 90_000 });
+    Object.assign(
+      r,
+      await page.evaluate(() => {
+        const subs = (window as unknown as { __subtitulos: string[] }).__subtitulos;
+        return {
+          tresDias: subs.some((s) => s.startsWith('tarjeta: Tres días después')),
+          sigues: subs.includes('La misma voz de la radio, muy despacio: «…¿Sigues ahí?»'),
+          golpesPared: subs.includes('[Tres golpes. Dentro de tu pared]'),
+        };
+      }),
+    );
     await expect.poll(() => queSeVe(page, '.fin__titulo'), { message: 'la pantalla final se ve, no queda en negro', timeout: 5000 }).toBe('visible');
     Object.assign(
       r,
@@ -268,7 +281,10 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
     expect(r.grito, 'su grito, adentro, con su subtítulo de dirección').toBe(true);
     expect(cayendo.puertaSeDibuja, 'cayendo, lo de adentro (la puerta) ya no se dibuja').toBe(false);
     expect(nieblaPolvo, 'el polvo espesa la niebla: te traga').toBeGreaterThan(nieblaAntes + 0.12);
-    expect(r.tarjeta, 'sobre el negro, solo "Sobreviviste": el final es cerrado').toBe('tarjeta: Sobreviviste / ');
+    expect(r.tarjeta, 'sobre el negro, "Sobreviviste" (solo el título)').toBe('tarjeta: Sobreviviste / ');
+    expect(r.tresDias, 'tras los créditos: "Tres días después"').toBe(true);
+    expect(r.sigues, 'la misma voz de la radio pregunta si sigues ahí').toBe(true);
+    expect(r.golpesPared, 'y tres golpes dentro de tu pared').toBe(true);
     expect(r.estado).toBe('fin');
     expect(r.titulo).toBe('Sobreviviste');
     expect(r.creditos ?? '').toContain('Desarrollado por El Mundo de Manu');

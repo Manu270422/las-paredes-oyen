@@ -515,3 +515,64 @@ La intro también se abre desde el menú ("Ver la introducción"). En las prueba
 - **La secuencia** es contenido del Piso 1 (`pisos/piso1/finalCalle.ts`): el golpe en el vidrio, las ventanas que revientan subiendo, el farol (solo mirar y la vista que gira despacio hacia el edificio), el crujido, su grito apagado (`dentroPared`), el derrumbe, el temblor (con "Reducir destellos y sacudidas", al 30 %), la vibración (si está activa), el polvo, el fundido, "Sobreviviste" y la pantalla final. Con "Sin sustos fuertes", su grito suena a un tercio.
 - **Sonidos sintetizados nuevos** en `audio/sintesis/RecetasCalle.ts` (para no engordar `RecetasSonidos.ts`): `lluvia`, `ciudad`, `vidrio_golpe`, `vidrios`, `crujido_concreto`, `derrumbe`, `escombros`.
 - **Medir:** `MEDIR_DERRUMBE=1 npx playwright test --config pruebas/playwright.config.ts medirDerrumbe` recarga el juego en baja, media y alta, para frente al farol, guarda capturas y anota el tiempo entre fotogramas (en SwiftShader: sirve para comparar, no para el celular).
+
+## El modo creador (solo en desarrollo, 2026-12-10)
+
+Para que el creador pruebe cualquier parte del juego sin jugar todo lo anterior. **No existe en la versión publicada:**
+`main.ts` lo importa con `import('./creador/ModoCreador')` dentro de `if (import.meta.env.DEV)`, y Vite quita esa rama
+al compilar (comprobado: `dist/` no contiene "Modo creador"; `creador.test.ts` vigila que nadie más lo importe).
+
+- **Se abre con F8** (o el botón "Creador (F8)" abajo a la izquierda, visible en el menú, la pausa y la muerte). Abrirlo
+  jugando pausa el juego. Esc o F8 lo cierran.
+- **Escenas** (`creador/EscenasCreador.ts`): una por objetivo de cada piso, armadas solo con los datos de los paquetes
+  (no nombra pisos ni banderas: lo vigilan `motorSinPisos` y `motorSinContenido`). Los pisos de antes quedan completos
+  (`otrosPisos` y `pisosCompletados`); en el piso elegido, la partida se guarda hasta el último punto de control ya
+  pasado y lo que viene después se marca **en vivo** al llegar (`vivas`), para que el guion reaccione (así la escena
+  "Sal a la calle" abre la puerta y empieza el final). El estado que no es objetivo pero un objetivo arrastra también
+  va: pasada la bandera de una `salida`, sus cerraduras quedan abiertas. Elegir una escena la **guarda** (morir o
+  "Reintentar" vuelve a ella) y la carga por el mismo camino que "Continuar".
+- **Límite conocido:** lo que no es objetivo (una nota leída de paso, una cinta ya oída, el citófono visto) no está en
+  la escena; si el guion lo vuelve a contar, es por eso.
+- **Herramientas:** "Ella quieta" (sin director ni criatura, se guarda en `creador:quieta`); "Ir a…" (en la pausa) lleva
+  a la celda libre más cercana al centro de cada habitación del piso.
+- **Marcadores** (`creador:marcadores`, hasta 30): guardan el último punto de control con un nombre.
+- **Mi partida:** antes de la primera escena, la partida real se guarda aparte (`creador:respaldo`); "Recuperar mi
+  partida" la devuelve.
+- Usa partes privadas de `Juego` (`comenzar`, `guardado`, `pausar`) a propósito, para no agrandar `Juego.ts` (700/700).
+- **Pruebas:** `creador.test.ts` (7: las escenas en orden, que el guardado las acepte, puntos de control válidos, pisos de
+  antes completos, banderas guardadas y en vivo, las cerraduras de la salida, y que solo main.ts lo importe detrás de
+  `DEV`) y `creador.spec.ts` (4, caminando: la escena del cuarto sordo del Piso 2 y el camino del 201 al 202, "Ir a…",
+  la escena de la calle hasta que el edificio cae, y "Recuperar mi partida").
+
+## La camioneta: el primer modelo 3D del juego (2026-12-11)
+
+Hasta aquí todo el juego era procedural. Los carros de la calle ahora son un **modelo del creador**
+(`public/modelos/camioneta.glb`, una sola malla de 10.000 triángulos, sin colores, UV ni normales), cargado con
+`GLTFLoader` (`mundo/vehiculos/Camioneta.ts`):
+
+- **Preparación** (una vez, compartida): tamaño real de una camioneta de 7 puestos (4.74 × 1.88 × 1.84 m; la distancia
+  entre ejes sale en 2.75 m, como una de verdad), origen en el piso y frente en +Z; las ruedas se encuentran donde la
+  malla toca el piso; suavizado de Taubin (alisa las ondas sin encoger, menos en las ruedas) y normales.
+- **Pintura por zonas en la GPU**: un `MeshPhysicalMaterial` con `onBeforeCompile`. Cada píxel calcula, con su posición en
+  metros en el espacio de la camioneta, si es pintura (el color de cada carro, con barniz), vidrio y parales negros,
+  parabrisas, llanta, rin de seis rayos dobles, faros, parrilla de panal, tomas y exploradoras, protector, stops, cromos,
+  juntas de puertas, manijas, molduras de los arcos, estribos o la placa amarilla con caracteres inventados. Los bordes
+  salen nítidos aunque la malla sea liviana, y cada camioneta es **una sola llamada de dibujo**. Abajo se ensucia (barro)
+  y lo que mira al cielo brilla mojado. En calidad baja, sin barniz.
+- **Sin marcas:** ni logo ni nombre de fábrica (`camioneta.test.ts` revisa que ninguna marca aparezca en `src/` ni en
+  `public/`).
+- **Cómo entra a la calle:** `Exterior` construye primero el carro de cajas de siempre (`construirCarro`) y, cuando el
+  modelo llega, lo cambia por la camioneta (`ponerCamioneta`), con el mismo lugar y giro. Si el archivo no carga, quedan
+  los de cajas. La caja de choque ya tiene la medida de la camioneta desde el principio.
+- **Pruebas:** `camioneta.test.ts` (6: tamaño, ruedas, normales, que la pintura se enganche en el shader de Three, la caja
+  de choque, sin marcas) y `creador.spec.ts` (caminando en la calle: las tres son la camioneta, con captura).
+- **Para el próximo modelo:** metros, origen en el piso al centro, frente hacia +Z (o decirlo), sin logos. Si trae sus
+  propios materiales y UV, conviene usarlos en vez de las zonas.
+
+## Tras los créditos (2026-12-11)
+
+`pisos/piso1/trasLosCreditos.ts`: sobre el negro, después de "Sobreviviste", créditos cortos (dos tarjetas), "Tres días
+después", la radio (lluvia y estática; el locutor, un hablante nuevo de `voz/Hablantes.ts`), el silencio, "La misma voz de
+la radio" (la voz de ella) y tres golpes dentro de la pared con el ritmo de los del vidrio. `FinalCalle` la programa con su
+mismo reloj (`TIEMPOS_FINAL.fin` es ahora el final de esta escena, unos 47 s después de "Sobreviviste"). Con "Sin sustos
+fuertes", los golpes más bajos y sin vibrar.

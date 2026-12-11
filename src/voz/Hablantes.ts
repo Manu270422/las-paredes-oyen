@@ -1,12 +1,13 @@
 // Aquí están las voces del juego: quién habla, con qué color sale su nombre en los subtítulos y cómo suena la voz
 // sintetizada (tono, velocidad, volumen). Casi todas las voces del edificio son ELLA imitando a alguien (la mujer
 // del 401, el hombre del 403, el niño del 302, Hernando por el citófono): suenan un poco mal a propósito, más lentas
-// y graves que una persona. El narrador es la voz de la introducción.
+// y graves que una persona. El narrador es la voz de la introducción. El locutor es la radio de la escena tras los
+// créditos: una persona de verdad (hasta que la misma voz pregunta si sigues ahí).
 //
 // Las líneas con voz se reconocen por su forma en el guion: "Una voz de mujer, muy despacio: «...no le contestes...»".
 // Lo de antes de las comillas dice quién habla; lo de adentro es lo que se dice (y lo único que se pronuncia).
 
-export type IdHablante = 'narrador' | 'mujer' | 'hombre' | 'nino' | 'ninoGrave' | 'hernando';
+export type IdHablante = 'narrador' | 'mujer' | 'hombre' | 'nino' | 'ninoGrave' | 'hernando' | 'locutor';
 
 export interface DefHablante {
   readonly id: IdHablante;
@@ -31,6 +32,7 @@ export const HABLANTES: Record<IdHablante, DefHablante> = {
   nino: { id: 'nino', nombre: 'Voz de niño', color: '#e8c46a', tono: 1.75, velocidad: 0.92, volumen: 0.6, genero: 'femenino' },
   ninoGrave: { id: 'ninoGrave', nombre: 'La misma voz', color: '#d24a3c', tono: 0.35, velocidad: 0.68, volumen: 0.75, genero: 'masculino' },
   hernando: { id: 'hernando', nombre: 'Hernando (citófono)', color: '#a9b98c', tono: 0.7, velocidad: 0.82, volumen: 0.75, genero: 'masculino' },
+  locutor: { id: 'locutor', nombre: 'Radio', color: '#b9c3cc', tono: 1, velocidad: 1.02, volumen: 0.6, genero: 'masculino' },
 };
 
 export interface LineaConVoz {
@@ -51,6 +53,7 @@ export function hablanteDe(descripcionEs: string): DefHablante | null {
   if (d.includes('niño')) return HABLANTES.nino;
   if (d.includes('mujer')) return HABLANTES.mujer;
   if (d.includes('hernando')) return HABLANTES.hernando;
+  if (d.includes('locutor')) return HABLANTES.locutor;
   if (d.includes('hombre')) return HABLANTES.hombre;
   return null;
 }

@@ -156,6 +156,9 @@ describe('Las líneas con voz', () => {
     expect(hablanteDe('La misma voz, más grave:')).toBe(HABLANTES.ninoGrave);
     expect(hablanteDe('Por el citófono, la voz de Hernando:')).toBe(HABLANTES.hernando);
     expect(hablanteDe('Una voz de hombre, idéntica a la del casete:')).toBe(HABLANTES.hombre);
+    expect(hablanteDe('La radio, la voz del locutor:')).toBe(HABLANTES.locutor);
+    // La de ella, imitando al locutor, es la misma voz de siempre.
+    expect(hablanteDe('La misma voz de la radio, muy despacio:')).toBe(HABLANTES.ninoGrave);
     expect(hablanteDe('Algo respira:')).toBeNull();
   });
 

@@ -387,6 +387,7 @@ export const INTERFAZ: Record<string, string> = {
   'Voz de niño': 'Child’s voice',
   'La misma voz': 'The same voice',
   'Hernando (citófono)': 'Hernando (intercom)',
+  Radio: 'Radio',
 
   // --- La introducción (su guion y su inglés son contenido: src/pisos/introduccion.ts) ---
   'Saltar ›': 'Skip ›',

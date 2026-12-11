@@ -37,6 +37,20 @@ export const INGLES_PISO_1: Readonly<Record<string, string>> = {
   '[El edificio cruje entero]': '[The whole building groans]',
   'el edificio cruje': 'the building groans',
   '[Su grito, adentro, entre el concreto]': '[Its scream, inside, in the concrete]',
+
+  // --- Tras los créditos (2026-12-11) ---
+  'Tres días después': 'Three days later',
+  '[Una radio, en otro cuarto. Afuera llueve]': '[A radio, in another room. It’s raining outside]',
+  'La radio, la voz del locutor: «…y en Bucaramanga, los rescatistas terminaron de remover los escombros del Edificio Almendros.»':
+    'The radio, the announcer’s voice: “…and in Bucaramanga, rescue crews have finished clearing the rubble of the Almendros Building.”',
+  'La radio, la voz del locutor: «No encontraron a nadie. Del portero, don Aurelio, todavía no se sabe nada.»':
+    'The radio, the announcer’s voice: “They found no one. There is still no word on the doorman, Don Aurelio.”',
+  'La radio, la voz del locutor: «La demolición estaba programada para el lunes. Ya no hará falta.»':
+    'The radio, the announcer’s voice: “The demolition was scheduled for Monday. It won’t be needed now.”',
+  '[La señal se pierde. Silencio]': '[The signal drops. Silence]',
+  'La misma voz de la radio, muy despacio: «…¿Sigues ahí?»': 'The same voice from the radio, very slowly: “…Are you still there?”',
+  '[Tres golpes. Dentro de tu pared]': '[Three knocks. Inside your wall]',
+  'tres golpes, dentro de tu pared': 'three knocks, inside your wall',
   'su grito, dentro del edificio': 'its scream, inside the building',
   '[El edificio se viene abajo]': '[The building comes down]',
   'el edificio se derrumba': 'the building collapses',

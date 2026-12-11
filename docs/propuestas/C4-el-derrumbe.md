@@ -10,6 +10,8 @@
 - **Tandas 2, 3 y 4: hechas el 2026-12-09** (la lluvia y el sonido de afuera; el edificio que cae, el montón y el
   polvo; la secuencia completa con accesibilidad, pruebas caminando y la medición por calidad). Ver la bitácora y
   02-ARQUITECTURA ("La calle").
+- **2026-12-11:** la escena tras los créditos (la decisión 3 cambió, ver abajo) y las camionetas del creador en la
+  calle (un modelo 3D, ver 02-ARQUITECTURA).
 - **Falta:** medir en un celular real (en las pruebas el navegador dibuja sin GPU: sus milisegundos no dicen nada del
   teléfono), que el creador lo juegue y diga si se siente épico, y revisar los textos nuevos (borradores).
 
@@ -40,6 +42,11 @@ previa a demolición": el edificio iba a caer de todas formas; lo tumbó ella.
 2. **Cómo se juega:** caminas por la calle; un golpe en el vidrio te hace voltear; en el poste quedas en "solo mirar"
    mientras cae y el polvo te alcanza.
 3. **Cierre:** silencio y "Sobreviviste". Sin gancho (la ventana del 401 de C3 queda fuera).
+   **Cambiada por el creador el 2026-12-11:** el juego sigue como una serie. Tras "Sobreviviste" vienen los créditos
+   y una **escena tras los créditos** (opción A): tres días después, una radio cuenta que no encontraron a nadie entre
+   los escombros; la señal se pierde y **la misma voz del locutor**, muy despacio, pregunta "¿Sigues ahí?"; tres golpes
+   dentro de tu pared. Ella no murió. La **temporada 2** arranca de ahí (opción B: otra orden de trabajo de la misma
+   administración, otro edificio), sin insinuarla todavía. Código: `pisos/piso1/trasLosCreditos.ts`.
 4. **Rendimiento:** construir ya, escalable por calidad, y medir en un celular real apenas esté (A4 queda después).
 
 ## Cómo se construye

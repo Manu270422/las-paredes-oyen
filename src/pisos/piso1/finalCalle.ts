@@ -1,6 +1,7 @@
 // Aquí está el FINAL del Piso 1 (C4, tanda 4): de la puerta abierta al "Sobreviviste". Decisiones del creador:
-// ella tumba el edificio y muere adentro; camino por la calle, un golpe en el vidrio me hace voltear y en el farol
-// solo puedo mirar mientras cae y el polvo me alcanza; final cerrado, silencio con lluvia y "Sobreviviste".
+// ella tumba el edificio y parece morir adentro; camino por la calle, un golpe en el vidrio me hace voltear y en el
+// farol solo puedo mirar mientras cae y el polvo me alcanza; silencio con lluvia y "Sobreviviste". Ya no es un final
+// cerrado (el creador, 2026-12-11): después vienen los créditos y la escena tras los créditos (trasLosCreditos.ts).
 // 1. La CALLE: ya en el andén, golpean el vidrio de la puerta desde adentro. Después algo sube golpeando por dentro
 //    del edificio: un vidrio revienta en cada piso, cada vez más arriba.
 // 2. EL FAROL (o tras AFUERA_BASTA segundos en el andén): quedo mirando (solo mirar) y la vista gira despacio hacia
@@ -8,12 +9,14 @@
 // 3. EL DERRUMBE: el edificio cruje, su grito adentro, y se viene abajo (Derrumbe). La cámara tiembla en cada golpe
 //    (menos con "Reducir destellos y sacudidas") y el teléfono o el mando vibran (si la vibración está activa); su
 //    segundo grito, más bajo y más hondo, se apaga entre el concreto. El polvo rueda por la calle y me traga.
-// 4. EL SILENCIO: solo la lluvia. Fundido a negro, "Sobreviviste" y la pantalla final.
+// 4. EL SILENCIO: solo la lluvia. Fundido a negro y "Sobreviviste".
+// 5. TRAS LOS CRÉDITOS (sobre el negro): tres días después, la radio... y ella en tu pared. Luego, la pantalla final.
 // Con "Sin sustos fuertes", su grito suena mucho más bajo y el retumbo algo menos.
 import type { AccionesGuion } from '../../narrativa/AccionesGuion';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import { momentoDeCaida } from '../../mundo/Derrumbe';
 import { normalizarAngulo } from '../../utilidades/Matematicas';
+import { momentosTrasLosCreditos, TIEMPOS_TRAS_CREDITOS } from './trasLosCreditos';
 
 /** Lo que se lee en el final. BORRADOR (2026-12-08): lo revisa el creador. */
 export const TEXTOS_FINAL = {
@@ -46,7 +49,10 @@ const SEGUIDOS = 0.8;
 const ANTES_DEL_CRUJIDO = 1.2;
 /** La vista gira hacia el edificio durante estos segundos, con esta rapidez (1/s) y a esta inclinación (rad). */
 const GUIA = { segundos: 2.6, rapidez: 2.2, inclinacion: 0.42 } as const;
-/** Desde el crujido (s): su grito, el derrumbe, su segundo grito, el polvo, el fundido, la tarjeta y el final. */
+/**
+ * Desde el crujido (s): su grito, el derrumbe, su segundo grito, el polvo, el fundido, la tarjeta y el final (la
+ * pantalla final, cuando termina la escena tras los créditos).
+ */
 export const TIEMPOS_FINAL = {
   grito: 0.5,
   derrumbe: 1.4,
@@ -54,7 +60,7 @@ export const TIEMPOS_FINAL = {
   polvo: 7.2,
   fundido: 15,
   tarjeta: 18.6,
-  fin: 23.5,
+  fin: TIEMPOS_TRAS_CREDITOS.fin,
 } as const;
 
 type Fase = 'esperando' | 'calle' | 'mirando' | 'cayendo' | 'hecho';
@@ -241,8 +247,9 @@ export class FinalCalle {
       [T.segundoGrito, () => ctx.audio.reproducir('chillido', { bus: 'entidad', posicion: adentro, dentroPared: true, volumen: suave ? 0.12 : 0.4, tono: 0.6, reverb: 0.7 })],
       [T.polvo, () => ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.polvo, duracion: 5, tipo: 'efecto' })],
       [T.fundido, () => this.acciones.fundido(true, 3)],
-      // Sobre el negro (la tarjeta de capítulo vive dentro del fundido). Sin nada más: el final es cerrado.
+      // Sobre el negro (la tarjeta de capítulo vive dentro del fundido). Después, los créditos y lo que sigue.
       [T.tarjeta, () => ctx.bus.emit('tarjeta', { titulo: SOBREVIVISTE, subtitulo: '', estilo: 'capitulo' })],
+      ...momentosTrasLosCreditos(ctx),
       [
         T.fin,
         () => {

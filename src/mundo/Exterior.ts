@@ -46,7 +46,9 @@ import {
   DESNIVEL_CALZADA,
   farolLejano,
   medidasCalle,
+  ponerCamioneta,
 } from './ModeloExterior';
+import { cargarCamioneta, mallaCamioneta } from './vehiculos/Camioneta';
 
 /** El aire de afuera: la niebla, la luz ambiente y el cielo. El horizonte del cielo es el color de la niebla. */
 export const AIRE_AFUERA = {
@@ -116,6 +118,8 @@ export class Exterior {
   private readonly halos: Array<{ sprite: Sprite; lampara: Lampara | null }> = [];
   private readonly zFachada: number;
   private mostrado = false;
+  /** Ya solté el piso (la camioneta que llegue tarde no se pone). */
+  private destruido = false;
   /** Lo que había antes de tocar el aire (para devolverlo). Null: no lo he tocado. */
   private interior: Aire | null = null;
   private niebla: FogExp2 | null = null;
@@ -153,11 +157,21 @@ export class Exterior {
     const [gx0, gx1] = columnasDeAfuera(rejilla);
     this.afuera.add(construirVallas(def, [gx0 * C, (gx1 + 1) * C], texturaValla(anisotropia)));
 
+    const carros: Array<{ objeto: Group; color: number }> = [];
     for (const d of def.carros ?? []) {
       const enCalzada = d.y * C > m.zBordillo && d.y * C < m.zBordilloOpuesto;
       const carro = construirCarro(d, enCalzada ? DESNIVEL_CALZADA : 0);
       this.afuera.add(carro.objeto);
       this.cajas.push(carro.caja);
+      carros.push({ objeto: carro.objeto, color: d.color });
+    }
+    // La camioneta del creador (un modelo 3D) llega en segundo plano y reemplaza a cada carro de cajas. Si no
+    // carga, quedan los de cajas. En calidad baja, sin barniz.
+    if (carros.length > 0) {
+      void cargarCamioneta().then((camioneta) => {
+        if (!camioneta || this.destruido) return;
+        for (const c of carros) ponerCamioneta(c.objeto, mallaCamioneta(camioneta.geometria, camioneta.forma, c.color, detalle > 0));
+      });
     }
 
     // Los faroles de verdad (lámparas del mapa): su poste choca y su cabeza lleva un halo que sigue su brillo.
@@ -321,6 +335,7 @@ export class Exterior {
 
   /** Al soltar el piso: el aire vuelve a ser el de adentro (la niebla y la luz son de la escena, no del nivel). */
   destruir(): void {
+    this.destruido = true;
     this.devolverAire();
     this.callar();
     this.derrumbe.destruir();

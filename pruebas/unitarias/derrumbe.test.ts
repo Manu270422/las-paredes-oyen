@@ -20,6 +20,9 @@ import type { AccionesGuion } from '../../src/narrativa/AccionesGuion';
 import { PISO_1 } from '../../src/pisos/piso1';
 import type { TexturasSuperficie } from '../../src/render/texturas/TexturasExterior';
 import { FinalCalle, SOBREVIVISTE, TEXTOS_FINAL, TIEMPOS_FINAL } from '../../src/pisos/piso1/finalCalle';
+import { TEXTOS_TRAS_CREDITOS } from '../../src/pisos/piso1/trasLosCreditos';
+import { CREDITOS } from '../../src/config/Creditos';
+import { HABLANTES, hablanteDe, separarCita } from '../../src/voz/Hablantes';
 import { crearContextoFalso } from './contextoFalso';
 
 const def = PISO_1.mapa.exterior!;
@@ -123,6 +126,8 @@ describe('El final en la calle', () => {
     const sonidos: Array<{ id: IdSonido; opciones: OpcionesSonido }> = [];
     const registro: string[] = [];
     let ocultos = 0;
+    /** Cuántos sonidos iban cuando la escena tras los créditos calló la calle. */
+    let desdeSilencio = Infinity;
     const vibraciones: Array<[number, number]> = [];
     const efectos = new EfectosCamara();
     const falso = crearContextoFalso({
@@ -137,7 +142,12 @@ describe('El final en la calle', () => {
           sonidos.push({ id, opciones });
           return null;
         },
+        detenerTodo: () => {
+          registro.push('silencio');
+          desdeSilencio = sonidos.length;
+        },
       },
+      ambiente: { olvidarFuentes: () => undefined },
       jugador: { posicion: { x: 12, y: 0, z: 28 }, yaw: 0, pitch: 0, efectos },
       ajustes: { valores: { ...AJUSTES_POR_DEFECTO, sinSustosFuertes } },
       entrada: { vibrar: (i: number, ms: number) => vibraciones.push([i, ms]) },
@@ -148,6 +158,7 @@ describe('El final en la calle', () => {
       },
     });
     falso.bus.on('subtitulo', ({ texto }) => registro.push(`sub:${texto}`));
+    falso.bus.on('sonido-relevante', ({ descripcion }) => registro.push(`sonido:${descripcion}`));
     falso.bus.on('tarjeta', ({ titulo }) => registro.push(`tarjeta:${titulo}`));
     const acciones: AccionesGuion = {
       mostrarSusto: () => registro.push('susto'),
@@ -171,7 +182,7 @@ describe('El final en la calle', () => {
       }
       return marcas;
     };
-    return { final, derrumbe, sonidos, registro, correr, efectos, vibraciones, ocultos: () => ocultos, ctx: falso.ctx };
+    return { final, derrumbe, sonidos, registro, correr, efectos, vibraciones, ocultos: () => ocultos, ctx: falso.ctx, trasElSilencio: () => sonidos.slice(desdeSilencio) };
   }
 
   it('en el andén: golpean el vidrio y revientan las ventanas, cada vez más arriba; sin llegar, no pasa nada más', () => {
@@ -227,6 +238,55 @@ describe('El final en la calle', () => {
     expect(f.sonidos.filter((s) => s.id === 'vidrios')).toHaveLength(4);
     f.correr(TIEMPOS_FINAL.fin, true, () => true);
     expect(f.registro.filter((r) => r === 'fin')).toHaveLength(1);
+  });
+
+  it('tras "Sobreviviste": los créditos, tres días después, la radio, la misma voz y tres golpes en tu pared; y fin', () => {
+    const f = armar();
+    f.final.empezar();
+    f.correr(12, true, () => false);
+    f.correr(TIEMPOS_FINAL.fin + 2, true, () => true);
+    const T = TEXTOS_TRAS_CREDITOS;
+    const orden = [
+      `tarjeta:${SOBREVIVISTE}`,
+      'silencio',
+      `tarjeta:${CREDITOS.titulo}`,
+      `tarjeta:${T.tresDias}`,
+      `sub:${T.radio}`,
+      `sub:${T.noticia1}`,
+      `sub:${T.noticia2}`,
+      `sub:${T.noticia3}`,
+      `sub:${T.seCorta}`,
+      `sub:${T.sigues}`,
+      `sub:${T.golpes}`,
+      `sonido:${T.golpesDonde}`,
+      'fin',
+    ].map((r) => [r, f.registro.indexOf(r)] as const);
+    for (const [r, i] of orden) expect(i, r).toBeGreaterThanOrEqual(0);
+    for (let i = 1; i < orden.length; i++) expect(orden[i][1], `${orden[i][0]} después de ${orden[i - 1][0]}`).toBeGreaterThan(orden[i - 1][1]);
+    // Los golpes en tu pared: tres, dentro de la pared, con el ritmo de los del vidrio (los de antes, los del
+    // edificio que sube golpeando, son otros: cuento desde que se calla la calle).
+    const golpes = f.trasElSilencio().filter((s) => s.id === 'golpe');
+    expect(golpes).toHaveLength(3);
+    expect(golpes.every((g) => g.opciones.dentroPared === true)).toBe(true);
+    expect(golpes.map((g) => g.opciones.retraso)).toEqual([0, 0.42, 0.78]);
+    // La radio habla con la voz del locutor; la pregunta, con la de ella.
+    expect(hablanteDe(separarCita(T.noticia1)!.descripcion)).toBe(HABLANTES.locutor);
+    expect(hablanteDe(separarCita(T.sigues)!.descripcion)).toBe(HABLANTES.ninoGrave);
+  });
+
+  it('"Sin sustos fuertes": los golpes en la pared suenan más bajo y sin vibrar', () => {
+    const golpes = (suave: boolean) => {
+      const f = armar(suave);
+      f.final.empezar();
+      f.correr(12, true, () => false);
+      f.correr(TIEMPOS_FINAL.derrumbe + 6, true, () => true);
+      const vibrabaAntes = f.vibraciones.length;
+      f.correr(TIEMPOS_FINAL.fin, true, () => true);
+      return { volumen: Math.max(...f.trasElSilencio().filter((s) => s.id === 'golpe').map((s) => s.opciones.volumen ?? 1)), vibro: f.vibraciones.length - vibrabaAntes };
+    };
+    expect(golpes(true).volumen).toBeLessThan(golpes(false).volumen * 0.6);
+    expect(golpes(true).vibro).toBe(0);
+    expect(golpes(false).vibro).toBe(3);
   });
 
   it('"Sin sustos fuertes": su grito suena mucho más bajo', () => {

@@ -23,6 +23,7 @@ import { GRADOS } from '../utilidades/Matematicas';
 import type { CajaColision } from './Colisiones';
 import { Acumulador } from './ConstructorGeometria';
 import type { DefCarro, DefExterior } from './datos/TiposMapa';
+import { MEDIDAS_CAMIONETA } from './vehiculos/Camioneta';
 
 /** El alto de un piso visto desde afuera (2.7 m de adentro más la placa). */
 export const PISO_FACHADA = 2.9;
@@ -401,12 +402,30 @@ export function construirCarro(def: DefCarro, desnivel: number): { objeto: Group
     o.matrixAutoUpdate = false;
     o.updateMatrix();
   });
-  // Lo que ocupa: el rectángulo del carro girado, en su caja alineada a los ejes.
+  // Lo que ocupa: el rectángulo del carro girado, en su caja alineada a los ejes. Con las medidas de la camioneta
+  // (vehiculos/Camioneta), que lo reemplaza al cargar: así choca igual antes y después.
   const c = Math.abs(Math.cos(rot));
   const s = Math.abs(Math.sin(rot));
-  const mx = c * 2.1 + s * 0.85;
-  const mz = s * 2.1 + c * 0.85;
+  const medioLargo = MEDIDAS_CAMIONETA.largo / 2;
+  const medioAncho = MEDIDAS_CAMIONETA.ancho / 2;
+  const mx = c * medioLargo + s * medioAncho;
+  const mz = s * medioLargo + c * medioAncho;
   return { objeto, caja: { minX: def.x * C - mx, maxX: def.x * C + mx, minZ: def.y * C - mz, maxZ: def.y * C + mz } };
+}
+
+/**
+ * Cambio el carro de cajas por la camioneta (ya cargada): mismas posición y giro. La camioneta mira hacia +Z y el
+ * carro tiene el largo en X, así que va girada un cuarto de vuelta.
+ */
+export function ponerCamioneta(carro: Group, camioneta: Mesh): void {
+  for (const hijo of [...carro.children]) {
+    carro.remove(hijo);
+    if (hijo instanceof Mesh) hijo.geometry.dispose();
+  }
+  camioneta.rotation.y = Math.PI / 2;
+  camioneta.matrixAutoUpdate = false;
+  camioneta.updateMatrix();
+  carro.add(camioneta);
 }
 
 /** El brazo de un farol: del poste a la cabeza (m). */

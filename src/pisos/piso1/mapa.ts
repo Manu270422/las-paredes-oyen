@@ -165,11 +165,12 @@ export const MAPA_PISO_1: DefMapa = {
     edificio: { x0: 0, y0: 0, x1: 32, y1: 15, pisos: 5 },
     entrada: { x0: 15, x1: 17 },
     calle: { anden: 3.5, calzada: 7, andenOpuesto: 3.8 },
-    // Parqueados contra los bordillos, lejos del camino de la puerta al farol.
+    // Parqueados contra los bordillos, lejos del camino de la puerta al farol. Son la camioneta del creador
+    // (mundo/vehiculos/Camioneta) en tres colores: vinotinto, gris y blanco perla.
     carros: [
       { x: 6.2, y: 18.46, rot: 0, color: 0x5a1e1a },
       { x: 24.6, y: 18.5, rot: 180, color: 0x6f7377 },
-      { x: 21.6, y: 22.3, rot: 0, color: 0xb9b4a8 },
+      { x: 21.6, y: 22.3, rot: 0, color: 0xe4e2dc },
     ],
   },
 };
