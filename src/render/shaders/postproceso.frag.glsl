@@ -120,16 +120,16 @@ void main() {
 
   if (uLente > 0.0) {
     // Mugre de anos en el vidrio: dos dedos marcados y un rayon, que solo se notan contra la luz.
-    float mugre = smoothstep(0.42, 0.1, length((ojo - vec2(-0.34, 0.3)) * vec2(1.0, 1.7))) * 0.2;
-    mugre += smoothstep(0.3, 0.05, length((ojo - vec2(0.46, -0.38)) * vec2(1.6, 1.0))) * 0.16;
-    mugre += smoothstep(0.012, 0.0, abs(ojo.y - 0.62 * ojo.x + 0.17 + 0.03 * sin(ojo.x * 9.0))) * step(abs(ojo.x + 0.1), 0.36) * 0.22;
+    float mugre = (1.0 - smoothstep(0.1, 0.42, length((ojo - vec2(-0.34, 0.3)) * vec2(1.0, 1.7)))) * 0.2;
+    mugre += (1.0 - smoothstep(0.05, 0.3, length((ojo - vec2(0.46, -0.38)) * vec2(1.6, 1.0)))) * 0.16;
+    mugre += (1.0 - smoothstep(0.0, 0.012, abs(ojo.y - 0.62 * ojo.x + 0.17 + 0.03 * sin(ojo.x * 9.0)))) * step(abs(ojo.x + 0.1), 0.36) * 0.22;
     color = mix(color, vec3(luminancia * 0.62), mugre);
     // Lo que esta pegado al vidrio, por fuera: demasiado cerca para tener forma. Solo tapa.
     float tapa = uMancha.w * (1.0 - smoothstep(uMancha.z * 0.5, uMancha.z, length(ojo - uMancha.xy)));
     color *= 1.0 - tapa * 0.985;
     // El tubo: la imagen se apaga antes del borde. Afuera, un filo de laton con la poca luz que entra, y la madera negra.
-    float dentro = smoothstep(1.0, 0.8, r);
-    float filo = smoothstep(0.03, 0.0, abs(r - 1.025)) * (0.55 + 0.45 * dot(ojo / max(r, 1e-4), vec2(-0.5, 0.86)));
+    float dentro = 1.0 - smoothstep(0.8, 1.0, r);
+    float filo = (1.0 - smoothstep(0.0, 0.03, abs(r - 1.025))) * (0.55 + 0.45 * dot(ojo / max(r, 1e-4), vec2(-0.5, 0.86)));
     color = color * dentro * dentro + vec3(0.021, 0.0155, 0.0085) * filo * (1.0 - tapa * 0.7);
   }
   // El velo: lo negro que se cierra alrededor del ojo.

@@ -58,7 +58,7 @@ const FRAGMENTOS = /* glsl */ `
     // La corona: un arco que se abre y se deshace, y unas gotas encima.
     float e = vEdad / 0.42;
     float r = length(vec2(vP.x * 2.0, vP.y * 1.5));
-    float aro = smoothstep(0.16, 0.0, abs(r - (0.25 + 0.6 * e)));
+    float aro = 1.0 - smoothstep(0.0, 0.16, abs(r - (0.25 + 0.6 * e)));
     float gotas = step(0.62, fract(sin(floor(atan(vP.y, vP.x) * 5.0) * 78.2) * 43758.5));
     float a = aro * mix(1.0, gotas, e) * (1.0 - e) * vAlfa * intensidad;
     gl_FragColor = vec4((colorAgua * 0.3 + colorLuz * vLuz) * a, 1.0);

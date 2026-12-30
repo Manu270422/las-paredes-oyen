@@ -189,7 +189,7 @@ function mojarCarroceria(s: { uniforms: Record<string, unknown>; vertexShader: s
   vec2 g = vPosC.xz * 46.0 + vPosC.y * 31.0;
   vec2 o = fract(g) - 0.5;
   float suerte = fract(sin(dot(floor(g), vec2(127.1, 311.7))) * 43758.5453);
-  float gota = step(0.62, suerte) * smoothstep(0.3, 0.0, length(o)) * smoothstep(0.1, 0.7, n.y + 0.25);
+  float gota = step(0.62, suerte) * (1.0 - smoothstep(0.0, 0.3, length(o))) * smoothstep(0.1, 0.7, n.y + 0.25);
   n = normalize(n + vec3(o.x, 0.0, o.y) * gota * 1.6);
   vec3 v = normalize(cameraPosition - vMundoC);
   vec3 r = reflect(-v, n);

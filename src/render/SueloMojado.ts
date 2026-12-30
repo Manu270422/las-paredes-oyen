@@ -159,13 +159,13 @@ export function mojarSuelo(material: MeshStandardMaterial, aire: AireMojado, def
   float w = fwidth(pSuelo.z) + 1e-3;
   float trazo = step(fract(pSuelo.x / 4.5), 0.49) * (1.0 - smoothstep(0.06 - w, 0.06 + w, abs(pSuelo.z - ${n((calzada.zBordillo + calzada.zOpuesto) / 2)})));
   float enCebra = step(${n(calzada.cebra[0])}, pSuelo.x) * step(pSuelo.x, ${n(calzada.cebra[1])});
-  float raya = smoothstep(0.25 + w, 0.25 - w, abs(fract((pSuelo.z - ${n(calzada.zBordillo)}) / 1.0) - 0.5)) * step(0.3, orilla);
+  float raya = (1.0 - smoothstep(0.25 - w, 0.25 + w, abs(fract((pSuelo.z - ${n(calzada.zBordillo)}) / 1.0) - 0.5))) * step(0.3, orilla);
   trazo *= 1.0 - enCebra;
   raya *= enCebra;
   if (trazo + raya > 0.001) {
     float gasto = ruidoSuelo(g1 * 2.3) * 0.3 + ruidoSuelo(g2 * 8.7) * 0.24 + ruidoSuelo(g1 * 27.0) * 0.18 + ruidoSuelo(g2 * 61.0) * 0.12 + clamp(0.5 - grano, 0.0, 0.5) * 0.3 + huella * 0.1;
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.15, 0.035), trazo * smoothstep(0.6, 0.38, gasto) * 0.9);
-    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.2, 0.19), raya * smoothstep(0.64, 0.4, gasto) * 0.8);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.15, 0.035), trazo * (1.0 - smoothstep(0.38, 0.6, gasto)) * 0.9);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.2, 0.2, 0.19), raya * (1.0 - smoothstep(0.4, 0.64, gasto)) * 0.8);
   }`
     : /* glsl */ `
   charcoSuelo = smoothstep(0.7, 0.82, ruidoSuelo(pSuelo.xz * vec2(0.45, 0.8) + 2.3) * 0.7 + ruidoSuelo(pSuelo.xz * 2.1) * 0.3);
