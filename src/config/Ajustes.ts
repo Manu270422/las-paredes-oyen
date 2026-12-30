@@ -50,6 +50,8 @@ export interface AjustesJugador {
   vibracion: boolean;
   tamanoControles: number;
   mostrarFps: boolean;
+  /** Dibujar como mucho 30 veces por segundo: menos calor y batería en un teléfono (apagado: los que dé la pantalla). */
+  limitarFps: boolean;
   reducirDestellos: boolean;
   movimientoCabeza: boolean;
   /** Registrar sesiones de prueba en este dispositivo (playtesting). Apagado por defecto. */
@@ -91,6 +93,7 @@ export const AJUSTES_POR_DEFECTO: AjustesJugador = {
   vibracion: true,
   tamanoControles: 1,
   mostrarFps: false,
+  limitarFps: false,
   reducirDestellos: false,
   movimientoCabeza: true,
   telemetria: false,

@@ -31,7 +31,7 @@ export const HABLANTES: Record<IdHablante, DefHablante> = {
   hombre: { id: 'hombre', nombre: 'Voz de hombre', color: '#8fb3c9', tono: 0.55, velocidad: 0.75, volumen: 0.7, genero: 'masculino' },
   nino: { id: 'nino', nombre: 'Voz de niño', color: '#e8c46a', tono: 1.75, velocidad: 0.92, volumen: 0.6, genero: 'femenino' },
   ninoGrave: { id: 'ninoGrave', nombre: 'La misma voz', color: '#d24a3c', tono: 0.35, velocidad: 0.68, volumen: 0.75, genero: 'masculino' },
-  hernando: { id: 'hernando', nombre: 'Hernando (citófono)', color: '#a9b98c', tono: 0.7, velocidad: 0.82, volumen: 0.75, genero: 'masculino' },
+  hernando: { id: 'hernando', nombre: 'Hernando', color: '#a9b98c', tono: 0.7, velocidad: 0.82, volumen: 0.75, genero: 'masculino' },
   locutor: { id: 'locutor', nombre: 'Radio', color: '#b9c3cc', tono: 1, velocidad: 1.02, volumen: 0.6, genero: 'masculino' },
 };
 

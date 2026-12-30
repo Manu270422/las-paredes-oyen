@@ -5,6 +5,7 @@
 // - Lo que aparece en cada grabación.
 // - El primer encuentro: al salir del 401 se desprende del muro y viene a escuchar (la regla, aprendida temprano).
 // - La luz que vuelve... y el apagón que avanza hacia mí.
+// - La llamada imposible: el teléfono del 401 suena en un edificio sin línea (llamadas.ts).
 // - El final en el 402: mientras mido, sale del muro a mi espalda y se queda escuchando hasta que la cinta para.
 //   Después: despierto sin la llave de la reja y la oigo caer en el 402.
 // Todo se basa en condiciones y banderas, así funciona igual al cargar partida.
@@ -13,6 +14,7 @@
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { AccionesGuion } from '../../narrativa/AccionesGuion';
 import type { GuionPiso } from '../TiposPiso';
+import { LlamadasDel401, TEXTOS_LLAMADA } from './llamadas';
 import { ejecutarSecuenciaFinal } from './secuenciaFinal';
 import { reproducirCinta } from '../../narrativa/Cinta';
 import { muroCercano } from '../../director/eventos/Ayudas';
@@ -27,6 +29,10 @@ export class GuionPiso4 implements GuionPiso {
    */
   private enFinal = false;
   private readonly hechos = new Set<string>();
+  /** Aire que contuve con ella encima (s), y cuánto falta para que lo diga. */
+  private sinAire = 0;
+  private respire = -1;
+  private readonly llamadas = new LlamadasDel401();
   private readonly cancelaciones: Array<() => void> = [];
 
   constructor(private readonly acciones: AccionesGuion) {}
@@ -37,7 +43,16 @@ export class GuionPiso4 implements GuionPiso {
       ctx.bus.on('medicion', (m) => {
         if (m.estado === 'inicio') this.alIniciarMedicion(m.apartamento, ctx);
       }),
-      ctx.bus.on('bandera', ({ nombre }) => this.alBandera(nombre, ctx)),
+      ctx.bus.on('bandera', ({ nombre }) => {
+        this.alBandera(nombre, ctx);
+        this.llamadas.alBandera(nombre, ctx);
+      }),
+      ctx.bus.on('ruido', ({ causa, pared }) => {
+        if (causa === 'paso' && pared) this.llamadas.alPasoEnPared();
+      }),
+      ctx.bus.on('telefono', ({ accion }) => {
+        if (accion === 'marcado') this.pista(ctx, 'telefono', TEXTOS_LLAMADA.pista);
+      }),
     );
   }
 
@@ -54,8 +69,11 @@ export class GuionPiso4 implements GuionPiso {
     }
     this.tiempo = 0;
     this.tiempoTablero = ctx.progreso.tiene('tablero_activado') ? 0 : -1;
+    this.sinAire = 0;
+    this.respire = -1;
     this.enFinal = false;
     this.hechos.clear();
+    this.llamadas.reiniciar(ctx);
   }
 
   private unaVez(id: string): boolean {
@@ -73,6 +91,10 @@ export class GuionPiso4 implements GuionPiso {
   actualizar(dt: number, ctx: ContextoJuego): void {
     this.tiempo += dt;
     const p = ctx.progreso;
+    if (!this.enFinal) {
+      this.llamadas.actualizar(dt, ctx);
+      this.dejameRespirar(dt, ctx);
+    }
 
     if (this.tiempo > 1 && this.unaVez('tarjeta') && !p.tiene('leyo:orden_trabajo')) {
       ctx.bus.emit('tarjeta', { titulo: 'Edificio Almendros', subtitulo: 'Piso 4 · 11:48 p. m.' });
@@ -113,6 +135,32 @@ export class GuionPiso4 implements GuionPiso {
     }
   }
 
+  /**
+   * Contuve el aire con ella encima, y se fue. Cuando ya volvió a las paredes y estoy a salvo, una voz me da permiso.
+   * Una vez en la partida: no es un aviso ni la trae de vuelta.
+   */
+  private dejameRespirar(dt: number, ctx: ContextoJuego): void {
+    if (ctx.progreso.tiene('eco:respire')) return;
+    const { entidad, jugador } = ctx;
+    if (entidad.fisica) {
+      this.respire = -1;
+      const cerca = Math.hypot(entidad.posicion.x - jugador.posicion.x, entidad.posicion.z - jugador.posicion.z) < 4;
+      if (cerca && jugador.respiracion.aguantando) this.sinAire += dt;
+      return;
+    }
+    if (this.sinAire < 2) return;
+    if (this.respire < 0) this.respire = 3;
+    this.respire -= dt;
+    if (this.respire > 0) return;
+    this.sinAire = 0;
+    this.respire = -1;
+    const muro = muroCercano(ctx, { x: jugador.posicion.x, z: jugador.posicion.z });
+    // Si en ese momento pasa otra cosa, no era el momento: queda para otra vez.
+    if (!muro || ctx.grabadora.midiendo || ctx.nivel.ocupado || ctx.nivel.enEscena(ctx.progreso)) return;
+    ctx.progreso.marcarSilencioso('eco:respire');
+    ctx.bus.emit('subtitulo', { texto: 'Una voz de hombre, dentro del muro: «Respire.»', duracion: 2.5, tipo: 'voz', posicion: { x: muro.x, y: 1.5, z: muro.z } });
+  }
+
   /** La llave cae y rebota en el piso del cuarto del 402: lejos, apagada por los muros, pero con su dirección. */
   private oirLaLlave(ctx: ContextoJuego): void {
     const llave = ctx.nivel.interactuables.find((i) => i.id === 'llaveEscalera')?.objeto.position;
@@ -135,9 +183,8 @@ export class GuionPiso4 implements GuionPiso {
     const destinos = [j.x + 7, j.x - 7].map((x) => Math.min(Math.max(x, 4.5 * C), 27.5 * C));
     for (const x of destinos) {
       const salida = ctx.entidad.buscarPuntoSalida(x, j.z, ctx, 5, 2.5);
-      if (!salida || Math.hypot(salida.x - j.x, salida.z - j.z) > 9) continue;
+      if (!salida || Math.hypot(salida.x - j.x, salida.z - j.z) > 9 || !this.salirAEscuchar(ctx, salida, 1.5)) continue;
       ctx.progreso.marcar('encuentro_pasillo');
-      this.salirAEscuchar(ctx, salida, 1.5);
       ctx.director.bloquear(25);
       ctx.bus.emit('sonido-relevante', { descripcion: 'algo se desprende de la pared', x: salida.x, z: salida.z });
       this.pista(ctx, 'verla', 'Si la ves, no hagas ruido.');
@@ -145,30 +192,35 @@ export class GuionPiso4 implements GuionPiso {
     }
   }
 
-  /** Aparece en ese punto y camina hacia donde estoy ahora, como si me hubiera oído ahí: llega a escuchar. */
-  private salirAEscuchar(ctx: ContextoJuego, salida: { x: number; z: number }, pausa: number): void {
+  /** Aparece en ese punto y camina hacia donde estoy ahora, como si me hubiera oído ahí: llega a escuchar. false: ahí no puede. */
+  private salirAEscuchar(ctx: ContextoJuego, salida: { x: number; z: number }, pausa: number, escena?: string): boolean {
     const j = ctx.jugador.posicion;
     const entidad = ctx.entidad;
-    entidad.manifestar(salida.x, salida.z, ctx);
+    if (!entidad.manifestar(salida.x, salida.z, ctx, escena)) return false;
     entidad.memoria.registrarRuido(j.x, j.z, 0.2, ctx.programador.ahora, null);
     entidad.pausaSalida = pausa;
     entidad.cambiarEstado('investigando', ctx);
+    return true;
   }
 
-  /** El clímax: mientras mido el 402, sale del muro a mi espalda y llega a escuchar antes de que la cinta pare. */
+  /**
+   * El clímax: mientras mido el 402, sale del muro a mi espalda y llega a escuchar antes de que la cinta pare. Es la única
+   * escena que puede traerla adentro con la puerta todavía cerrada (si cargué ahí): la zona la nombra en el mapa.
+   */
   private climax402(ctx: ContextoJuego): void {
     if (!ctx.grabadora.midiendo || ctx.progreso.tiene('medido:402')) return;
     const j = ctx.jugador.posicion;
     const atras = { x: j.x + Math.sin(ctx.jugador.yaw) * 4.5, z: j.z + Math.cos(ctx.jugador.yaw) * 4.5 };
-    const salida = ctx.entidad.buscarPuntoSalida(atras.x, atras.z, ctx, 3.8, 3) ?? ctx.entidad.buscarPuntoSalida(j.x, j.z, ctx, 3.8, 6);
-    if (!salida) return;
+    const salida = ctx.entidad.buscarPuntoSalida(atras.x, atras.z, ctx, 3.8, 3, 'climax') ?? ctx.entidad.buscarPuntoSalida(j.x, j.z, ctx, 3.8, 6, 'climax');
+    if (!salida || !this.salirAEscuchar(ctx, salida, 0.3, 'climax')) return;
     ctx.entidad.puedeManifestarse = true;
-    this.salirAEscuchar(ctx, salida, 0.3);
     ctx.bus.emit('sonido-relevante', { descripcion: 'algo sale de la pared, detrás', x: salida.x, z: salida.z });
   }
 
   private alIniciarMedicion(apartamento: string, ctx: ContextoJuego): void {
     if (apartamento === '402' && !ctx.progreso.tiene('medido:402')) {
+      // El teléfono se calla justo aquí. Si siguiera sonando, ella iría hacia allá y no vendría a escucharme.
+      this.llamadas.callar(ctx);
       ctx.director.bloquear(12);
       ctx.programador.despues(0.6, () => this.climax402(ctx));
     }
@@ -242,8 +294,7 @@ export class GuionPiso4 implements GuionPiso {
       const pj = ctx.jugador.posicion;
       const lejos = extremos.sort((a, b) => Math.hypot(b.x - pj.x, b.z - pj.z) - Math.hypot(a.x - pj.x, a.z - pj.z))[0];
       ctx.entidad.puedeManifestarse = true;
-      ctx.entidad.manifestar(lejos.x, lejos.z, ctx);
-      ctx.entidad.cambiarEstado('acechando', ctx);
+      if (ctx.entidad.manifestar(lejos.x, lejos.z, ctx)) ctx.entidad.cambiarEstado('acechando', ctx);
       ctx.director.forzarFase('pico', ctx);
       this.pista(ctx, 'verla', 'Si la ves, no hagas ruido.');
     });

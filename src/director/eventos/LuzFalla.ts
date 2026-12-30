@@ -7,7 +7,7 @@ import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 function lamparaCercana(ctx: ContextoJuego) {
   const j = ctx.jugador.posicion;
   return ctx.nivel.lamparas
-    .filter((l) => l.brillo > 0.3 && l.posicion.distanceTo(j) < 12)
+    .filter((l) => l.tipo !== 'veladora' && l.brillo > 0.3 && l.posicion.distanceTo(j) < 12)
     .sort((a, b) => a.posicion.distanceTo(j) - b.posicion.distanceTo(j))[0];
 }
 

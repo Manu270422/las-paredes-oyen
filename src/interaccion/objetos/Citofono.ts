@@ -117,6 +117,11 @@ export class Citofono {
     return this.entrante !== null;
   }
 
+  /** Llaman, o estoy en la línea: lo demás se calla. (Un timbre que mandé lejos no cuenta.) */
+  get conAlguien(): boolean {
+    return this.entrante !== null || this.enLinea !== null;
+  }
+
   /** Dónde está el panel (m): de ahí escucha la línea cuando contesto. */
   get posicion(): { x: number; z: number } {
     return { x: this.objeto.position.x, z: this.objeto.position.z };

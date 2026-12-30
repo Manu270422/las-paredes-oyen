@@ -14,6 +14,9 @@ const cara = new Vector3();
  */
 export const SUSTO = { distancia: 0.5, haciaLaMano: 0.1, bajo: 0.09 } as const;
 
+/** Cuánto se tiende (radianes) para asomarse a un escondite bajo. */
+const RAS_DE_PISO = 1.36;
+
 export function mostrarSusto(ctx: ContextoJuego, origen: 'muerte' | 'final'): void {
   ctx.bus.emit('susto', { origen });
   // Accesibilidad (Ajustes): sin su cara, sin el grito fuerte ni el destello. Queda un grito lejano y apagado,
@@ -32,8 +35,11 @@ export function mostrarSusto(ctx: ContextoJuego, origen: 'muerte' | 'final'): vo
   const modelo = ctx.entidad.modelo;
   // Primero la pose y el giro (mirándome), con los pies en el origen: así mido dónde le queda la cara.
   modelo.raiz.position.set(0, 0, 0);
-  modelo.raiz.rotation.y = Math.atan2(-adelante.x, -adelante.z);
+  // Si estoy escondido abajo, viene a ras de piso: el cuerpo tendido detrás de la cara, no bajo el suelo.
+  modelo.raiz.rotation.set(ctx.jugador.refugio ? RAS_DE_PISO : 0, Math.atan2(-adelante.x, -adelante.z), 0, 'YXZ');
   modelo.forzarPose('susto');
+  // Tendida, el cuello se le dobla hacia atrás todo lo que haga falta para mirarme.
+  if (ctx.jugador.refugio) modelo.cara.rotation.x -= RAS_DE_PISO;
   modelo.raiz.updateMatrixWorld(true);
   modelo.cara.getWorldPosition(cara);
   // Después la muevo para que la cara caiga donde quiero. Mi derecha, en el plano: (−adelante.z, adelante.x).

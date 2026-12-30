@@ -15,6 +15,7 @@
 import type { GestorAjustes } from '../config/Ajustes';
 import { NIVELES_CALIDAD, PERFILES, nivelInferior, nivelSuperior, type NivelCalidad, type PerfilCalidad } from '../config/PerfilesCalidad';
 import { sugerirCalidad, type InfoDispositivo } from '../plataforma/DetectorDispositivo';
+import { fijarLimiteFps } from './RitmoFotogramas';
 import { escribirJSON, leerJSON } from '../utilidades/Almacenamiento';
 
 const CLAVE_MEDIDA = 'calidad-medida';
@@ -92,7 +93,9 @@ export class GestorCalidad {
     private readonly dispositivo: InfoDispositivo,
   ) {
     this.nivelActual = this.calcularNivel();
-    ajustes.suscribir((_valores, clave) => {
+    fijarLimiteFps(ajustes.valores.limitarFps ? 30 : 0);
+    ajustes.suscribir((valores, clave) => {
+      fijarLimiteFps(valores.limitarFps ? 30 : 0);
       if (clave !== 'calidad' && clave !== null) return;
       this.medidor.reiniciar();
       this.aplicar(this.calcularNivel());

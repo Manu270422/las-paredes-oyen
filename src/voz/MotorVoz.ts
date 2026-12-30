@@ -1,5 +1,5 @@
 // Aquí está la voz sintetizada: el sistema operativo lee en voz alta las líneas con voz, en el idioma del jugador.
-// Sin grabaciones, sin licencias: la voz la pone el dispositivo.
+// Es el respaldo de las voces grabadas (VocesGrabadas.ts): lo que no tenga grabación lo dice el dispositivo.
 //
 // Tres caminos, del mejor al peor:
 // 1. App de Android con el plugin nativo (@capacitor-community/text-to-speech): el motor de voz de Android. El

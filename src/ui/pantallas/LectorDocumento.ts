@@ -1,8 +1,11 @@
 // Aquí está el lector de documentos: muestra la hoja con su tipografía
 // propia y permite pasar páginas con flechas, botones, mando o deslizando.
+// Si alguien dejó grabado algo de esa página, el botón «Escuchar» lo dice con su voz (es opcional: nunca suena solo).
+import { CORTE } from '../../narrativa/Renglones';
 import type { Documento } from '../../narrativa/TiposNarrativa';
 import { crearBoton } from '../componentes/Boton';
 import { sonarUI } from '../componentes/SonidoUI';
+import type { SistemaDialogo } from '../../voz/SistemaDialogo';
 import { Pantalla } from './Pantalla';
 
 export class LectorDocumento extends Pantalla {
@@ -12,12 +15,17 @@ export class LectorDocumento extends Pantalla {
   private readonly pagina: HTMLSpanElement;
   private readonly anterior: HTMLButtonElement;
   private readonly siguiente: HTMLButtonElement;
+  private readonly escuchar: HTMLButtonElement;
+  private leyendo = false;
   private paginas: string[] = [];
   private indice = 0;
   private alCerrar: () => void = () => undefined;
   private inicioToqueX: number | null = null;
 
-  constructor(private readonly buscar: (id: string) => Documento | undefined) {
+  constructor(
+    private readonly buscar: (id: string) => Documento | undefined,
+    private readonly dialogo: Pick<SistemaDialogo, 'leido' | 'leer' | 'callar'> | null = null,
+  ) {
     super('lector');
     this.hoja = document.createElement('div');
     this.hoja.className = 'lector__hoja';
@@ -33,7 +41,11 @@ export class LectorDocumento extends Pantalla {
     this.siguiente = crearBoton('Página siguiente', () => this.ir(1), { icono: 'flechaDer' });
     this.pagina = document.createElement('span');
     this.pagina.className = 'lector__pagina';
-    navegacion.append(this.anterior, this.pagina, this.siguiente);
+    this.escuchar = crearBoton('Escuchar', () => this.alternarVoz(), { clase: 'lector__escuchar' });
+    const centro = document.createElement('div');
+    centro.className = 'lector__centro';
+    centro.append(this.pagina, this.escuchar);
+    navegacion.append(this.anterior, centro, this.siguiente);
     this.hoja.append(cerrar, this.titulo, this.texto, navegacion);
     this.elemento.appendChild(this.hoja);
     this.alVolver = () => this.cerrar();
@@ -76,8 +88,30 @@ export class LectorDocumento extends Pantalla {
     this.refrescar();
   }
 
+  /** Oír lo que alguien dejó grabado de esta página, o callarlo. */
+  private alternarVoz(): void {
+    if (this.leyendo) return this.dejarDeLeer();
+    this.leyendo = true;
+    this.escuchar.textContent = 'Callar';
+    this.dialogo?.leer(this.dialogo.leido(this.paginas[this.indice] ?? ''), () => {
+      this.leyendo = false;
+      this.escuchar.textContent = 'Escuchar';
+    });
+  }
+
+  private dejarDeLeer(): void {
+    if (!this.leyendo) return;
+    this.leyendo = false;
+    this.escuchar.textContent = 'Escuchar';
+    this.dialogo?.callar();
+  }
+
   private refrescar(): void {
-    this.texto.textContent = this.paginas[this.indice] ?? '';
+    this.dejarDeLeer();
+    this.escuchar.hidden = !this.dialogo?.leido(this.paginas[this.indice] ?? '').length;
+    // Cada pedazo en su nodo: así el traductor encuentra cada uno en el catálogo (una página que se sigue escribiendo no
+    // está entera en ninguna parte).
+    this.texto.replaceChildren(...(this.paginas[this.indice] ?? '').split(CORTE).map((s) => document.createTextNode(s)));
     this.texto.scrollTop = 0;
     this.pagina.textContent = `${this.indice + 1} / ${this.paginas.length}`;
     this.anterior.disabled = this.indice === 0;
@@ -89,6 +123,7 @@ export class LectorDocumento extends Pantalla {
 
   private cerrar(): void {
     if (!this.visible) return;
+    this.dejarDeLeer();
     this.ocultar();
     this.alCerrar();
   }

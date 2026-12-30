@@ -20,6 +20,7 @@ import { t } from '../../i18n/Idioma';
 
 export interface EstadoHUD {
   interaccion: string | null;
+  interaccionDiscreta: boolean;
   aire: number;
   aguantando: boolean;
   energia: number;
@@ -27,6 +28,8 @@ export interface EstadoHUD {
   linterna: boolean;
   medicion: number | null;
   dtReal: number;
+  /** Un momento de la historia en que solo puedo mirar: la mira y los botones que no sirven se apartan. */
+  soloMirar: boolean;
   escalaResolucion: number;
   /** En PC: el ratón no está capturado (hay que hacer clic para mirar). */
   ratonLibre: boolean;
@@ -48,6 +51,7 @@ export class HUD {
   /** La tarjeta de capítulo vive DENTRO del fundido: solo se ve mientras la pantalla está a negro. */
   private readonly capitulo = new TarjetaLugar();
   private ocultarCapitulo = 0;
+  private leerEnNegro = 0;
   private readonly pistas: Pistas;
   private readonly interaccion = new IndicadorInteraccion();
   private readonly estado = new EstadoJugadorHUD();
@@ -97,6 +101,8 @@ export class HUD {
       if (!this.ajustes.valores.subtitulosEfectos || !s.descripcion || !this.oyeDesde(s.x, s.z)) return;
       this.subtitulos.mostrar(`[${t(s.descripcion)} ${direccion(s.x, s.z)}]`, 2.6, true);
     });
+    // En el susto ya no hay nada que usar: el indicador que estuviera a la vista no se queda encima de su cara.
+    bus.on('susto', () => this.interaccion.actualizar(null, this.modo()));
     bus.on('objetivo', (o) => this.objetivo.mostrar(o.texto, o.nuevo));
     bus.on('tarjeta', (t) => (t.estilo === 'capitulo' ? this.capitulo : this.tarjeta).mostrar(t.titulo, t.subtitulo, t.estilo));
     bus.on('pista', (p) => {
@@ -129,8 +135,14 @@ export class HUD {
     this.pistas.limpiar();
   }
 
-  /** Fundido a negro (o desde negro) con la duración indicada. */
-  fundir(aNegro: boolean, segundos: number): void {
+  /**
+   * Fundido a negro (o desde negro) con la duración indicada. `seLee`: con la pantalla ya a negro, los subtítulos (y nada
+   * más del HUD) pasan por encima: lo que se dice en lo oscuro también se lee (M30).
+   */
+  fundir(aNegro: boolean, segundos: number, seLee = false): void {
+    window.clearTimeout(this.leerEnNegro);
+    this.elemento.classList.remove('hud--en-negro');
+    if (aNegro && seLee) this.leerEnNegro = window.setTimeout(() => this.elemento.classList.add('hud--en-negro'), segundos * 1000);
     this.fundido.style.transition = `opacity ${segundos}s ease`;
     this.fundido.style.opacity = aNegro ? '1' : '0';
     // Al volver la imagen, la tarjeta de capítulo se va con el negro: no debe reaparecer en el próximo fundido.
@@ -139,7 +151,8 @@ export class HUD {
   }
 
   actualizar(e: EstadoHUD): void {
-    this.interaccion.actualizar(e.interaccion, this.modo());
+    this.elemento.parentElement?.toggleAttribute('data-solo-mirar', e.soloMirar);
+    this.interaccion.actualizar(e.interaccion, this.modo(), e.interaccionDiscreta);
     // La accesibilidad no depende de la dificultad: Ajustes devuelve el indicador y enciende la ayuda.
     const d = this.dificultad();
     const v = this.ajustes.valores;

@@ -8,6 +8,7 @@ import { DOCUMENTOS } from './documentos';
 import { EXAMINABLES } from './examinables';
 import { A_SALVO, GuionPiso1, PUERTA_ABIERTA, SIN_CORRIENTE } from './guion';
 import { MAPA_PISO_1 } from './mapa';
+import { TURNO } from './turno';
 
 /** Lo que pide el ascensor del 1 para funcionar: nunca se cumple (se quedó sin corriente al llegar). */
 const CORRIENTE = 'corriente:ascensor';
@@ -53,11 +54,12 @@ export const PISO_1: PaquetePiso = {
   // Tomar las llaves guarda ANTES de la puerta, en el vestíbulo (decisión del creador: punto de control antes de la
   // puerta en Normal; en Pesadilla no hay puntos de control). Las cerraduras abiertas no guardan: morir las cierra.
   puntoInicial: 'pasillo',
-  puntosControl: { 'llego:piso1': 'pasillo', 'leyo:minuta_aurelio': 'porteria', 'objeto:llaves_aurelio': 'vestibulo' },
+  puntosControl: { 'llego:piso1': 'pasillo', 'leyo:minuta_aurelio': 'porteria', 'objeto:llaves_aurelio': 'vestibulo', [TURNO.entrega]: 'porteria' },
   puntosControlMayores: ['leyo:minuta_aurelio', 'objeto:llaves_aurelio'],
   // Al abrirse las puertas de la cabina, su tubo revienta (lo marca el guion).
+  // Relevado el portero (M28), su lámpara deja de titilar.
   // Con la puerta abierta, la calle: su farol se prende (antes no se dibuja nada de afuera).
-  luzPorBandera: { [SIN_CORRIENTE]: { lamparas: { luzAscensor: 'rota' } }, [PUERTA_ABIERTA]: { lamparas: { poste: 'encendida' } } },
+  luzPorBandera: { [SIN_CORRIENTE]: { lamparas: { luzAscensor: 'rota' } }, [PUERTA_ABIERTA]: { lamparas: { poste: 'encendida' } }, [TURNO.entrega]: { lamparas: { lamparaPorteria: 'encendida' } } },
   rotulos: [{ texto: '1', x: 2.45, y: 8, altura: 1.6, rot: 0, alto: 0.45 }],
   // Lo que quedó de don Aurelio (tanda 4): las llamadas que contó junto al citófono, lo que escribió junto a la puerta
   // que cerró ("Que nadie salga y que nadie entre", su minuta) y, en su cuarto, lo que alguien no alcanzó a limpiar,

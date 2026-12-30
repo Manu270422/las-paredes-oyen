@@ -5,6 +5,7 @@ import { PARADA_AL_1_DESDE_ARRIBA, PARADA_AL_2 } from '../paradasAscensor';
 import type { PaquetePiso } from '../TiposPiso';
 import { INGLES_PISO_4 } from './ingles';
 import { DOCUMENTOS } from './documentos';
+import { EXAMINABLES } from './examinables';
 import { GuionPiso4 } from './guion';
 import { MAPA_PISO_4 } from './mapa';
 import { OBJETIVOS } from './objetivos';
@@ -17,6 +18,7 @@ export const PISO_4: PaquetePiso = {
   mapa: MAPA_PISO_4,
   objetivos: OBJETIVOS,
   documentos: DOCUMENTOS,
+  examinables: EXAMINABLES,
   transcripciones: TRANSCRIPCIONES,
   // Medir el 401 despierta a la criatura (y desbloquea el señuelo); medir el 403 revela su imitación completa.
   // Leer la orden de trabajo pone a trabajar al director.
@@ -36,6 +38,14 @@ export const PISO_4: PaquetePiso = {
       texto: 'Tomar la llave del 402',
       mensaje: 'En el cajón, debajo de unas cartas: una llave con una etiqueta de cartón. «402».',
       duracionMensaje: 3,
+      guardaEnInventario: true,
+    },
+    // La cinta que cae en el estudio vacío (M24): se oye en la grabadora de la mesa del 401. No hace falta para nada.
+    cinta_san_gabriel: {
+      modelo: 'casete',
+      texto: 'Recoger el casete',
+      mensaje: '«Clínica S. Gabriel · 3.er piso · 02:10». No es la letra de don Gustavo. En la mesa del 401 había una grabadora.',
+      duracionMensaje: 5,
       guardaEnInventario: true,
     },
     // La llave del candado de la reja de la escalera: aparece bajo la silla del cuarto del 402 con el final.

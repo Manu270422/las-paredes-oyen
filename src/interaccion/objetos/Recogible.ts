@@ -6,8 +6,9 @@ import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { DefInteractuable } from '../../mundo/datos/TiposMapa';
 import type { DefObjetoRecogible } from '../../pisos/TiposPiso';
+import { GRADOS } from '../../utilidades/Matematicas';
 import { crearZonaToque, vincular, type Interactuable } from '../Interactuable';
-import { modeloLlave, modeloPilas } from './Modelos';
+import { modeloDocumento, modeloLlave, modeloPilas } from './Modelos';
 
 export class Recogible implements Interactuable {
   readonly id: string;
@@ -25,8 +26,10 @@ export class Recogible implements Interactuable {
     if (!datos) throw new Error(`El recogible "${def.id}" entrega "${this.idObjeto}", que no está en los objetos del piso.`);
     this.datos = datos;
     this.aparece = def.aparece;
-    this.objeto.add(datos.modelo === 'pilas' ? modeloPilas() : modeloLlave(), crearZonaToque(0.18));
+    const modelo = datos.modelo === 'pilas' ? modeloPilas() : datos.modelo === 'casete' ? modeloDocumento('cinta') : modeloLlave();
+    this.objeto.add(modelo, crearZonaToque(0.18));
     this.objeto.position.set(def.x * CONFIG.celda, def.altura ?? 0.8, def.y * CONFIG.celda);
+    if (def.rot) this.objeto.rotation.y = def.rot * GRADOS;
     vincular(this.objeto, this);
   }
 

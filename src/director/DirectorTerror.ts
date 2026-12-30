@@ -23,6 +23,7 @@ import type { EventoTerror, FaseDirector, RasgoJugador } from './TiposDirector';
 import { CATALOGO_EVENTOS } from './eventos/Catalogo';
 import { PresupuestoTension } from './PresupuestoTension';
 import { PerfilJugador } from './PerfilJugador';
+import { Ritmo } from './Ritmo';
 import { aleatorio, amortiguar, elegirPonderado } from '../utilidades/Matematicas';
 import type { ParametrosAlivio } from '../config/Dificultad';
 
@@ -44,6 +45,8 @@ export class DirectorTerror {
   tension = 0;
   readonly presupuesto = new PresupuestoTension();
   readonly perfil = new PerfilJugador();
+  /** El reloj de lo pequeño que no lanzo yo (recuerdos y ecos). */
+  readonly ritmo = new Ritmo();
   private tiempoFase = 0;
   private duracionFase = 50;
   private proximoEvento = 20;
@@ -116,6 +119,7 @@ export class DirectorTerror {
     this.tension = 0;
     this.entidadSalio = false;
     this.presupuesto.reiniciar();
+    this.ritmo.soltar();
   }
 
   /** Partida nueva: olvido cómo jugaba. */
@@ -127,6 +131,13 @@ export class DirectorTerror {
   /** El guion puede silenciar al director durante sus secuencias. */
   bloquear(segundos: number): void {
     this.bloqueo = Math.max(this.bloqueo, segundos);
+  }
+
+  /** Ocurrió algo pequeño que no lancé yo: también es miedo (lo cuento), y después le toca al silencio. */
+  ocurrio(): void {
+    this.presupuesto.sumar(PresupuestoTension.costo(1));
+    this.ritmo.gastar();
+    this.bloquear(this.ritmo.silencio);
   }
 
   forzarFase(fase: FaseDirector, ctx: ContextoJuego): void {
@@ -151,6 +162,7 @@ export class DirectorTerror {
 
   actualizar(dt: number, ctx: ContextoJuego): void {
     this.presupuesto.actualizar(dt);
+    this.ritmo.actualizar(dt);
     this.perfil.actualizar(dt, ctx);
     this.avisarAdaptacion(ctx);
     this.calcularTension(dt, ctx);

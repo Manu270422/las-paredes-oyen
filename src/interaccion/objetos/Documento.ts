@@ -24,7 +24,8 @@ export class Documento implements Interactuable {
     this.tipo = documentos[this.idDocumento]?.tipo ?? 'nota';
     this.accion = documentos[this.idDocumento]?.accion;
     const modelo = modeloDocumento(this.tipo);
-    this.objeto.add(modelo, crearZonaToque(0.2));
+    if (!documentos[this.idDocumento]?.dibujado) this.objeto.add(modelo);
+    this.objeto.add(crearZonaToque(0.2));
     this.objeto.position.set(def.x * CONFIG.celda, def.altura ?? 0.8, def.y * CONFIG.celda);
     this.objeto.rotation.y = (def.rot ?? 0) * GRADOS;
     vincular(this.objeto, this);

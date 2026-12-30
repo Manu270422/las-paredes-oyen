@@ -13,9 +13,13 @@ const CAJA = new Vector3(16, 11, 16);
 /** Rapidez de caída (m/s) y el viento que la inclina (m/s en x). */
 const CAIDA = 9.5;
 const VIENTO = 1.6;
-/** El largo del trazo (m): lo que recorre la gota mientras el ojo la ve (motion blur), y su grosor. */
-const LARGO = 0.42;
-const GROSOR = 0.009;
+/**
+ * El largo del trazo (m): lo que recorre la gota mientras el ojo la ve (motion blur). Y su grosor: el de una gota, más lo que hace
+ * falta para que de lejos no baje de un píxel (por cada metro de distancia). Más gruesa parecía una barra de vidrio (M32).
+ */
+const LARGO = 0.36;
+const GROSOR = 0.0028;
+const GROSOR_LEJOS = 0.0011;
 
 const VERTICES = /* glsl */ `
   attribute vec4 gota; // posición en la caja (0..1) y una semilla
@@ -40,12 +44,12 @@ const VERTICES = /* glsl */ `
     vec3 aCamara = camara - p;
     vec3 lado = normalize(cross(dir, aCamara));
     float largo = ${LARGO.toFixed(3)} * (0.7 + 0.6 * gota.w);
-    vec3 v = p + dir * position.y * largo + lado * position.x * ${GROSOR.toFixed(3)} * (1.0 + length(aCamara) * 0.12);
+    vec3 v = p + dir * position.y * largo + lado * position.x * (${GROSOR.toFixed(4)} + length(aCamara) * ${GROSOR_LEJOS.toFixed(4)});
     vZ = v.z;
     vV = position.y + 0.5;
     float d = length(aCamara);
-    // Se apaga al alejarse (en la niebla) y muy cerca (no tapar la vista con una gota enorme).
-    vAlfa = smoothstep(0.4, 1.2, d) * (1.0 - smoothstep(5.0, 8.0, d));
+    // Se apaga al alejarse (en la niebla) y cerca: a menos de un metro, una gota cruza media pantalla.
+    vAlfa = smoothstep(0.9, 2.4, d) * (1.0 - smoothstep(5.0, 8.0, d));
     float cerca = 1.0 - smoothstep(0.0, alcanceLuz, distance(v, posLuz));
     vLuz = cerca * cerca;
     gl_Position = projectionMatrix * viewMatrix * vec4(v, 1.0);
@@ -65,7 +69,7 @@ const FRAGMENTOS = /* glsl */ `
     if (vZ < zFachada) discard;
     // Más intensa al frente de la gota (abajo) y deshilachada atrás.
     float a = vAlfa * intensidad * mix(0.25, 1.0, 1.0 - vV);
-    vec3 color = colorAgua * 0.22 + colorLuz * vLuz;
+    vec3 color = colorAgua * 0.3 + colorLuz * vLuz * 1.3;
     gl_FragColor = vec4(color * a, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

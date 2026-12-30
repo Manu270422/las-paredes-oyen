@@ -11,6 +11,7 @@
 // Si el archivo no carga, la calle se queda con el carro hecho de cajas de siempre (ModeloExterior.construirCarro).
 import { BufferAttribute, type BufferGeometry, Color, Mesh, MeshPhysicalMaterial } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLSL_CIELO_MOJADO, type AireMojado } from '../../render/SueloMojado';
 
 /** Dónde está el modelo (en public/, relativo: sirve en la web y empaquetado en el celular). */
 export const RUTA_CAMIONETA = 'modelos/camioneta.glb';
@@ -134,7 +135,7 @@ const f = (x: number) => x.toFixed(4);
  * La pintura por zonas. `color` es el de la carrocería (cada camioneta trae el suyo); lo demás (vidrios, llantas,
  * rines, faros, stops, parrilla, plásticos, la placa) sale de dónde cae cada píxel.
  */
-export function pinturaCamioneta(forma: FormaCamioneta, color: number, barniz = true): MeshPhysicalMaterial {
+export function pinturaCamioneta(forma: FormaCamioneta, color: number, mojada: AireMojado | null = null, barniz = mojada !== null): MeshPhysicalMaterial {
   const blanca = new Color(color).getHSL({ h: 0, s: 0, l: 0 }).l > 0.6;
   const material = new MeshPhysicalMaterial({
     color,
@@ -156,19 +157,54 @@ export function pinturaCamioneta(forma: FormaCamioneta, color: number, barniz = 
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPosC = position;\nvNorC = normal;');
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>\n${constantes}\n${ZONAS_GLSL}`)
-      .replace('#include <color_fragment>', '#include <color_fragment>\nzonasCamioneta(diffuseColor.rgb);')
+      .replace('#include <color_fragment>', `#include <color_fragment>\nzonasCamioneta(diffuseColor.rgb);${mojada ? BARRO : ''}`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nif (zRugosa >= 0.0) roughnessFactor = zRugosa;')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nif (zMetal >= 0.0) metalnessFactor = zMetal;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += zEmision;')
       .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat *= zBarniz;\n#endif');
+    if (mojada) mojarCarroceria(s, mojada);
   };
-  material.customProgramCacheKey = () => `camioneta:${constantes}`;
+  material.customProgramCacheKey = () => `camioneta:${mojada ? 'mojada' : 'seca'}:${constantes}`;
   return material;
 }
 
-/** La camioneta lista para poner en la calle (comparte la geometría; el material es suyo, por el color). */
-export function mallaCamioneta(geo: BufferGeometry, forma: FormaCamioneta, color: number, barniz = true): Mesh {
-  const malla = new Mesh(geo, pinturaCamioneta(forma, color, barniz));
+/** La noche y el barro: mojada, la pintura se ve más oscura, y abajo la calle la salpicó. */
+const BARRO = '\ndiffuseColor.rgb *= mix(0.42, 0.74, smoothstep(0.2, 1.15, vPosC.y + 0.12 * sin(vPosC.z * 3.1)));';
+
+/**
+ * El cielo resbalando por la carrocería y los vidrios (M32). Sin nada que reflejar, una pintura brillante de noche se ve de plástico:
+ * aquí el rebote de la vista cae en el mismo cielo de afuera, o en lo oscuro de las casas, y encima tiemblan las gotas.
+ */
+function mojarCarroceria(s: { uniforms: Record<string, unknown>; vertexShader: string; fragmentShader: string }, aire: AireMojado): void {
+  Object.assign(s.uniforms, aire);
+  s.vertexShader = s.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vMundoC;\nvarying vec3 vNorMundoC;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\nvMundoC = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvNorMundoC = mat3(modelMatrix) * objectNormal;');
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vMundoC;\nvarying vec3 vNorMundoC;\n${GLSL_CIELO_MOJADO}`).replace(
+    '#include <lights_fragment_end>',
+    `#include <lights_fragment_end>
+{
+  vec3 n = normalize(vNorMundoC);
+  // Las gotas quietas sobre la lámina: puntos que tuercen el reflejo.
+  vec2 g = vPosC.xz * 46.0 + vPosC.y * 31.0;
+  vec2 o = fract(g) - 0.5;
+  float suerte = fract(sin(dot(floor(g), vec2(127.1, 311.7))) * 43758.5453);
+  float gota = step(0.62, suerte) * smoothstep(0.3, 0.0, length(o)) * smoothstep(0.1, 0.7, n.y + 0.25);
+  n = normalize(n + vec3(o.x, 0.0, o.y) * gota * 1.6);
+  vec3 v = normalize(cameraPosition - vMundoC);
+  vec3 r = reflect(-v, n);
+  // Las casas tapan el cielo hasta unos treinta grados.
+  float abierto = smoothstep(0.3, 0.46, r.y + 0.05 * sin(r.x * 9.0));
+  float f = 1.0 - clamp(dot(v, n), 0.0, 1.0);
+  float brillo = (0.07 + 0.9 * f * f * f) * (1.0 - smoothstep(0.12, 0.6, material.roughness));
+  reflectedLight.indirectSpecular += cieloMojado(normalize(r)) * mix(0.12, 1.0, abierto) * brillo * 2.2;
+}`,
+  );
+}
+
+/** La camioneta lista para poner en la calle (comparte la geometría; el material es suyo, por el color). Con `mojada`, barniz y reflejos. */
+export function mallaCamioneta(geo: BufferGeometry, forma: FormaCamioneta, color: number, mojada: AireMojado | null = null): Mesh {
+  const malla = new Mesh(geo, pinturaCamioneta(forma, color, mojada));
   malla.name = 'exterior-camioneta';
   return malla;
 }

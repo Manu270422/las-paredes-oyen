@@ -7,10 +7,12 @@
 // - Al volver al pasillo, ella está de pie entre la escalera y yo.
 // - En la escalera, a oscuras: tres golpes desde el Piso 2 y, después, la reja de abajo se abre sola (P2-guion,
 //   momento 1: "para que sepas que oyó", alguien te abrió). El piso queda completado y se baja caminando.
+// - Dos ecos de la pared de Andrés (narrativa/Ecos.ts).
 // Todo se basa en banderas, así funciona igual al cargar partida.
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { AccionesGuion } from '../../narrativa/AccionesGuion';
 import { reproducirCinta } from '../../narrativa/Cinta';
+import { Ecos, type Eco } from '../../narrativa/Ecos';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { GuionPiso } from '../TiposPiso';
 
@@ -50,6 +52,11 @@ const GOLPE_LLEGADA = 8;
 const CALMA_PARA_BAJAR = 25;
 /** La pared de las rayas, en el dormitorio del 302 (celdas): de ahí salen los golpes. */
 const PARED_ANDRES = { x: 11.5, y: 17 };
+/** Lo que repite esa pared (una vez cada cosa): Andrés jugando a contestarle, y su mamá midiéndolo. */
+const ECOS: readonly Eco[] = [
+  { id: 'cuenta', habitacion: 'pasillo', tras: 7, si: (c) => c.progreso.tiene('golpe:llegada') && !c.progreso.tiene('medido:302'), texto: 'Una voz de niño, lejos, dentro del muro: «Uno. Dos. Tres. ...Tú golpeas ahora.»', punto: PARED_ANDRES },
+  { id: 'medir', habitacion: 'dormitorio302', tras: 5, si: (c) => c.progreso.tiene('leyo:libreta_302') && !c.progreso.tiene('medido:302'), texto: 'Una voz de mujer, pegada a la pared: «Párese derechito, que lo voy a medir.»', punto: { ...PARED_ANDRES, altura: 1.5 } },
+];
 
 export class GuionPiso3 implements GuionPiso {
   private readonly cancelaciones: Array<() => void> = [];
@@ -57,6 +64,8 @@ export class GuionPiso3 implements GuionPiso {
   private reflexion = -1;
   private tiempo = 0;
   private enFinal = false;
+
+  private readonly ecos = new Ecos(ECOS);
 
   constructor(private readonly acciones: AccionesGuion) {}
 
@@ -78,6 +87,7 @@ export class GuionPiso3 implements GuionPiso {
   reiniciar(ctx: ContextoJuego): void {
     this.reflexion = -1;
     this.tiempo = 0;
+    this.ecos.reiniciar();
     this.enFinal = false;
     // Leer la última parte puede crear un punto de control, y el juego guarda ANTES de que yo oiga la bandera:
     // esa partida llega con las tres leídas y sin 'imitacion:piso3'. La marco aquí, en silencio (al cargar no
@@ -96,6 +106,7 @@ export class GuionPiso3 implements GuionPiso {
       this.reflexion -= dt;
       if (this.reflexion < 0) ctx.bus.emit('subtitulo', { texto: REFLEXION_LIBRETA, duracion: 5 });
     }
+    if (this.reflexion < 0) this.ecos.actualizar(dt, ctx);
     if (this.tiempo > GOLPE_LLEGADA && !p.tiene('golpe:llegada')) this.golpesDeBienvenida(ctx);
     if (p.tiene(CINTA_302) && !p.tiene('pasillo:302') && ctx.memoria.habitacionActual === 'pasillo' && ctx.entidad.estado === 'paredes') {
       this.esperarEnElPasillo(ctx);
@@ -160,9 +171,9 @@ export class GuionPiso3 implements GuionPiso {
     const x = Math.max(5.5 * C, j.x - 7);
     if (j.x - x < 4.5) return;
     const salida = ctx.entidad.buscarPuntoSalida(x, z, ctx, 5, 2) ?? { x, z };
+    if (!ctx.entidad.manifestar(salida.x, salida.z, ctx)) return;
     ctx.progreso.marcar('pasillo:302');
     ctx.entidad.puedeManifestarse = true;
-    ctx.entidad.manifestar(salida.x, salida.z, ctx);
     ctx.entidad.cambiarEstado('acechando', ctx);
     ctx.director.bloquear(30);
     ctx.bus.emit('sonido-relevante', { descripcion: 'algo espera en el pasillo, hacia la escalera', x: salida.x, z: salida.z });

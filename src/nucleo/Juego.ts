@@ -133,7 +133,7 @@ export class Juego {
   /** Lo que el guion de cualquier piso le puede pedir al juego. */
   private readonly accionesGuion: AccionesGuion = {
     mostrarSusto: () => mostrarSusto(this.ctx, 'final'),
-    fundido: (aNegro, segundos) => this.ui.hud.fundir(aNegro, segundos),
+    fundido: (aNegro, segundos, seLee) => this.ui.hud.fundir(aNegro, segundos, seLee),
     fijarSoloMirar: (activo) => (this.soloMirar = activo),
     terminarPartida: () => this.finDePiso.terminarPartida(this.ctx),
     despertar: () => this.finDePiso.despertar(this.ctx),
@@ -198,7 +198,7 @@ export class Juego {
       this.ajustes,
       this.entrada,
       {
-        documento: (id) => this.piso.documentos[id],
+        documento: (id) => this.progreso.documento(this.piso.documentos[id]),
         hayPartida: () => this.guardado.hayPartida(),
         continuar: () => this.comenzar(this.guardado.cargar(), 'continuar'),
         nuevaPartida: (dificultad) => this.nuevaPartida(dificultad),
@@ -356,7 +356,7 @@ export class Juego {
     this.entidad.cambiarRejilla(this.nivel.rejilla);
     this.director.fijarInicio(piso.reglas.directorDesde);
     this.conectarPiso();
-    this.renderizador.webgl.compile(this.escena, this.jugador.camara);
+    this.renderizador.compilar(this.escena, this.jugador.camara).catch(() => undefined);
   }
 
   /** Compilo los shaders durante la carga para evitar tirones la primera vez que algo aparece. */
@@ -364,7 +364,7 @@ export class Juego {
     this.entidad.modelo.fijarVisible(true);
     this.linterna.encendida = true;
     this.linterna.actualizar(0.016, Infinity, this.ctx);
-    this.renderizador.webgl.compile(this.escena, this.jugador.camara);
+    void this.renderizador.precalentar(this.escena, this.jugador.camara);
     this.entidad.modelo.fijarVisible(false);
     this.linterna.encendida = false;
   }
@@ -695,6 +695,6 @@ export class Juego {
       return;
     }
 
-    alimentarHUD(this.ui.hud, ctx, this.interaccion.enfocado, this.bucle.dtReal);
+    alimentarHUD(this.ui.hud, ctx, this.interaccion.enfocado, this.bucle.dtReal, this.soloMirar);
   }
 }

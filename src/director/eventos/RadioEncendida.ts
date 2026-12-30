@@ -14,7 +14,7 @@ export const radioEncendida: EventoTerror = {
   maxUsos: 3,
   puedeOcurrir: (ctx) => {
     const radio = ctx.nivel.radio;
-    if (!radio || radio.estaEncendida) return false;
+    if (!radio || radio.estaEncendida || !radio.descansada(ctx)) return false;
     const d = radio.objeto.position.distanceTo(ctx.jugador.posicion);
     // El cuarto de la radio sale de su propia posición en el mapa: no hace falta saber cuál es.
     const cuartoDeLaRadio = ctx.nivel.habitacionEn(radio.objeto.position.x, radio.objeto.position.z)?.id;

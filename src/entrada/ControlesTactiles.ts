@@ -233,11 +233,12 @@ export class ControlesTactiles {
     if (!visible) this.soltarTodo();
   }
 
-  /** El botón de interactuar solo aparece cuando hay algo con qué interactuar. */
-  fijarInteraccionDisponible(disponible: boolean, texto: string): void {
+  /** El botón de interactuar solo aparece cuando hay algo con qué interactuar (tenue: algo que se puede, pero no se anuncia). */
+  fijarInteraccionDisponible(disponible: boolean, texto: string, tenue = false): void {
     const boton = this.botones.get('interactuar');
     if (!boton) return;
     boton.classList.toggle('tactil__boton--oculto', !disponible);
+    boton.classList.toggle('tactil__boton--tenue', disponible && tenue);
     boton.setAttribute('aria-label', texto || 'Interactuar');
   }
 

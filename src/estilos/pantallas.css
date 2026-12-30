@@ -637,6 +637,12 @@
   margin: 0;
 }
 
+/* El azul del navegador no se lee sobre este fondo. */
+.creditos__texto a {
+  color: var(--color-texto);
+  text-underline-offset: 0.2em;
+}
+
 /* El estudio y quién lo creó, justo debajo del título del juego. */
 .creditos__texto .creditos__autoria:first-of-type {
   margin-top: var(--espacio-s);

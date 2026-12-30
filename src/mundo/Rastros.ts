@@ -8,7 +8,9 @@ import { Mesh, MeshStandardMaterial, PlaneGeometry, Vector3 } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
 import type { DefRastro, TipoRastro } from '../pisos/TiposPiso';
+import { claveRastro } from '../render/texturas/LienzoRastro';
 import { texturaRastro } from '../render/texturas/TexturasRastros';
+import type { Trabajo } from '../taller/Trabajos';
 import { GRADOS, limitar } from '../utilidades/Matematicas';
 import type { Lampara } from './Lampara';
 import type { ConsultaPuertaCerrada, Rejilla } from './Rejilla';
@@ -48,9 +50,10 @@ function escalaDe(detalle: DetalleTexturas): number {
   return limitar(detalle.tamano / 512, 0.5, 1);
 }
 
-/** Pinto por adelantado el dibujo de un rastro de un piso al que todavía no llego (queda guardado). */
-export function precalentarRastro(def: DefRastro, detalle: DetalleTexturas): void {
-  texturaRastro(def, escalaDe(detalle), detalle.anisotropia).dispose();
+/** El dibujo de un rastro, como trabajo con su clave (ver PrecalentarPiso). */
+export function trabajoRastro(def: DefRastro, detalle: DetalleTexturas): [string, Trabajo] {
+  const escala = escalaDe(detalle);
+  return [claveRastro(def, escala), { tipo: 'rastro', def, escala }];
 }
 
 export function ponerRastro(def: DefRastro, detalle: DetalleTexturas): Mesh {

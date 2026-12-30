@@ -8,6 +8,8 @@
 //   la masa de arriba se hunde sobre sí misma, cada vez más rápido, inclinándose un poco hacia la calle. Cada pieza
 //   sigue pegada a la masa hasta que toca el montón: ahí se suelta, sale despedida y rueda (cinemática en la CPU:
 //   gravedad, rebote, fricción). Algunas de arriba se desprenden antes y caen de lo alto al andén.
+// - El RELIEVE de la fachada (placas, alféizares, rejas, las letras, los tanques del techo) es de la masa: se hunde e inclina con
+//   ella, entero, hasta que el montón y el polvo se lo tragan.
 // - Detrás de la fachada, el NÚCLEO: una caja oscura (lo de adentro) que se hunde con la masa.
 // - Los ESCOMBROS: pedazos de concreto que salen despedidos de la base en cada golpe, y el MONTÓN que crece donde
 //   estaba el edificio y se derrama sobre el andén.
@@ -32,9 +34,12 @@ import {
   Vector3,
   type Object3D,
 } from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import { NubeParticulas } from '../render/NubeParticulas';
+import { empedrar } from '../render/SueloMojado';
 import { ATLAS_FACHADA, celdaAtlas, type TexturasSuperficie } from '../render/texturas/TexturasExterior';
+import { hash, Piezas } from './calle/Piezas';
 import type { DefExterior } from './datos/TiposMapa';
 import { altoEdificio, DESNIVEL_CALZADA, MODULO, medidasCalle, modulosDeFachada, panelesFachada, PISO_FACHADA, REMATE } from './ModeloExterior';
 
@@ -93,10 +98,6 @@ const suave = (a: number, b: number, x: number) => {
 const azar = (a: number, b: number) => a + Math.random() * (b - a);
 
 /** Ruido de valor determinista (para el montón). */
-function hash(a: number, b: number): number {
-  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
-  return s - Math.floor(s);
-}
 function ruido(x: number, z: number): number {
   const i = Math.floor(x);
   const j = Math.floor(z);
@@ -169,6 +170,8 @@ export class Derrumbe {
     /** La fachada fija (la que se ve hasta el derrumbe): se oculta al empezar. */
     private readonly edificio: Object3D,
     detalle: DetalleDerrumbe,
+    /** Lo que sale de la fachada y asoma en el techo: se hunde con la masa. */
+    private readonly relieve: Object3D | null = null,
   ) {
     const C = CONFIG.celda;
     const m = medidasCalle(def);
@@ -239,7 +242,14 @@ export class Derrumbe {
     this.nucleo.name = 'derrumbe-nucleo';
     this.preparar(this.nucleo);
 
-    this.monton = new Mesh(this.geometriaMonton(), new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, name: 'derrumbe-monton' }));
+    const materialMonton = new MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0, name: 'derrumbe-monton' });
+    if (detalle > 0) empedrar(materialMonton);
+    else {
+      // En calidad baja, los pedazos salen de la textura del muro: una lectura en vez de un cálculo.
+      materialMonton.map = fachada.color;
+      materialMonton.color.setScalar(3.4);
+    }
+    this.monton = new Mesh(this.geometriaMonton(), materialMonton);
     this.monton.name = 'derrumbe-monton';
     // A ras (5 cm debajo del andén) y crece en alto con la escala: al empezar no se ve.
     this.monton.position.y = -0.05;
@@ -365,6 +375,7 @@ export class Derrumbe {
   reiniciar(): void {
     this.t = null;
     this.edificio.visible = true;
+    this.hundirRelieve(0, 0);
     this.fachada.visible = false;
     this.concreto.visible = false;
     this.nucleo.visible = false;
@@ -416,7 +427,18 @@ export class Derrumbe {
     this.nucleo.position.set(this.xA, 0, this.zS - GROSOR - 0.02);
     this.nucleo.rotation.set(inclinacion, 0, 0);
     this.nucleo.scale.set(this.xB - this.xA, Math.max(0.01, queda), this.zS - this.zN - GROSOR);
+    this.hundirRelieve(s, inclinacion);
     this.monton.scale.set(1, Math.max(0.001, this.crecimiento), 1);
+  }
+
+  /** El relieve, bajado `s` y girado con la masa alrededor del pie de la fachada (como dondeVaPegada). */
+  private hundirRelieve(s: number, inclinacion: number): void {
+    const { relieve } = this;
+    if (!relieve) return;
+    relieve.visible = s < this.alto;
+    const [c, sn] = [Math.cos(inclinacion), Math.sin(inclinacion)];
+    relieve.rotation.x = inclinacion;
+    relieve.position.set(0, -s * c + this.zS * sn, this.zS - s * sn - this.zS * c);
   }
 
   private pisos(): number {
@@ -587,6 +609,10 @@ export class Derrumbe {
     const nz = 28;
     const posiciones = new Float32Array((nx + 1) * (nz + 1) * 3);
     const colores = new Float32Array((nx + 1) * (nz + 1) * 3);
+    const uvs = new Float32Array((nx + 1) * (nz + 1) * 2);
+    // La celda ciega del atlas, ida y vuelta: repetida sin que se vea la costura.
+    const [u0, v0, u1, v1] = celdaAtlas(ATLAS_FACHADA.ciega.columna, ATLAS_FACHADA.ciega.fila);
+    const vaiven = (s: number) => 0.06 + 0.88 * Math.abs((((s % 2) + 2) % 2) - 1);
     const color = new Color();
     for (let j = 0; j <= nz; j++) {
       for (let i = 0; i <= nx; i++) {
@@ -601,6 +627,7 @@ export class Derrumbe {
         color.setRGB(0.1 + 0.07 * n, 0.095 + 0.06 * n, 0.085 + 0.05 * n);
         if (ruido(x * 0.9 + 40, z * 0.9) > 0.72) color.multiply(new Color(1.15, 0.85, 0.7));
         colores.set([color.r, color.g, color.b], k);
+        uvs.set([u0 + (u1 - u0) * vaiven(x / 1.7 + z * 0.31), v0 + (v1 - v0) * vaiven(z / 1.4 - x * 0.23)], (k / 3) * 2);
       }
     }
     const indices: number[] = [];
@@ -616,9 +643,30 @@ export class Derrumbe {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(posiciones, 3));
     g.setAttribute('color', new BufferAttribute(colores, 3));
+    g.setAttribute('uv', new BufferAttribute(uvs, 2));
     g.setIndex(indices);
     g.computeVertexNormals();
-    return g;
+    // Las varillas: dobladas, oxidadas, saliendo del concreto. Crecen con el montón.
+    const varillas = new Piezas();
+    for (let i = 0; i < 74; i++) {
+      const x = this.xA + 1 + hash(i, 51) * (this.xB - this.xA - 2);
+      const z = this.zS - 1.5 + hash(i, 52) * 4.6;
+      const y = alturaMonton(x, z, this.xA, this.xB, this.zS);
+      if (y < 0.35) continue;
+      const rumbo = new Vector3(hash(i, 53) - 0.5, 0.5 + hash(i, 54) * 0.6, hash(i, 55) - 0.25).normalize();
+      const a = new Vector3(x, y - 0.15, z);
+      const b = a.clone().addScaledVector(rumbo, 0.35 + hash(i, 56) * 0.5);
+      rumbo.add(new Vector3((hash(i, 57) - 0.5) * 1.6, -0.4, hash(i, 58) - 0.4)).normalize();
+      varillas.tubo(a, b, 0.012, 0.012, 4, 0x3a2417);
+      varillas.tubo(b, b.clone().addScaledVector(rumbo, 0.3 + hash(i, 59) * 0.6), 0.012, 0.01, 4, 0x3a2417);
+    }
+    const hierros = varillas.crearGeometria();
+    // Todas en el mismo punto de la textura (un gris parejo): su color es el del óxido.
+    hierros.setAttribute('uv', new BufferAttribute(new Float32Array(hierros.getAttribute('position').count * 2).map((_, i) => (i % 2 ? v0 + (v1 - v0) / 2 : u0 + (u1 - u0) / 2)), 2));
+    const junta = mergeGeometries([g, hierros]);
+    g.dispose();
+    hierros.dispose();
+    return junta;
   }
 
   destruir(): void {

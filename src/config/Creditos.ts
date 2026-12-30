@@ -8,6 +8,9 @@ export const CREDITOS = {
   /** Si se deja vacío, la línea "Creado y dirigido por" desaparece de las dos pantallas. */
   autor: 'Carlos Manuel Turizo Hernández',
   ayudaIA: 'Desarrollado con asistencia de IA (Claude, de Anthropic)',
+  /** Lo de otros que va en el juego. Los textos de las licencias, en public/licencias.html. */
+  voces: 'Voces sintéticas: Kokoro-82M, de hexgrad (Apache 2.0).',
+  modelos: 'Algunos muebles y objetos: Poly Haven (CC0).',
 } as const;
 
 /** Las líneas de autoría, en orden: el estudio y, si hay nombre, quién lo creó y dirigió. */

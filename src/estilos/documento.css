@@ -96,6 +96,22 @@
   opacity: 0.7;
 }
 
+.lector__centro {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-s);
+}
+
+.lector__escuchar {
+  font-size: var(--texto-s);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.lector__escuchar[hidden] {
+  display: none;
+}
+
 .lector__navegacion .boton {
   color: var(--color-tinta);
 }

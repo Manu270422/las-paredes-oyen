@@ -3,6 +3,7 @@
 // - Asustado o cansado, jadeo... y la criatura puede oírlo.
 // - Puedo contener la respiración, pero el aire se acaba (más rápido si tengo miedo).
 // - Si aguanto hasta el final, jadeo sin control: el peor ruido posible.
+import type { FuenteSonido } from '../audio/FuenteSonido';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
 import { interpolar } from '../utilidades/Matematicas';
@@ -16,6 +17,10 @@ export class Respiracion {
   /** Aire disponible para contener la respiración (0..1). */
   aire = 1;
   aguantando = false;
+  /** Cuánto más cerca me oigo a mí mismo (bajo una tela, mi respiración me envuelve). No cambia lo que oye ella. */
+  cercania = 1;
+  /** Cuántas veces he soltado el aire (el espejo del 401 se empaña con cada una). */
+  exhalaciones = 0;
   private recuperando = false;
   /**
    * Después de un jadeo forzado tengo que SOLTAR la tecla para volver a aguantar.
@@ -28,10 +33,13 @@ export class Respiracion {
   private avisePocoAire = false;
   private temporizador = 1.5;
   private inhalando = true;
+  /** La última respiración que sonó. */
+  private sonando: FuenteSonido | null = null;
 
   reiniciar(): void {
     this.aire = 1;
     this.aguantando = false;
+    this.cercania = 1;
     this.recuperando = false;
     this.debeSoltar = false;
     this.temporizador = 1.5;
@@ -45,6 +53,8 @@ export class Respiracion {
       if (!this.aguantando) {
         this.tiempoAguantado = 0;
         this.avisePocoAire = false;
+        // Cierro la boca: la respiración a medias se corta.
+        this.sonando?.detener(0.12);
       }
       this.aguantando = true;
       this.tiempoAguantado += dt;
@@ -70,6 +80,7 @@ export class Respiracion {
       // Solté el aire a tiempo: nunca jadeo (el jadeo es solo si se acaba, como dice
       // la pantalla de muerte). Si aguanté mucho, la exhalación es honda y se oye un poco.
       this.aguantando = false;
+      this.exhalaciones++;
       if (this.aire < 0.3) {
         ctx.audio.reproducir('respira_out', { bus: 'voz', volumen: 0.45 });
         ctx.bus.emit('ruido', { x, z, intensidad: CONFIG.ruido.exhalacionHonda, origen: 'jugador', causa: 'respiracion' });
@@ -88,9 +99,10 @@ export class Respiracion {
     if (this.temporizador <= 0) {
       const periodo = interpolar(4.4, 1.25, agitacion);
       this.temporizador = periodo / 2;
-      const volumen = 0.08 + agitacion * 0.45;
-      ctx.audio.reproducir(this.inhalando ? 'respira_in' : 'respira_out', { bus: 'voz', volumen, variacion: 0.08 });
+      const volumen = (0.08 + agitacion * 0.45) * this.cercania;
+      this.sonando = ctx.audio.reproducir(this.inhalando ? 'respira_in' : 'respira_out', { bus: 'voz', volumen, variacion: 0.08 });
       if (!this.inhalando) {
+        this.exhalaciones++;
         const intensidad = 0.02 + agitacion * 0.3;
         ctx.bus.emit('ruido', { x, z, intensidad, origen: 'jugador', causa: 'respiracion' });
       }

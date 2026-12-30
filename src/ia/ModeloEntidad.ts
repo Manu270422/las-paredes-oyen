@@ -6,7 +6,9 @@
 // - Demacrado: se le marcan las costillas, la columna y los omóplatos. La piel no es negra lisa: tiene manchas,
 //   venas y relieve, y solo se ve cuando la linterna la toca.
 // - Se anima a 12 poses por segundo (stop-motion) mientras todo lo demás va a 60 FPS. El cerebro detecta que
-//   "algo no se mueve bien" sin saber qué es.
+//   "algo no se mueve bien" sin saber qué es. Entre una postura y otra no salta: cada parte llega a su ritmo (M24, GestosEntidad.ts).
+// - Respira, reparte el peso y los brazos le cuelgan (M29, CuerpoVivo.ts); y el pie que carga está siempre en el piso: es la cadera
+//   la que sube y baja con cada paso.
 // - Al escuchar, ladea la cabeza hacia el sonido; a veces la gira más de lo que un cuello aguanta.
 //
 // Las piezas pequeñas que no se mueven por separado (costillas, vértebras, dientes) van fundidas en una sola malla
@@ -32,16 +34,42 @@ import {
   Vector3,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { aleatorio } from '../utilidades/Matematicas';
+import { aleatorioDecorado, azarDecorado } from '../utilidades/Aleatorio';
 import { Ruido2D } from '../utilidades/Ruido';
+import { CuerpoVivo, PESO } from './CuerpoVivo';
+import { acercar, posturaPara, type Gesto, type Postura } from './GestosEntidad';
 
 export type PoseEntidad = 'quieto' | 'caminar' | 'correr' | 'escuchar' | 'susto';
 
 const POSES_POR_SEGUNDO = 12;
-/** Qué tan abierta queda la mandíbula en cada pose (radianes). En el susto se desencaja. */
-const MANDIBULA: Record<PoseEntidad, number> = { quieto: 0.04, caminar: 0.08, escuchar: 0.3, correr: 0.75, susto: 1.2 };
-/** Cuánto se cierran los dedos en cada pose (0 abiertos, 1 garra). En el susto se abren. */
-const GARRA: Record<PoseEntidad, number> = { quieto: 0.45, caminar: 0.4, escuchar: 0.3, correr: 0.8, susto: 0.05 };
+/** La cadera de pie, lo que mide la pierna y dónde van los hombros en el torso (m). */
+const ALTO_CADERA = 1.1;
+const LARGO_PIERNA = 1.1;
+/** De pie ya tiene las rodillas un poco dobladas: lo que se desvía cada hueso de la vertical (radianes). */
+const RODILLA_FLOJA = 0.175;
+/** Muslo y pantorrilla (m), y lo que hay de la cadera al pie con los ángulos de estar de pie. */
+const HUESO_PIERNA = LARGO_PIERNA / 2;
+const alcanzaPierna = (muslo: number, rodilla: number): number => HUESO_PIERNA * (Math.cos(muslo) + Math.cos(muslo + rodilla));
+const DE_PIE = alcanzaPierna(-0.13, 0.35);
+const ALTO_HOMBROS = 0.66;
+/** Cuánto dura una bocanada (s). */
+const INHALA = 2.4;
+/** Del hombro al codo y del codo a la yema (m): lo que alcanza una mano que se estira hacia algo. */
+const BRAZO = 0.5;
+const ANTEBRAZO = 0.86;
+/** Del codo a la muñeca, y lo alta que queda la muñeca con la mano apoyada en el piso (m). */
+const HASTA_LA_MUNECA = 0.6;
+const MUNECA_EN_PISO = 0.045;
+/** Lo que tarda en llegar, y en volver (s). */
+const TARDA_EN_ALCANZAR = 1.9;
+/** El recorrido de la yema: hasta aquí sube junto al pecho, y hasta aquí va por encima; después baja a tocar (0..1). */
+const SUBE = 0.42;
+const PASA = 0.78;
+/** Lo que pasa por encima de lo que va a tocar, junto al pecho y ya sobre ello (m). */
+const POR_ENCIMA = 0.34;
+const SOBRE = 0.2;
+/** Y lo que llega por delante, para bajar sin rozar lo que toca (m). */
+const DELANTE = 0.13;
 /** Uno de cada tantos tics nerviosos gira la cabeza de más. */
 const TIC_EXTREMO = 0.18;
 
@@ -108,6 +136,12 @@ function texturasPiel(): { color: DataTexture; relieve: DataTexture } {
   return { color: crear(color, true), relieve: crear(relieve, false) };
 }
 
+/** De 0 a 1 sin arrancar ni frenar de golpe. */
+function suave(t: number): number {
+  const k = Math.max(0, Math.min(1, t));
+  return k * k * (3 - 2 * k);
+}
+
 interface Extremidad {
   raiz: Group;
   medio: Group;
@@ -121,18 +155,52 @@ interface Dedo {
 
 export class ModeloEntidad {
   readonly raiz = new Group();
+  private readonly cadera = new Group();
   private readonly torso = new Group();
   private readonly cabeza = new Group();
   private readonly mandibula = new Group();
   private readonly hombros = new Group();
+  /** Lo que se le hincha al respirar: el pecho con sus costillas. */
+  private readonly costillar = new Group();
+  private readonly vivo = new CuerpoVivo();
   private readonly piernas: Extremidad[] = [];
   private readonly brazos: Extremidad[] = [];
   private readonly dedos: Dedo[] = [];
   private acumulado = 0;
   private fase = 0;
+  private marcha = 0;
+  /** Los pasos dados y el tiempo desde la última de las 12 poses. */
+  private andado = 0;
+  private desdePose = 0;
   private tic = 0;
   private proximoTic = 1.5;
   private ladeo = 0;
+  /** Cómo hace lo que hace (solo se ve: lo elige Entidad). */
+  gesto: Gesto = 'ladeo';
+  /** Con qué oído escucha ahora (1 o −1). */
+  oido = 1;
+  /** Hacia dónde queda lo que le interesa, desde su frente (radianes, + a su izquierda). */
+  atencion = 0;
+  /** A cuántos metros tiene un muro al alcance de la mano (+ a su izquierda, - a su derecha; 0: ninguno). */
+  lado = 0;
+  /** Cómo está ahora: va de una postura a la otra sin saltar. */
+  private readonly postura: Postura = posturaPara('quieto', 'ladeo', 0, 0, 0);
+  /** Lo que va a tocar, con qué mano (0 la de su derecha) y cuánto lleva estirada (0..1). */
+  private alcanza: { readonly punto: Vector3; readonly frente: Vector3; readonly mano: 0 | 1 } | null = null;
+  private suelta = true;
+  private estirada = 0;
+  private readonly desdeHombro = new Vector3();
+  private readonly doblado = new Vector3();
+  private readonly va = new Vector3();
+  private readonly tramo = new Vector3();
+  private readonly derecha = new Vector3();
+  private readonly ejes = new Matrix4();
+  private readonly giro = new Quaternion();
+  private golpe = 0;
+  /** El turno de los dedos que tantean el aire. */
+  private onda = 0;
+  private aire = 0;
+  private cruje = false;
 
   constructor() {
     // Piel mate DE VERDAD: Lambert, sin reflejo especular. Con el material "estándar" (aunque fuera negro puro), la
@@ -146,8 +214,8 @@ export class ModeloEntidad {
     const dientes = new MeshLambertMaterial({ color: 0x6e6656 });
     const unas = new MeshLambertMaterial({ color: 0x1b1712 });
 
-    const cadera = new Group();
-    cadera.position.y = 1.1;
+    const cadera = this.cadera;
+    cadera.position.y = ALTO_CADERA;
     this.raiz.add(cadera);
 
     // Piernas: muslo + pantorrilla, con la rodilla marcada.
@@ -163,6 +231,18 @@ export class ModeloEntidad {
       this.piernas.push({ raiz, medio });
     }
 
+    // La pelvis: dos huesos salidos que unen la cintura con los muslos. Sin ella, vista desde abajo, las piernas quedaban
+    // sueltas en el aire.
+    const pelvis = fundir(
+      [
+        pieza(new SphereGeometry(0.07, 10, 8), 0, 0.045, 0, [0, 0, 0], [1.25, 0.85, 0.75]),
+        ...[-1, 1].map((lado) => pieza(new SphereGeometry(0.06, 10, 8), 0.095 * lado, 0.03, 0.005, [0.2, 0, -0.5 * lado], [0.85, 1.35, 0.7])),
+      ],
+      piel,
+    );
+    pelvis.castShadow = true;
+    cadera.add(pelvis);
+
     // Torso delgado, inclinado hacia adelante. Caja torácica estrecha y una cintura casi inexistente.
     this.torso.rotation.x = 0.55;
     const pecho = new Mesh(new CapsuleGeometry(0.11, 0.3, 4, 10), piel);
@@ -171,7 +251,10 @@ export class ModeloEntidad {
     pecho.castShadow = true;
     const cintura = new Mesh(new CapsuleGeometry(0.05, 0.25, 4, 8), piel);
     cintura.position.y = 0.16;
-    this.torso.add(pecho, cintura);
+    this.costillar.position.y = pecho.position.y;
+    pecho.position.y = 0;
+    this.costillar.add(pecho);
+    this.torso.add(this.costillar, cintura);
     // Lo que se le marca bajo la piel: costillas por delante (arcos que se achican hacia abajo), la columna por
     // detrás, de la cintura a la nuca, y los omóplatos salidos.
     const marcas: BufferGeometry[] = [];
@@ -188,12 +271,14 @@ export class ModeloEntidad {
     for (const lado of [-1, 1]) {
       marcas.push(pieza(new SphereGeometry(0.06, 8, 6), 0.075 * lado, 0.54, -0.05, [0.3, 0, 0.2 * lado], [0.9, 1.3, 0.3]));
     }
-    this.torso.add(fundir(marcas, piel));
+    const marcado = fundir(marcas, piel);
+    marcado.position.y = -this.costillar.position.y;
+    this.costillar.add(marcado);
     cadera.add(this.torso);
 
     // Hombros desiguales: uno más alto que el otro.
     const hombros = this.hombros;
-    hombros.position.y = 0.66;
+    hombros.position.y = ALTO_HOMBROS;
     hombros.rotation.z = 0.12;
     this.torso.add(hombros);
 
@@ -275,16 +360,75 @@ export class ModeloEntidad {
     this.raiz.visible = false;
   }
 
-  /** Avanzo la animación. La pose solo se aplica 12 veces por segundo. */
-  actualizar(dt: number, velocidad: number, pose: PoseEntidad): void {
-    this.fase += dt * velocidad * 3.1;
+  /**
+   * Avanzo la animación. La pose solo se aplica 12 veces por segundo.
+   * `marcha` son los pasos que lleva dados (con decimales): cada número entero es una pisada, y ahí la pierna está adelante
+   * del todo. Antes la animación tenía su propio compás (una pisada cada 1.01 m) y el sonido otro (0.8 o 1.1 m).
+   */
+  actualizar(dt: number, marcha: number, pose: PoseEntidad): void {
+    const piso = Math.floor(marcha) !== Math.floor(this.marcha);
+    this.andado += Math.max(0, marcha - this.marcha);
+    this.desdePose += dt;
+    this.marcha = marcha;
+    this.fase = (marcha + 0.5) * Math.PI;
     this.tic -= dt;
     this.acumulado += dt;
-    if (this.acumulado < 1 / POSES_POR_SEGUNDO) return;
+    this.aire = Math.max(0, this.aire - dt / INHALA);
+    this.estirada = Math.max(0, Math.min(1, this.estirada + ((this.suelta ? -1 : 1) * dt) / TARDA_EN_ALCANZAR));
+    // La pisada se ve en el mismo instante en que se oye.
+    if (piso) this.golpe = 1;
+    if (!piso && this.acumulado < 1 / POSES_POR_SEGUNDO) return;
     // A veces "se salta" una pose: un tirón casi imperceptible.
-    if (Math.random() < 0.08) return;
+    if (!piso && azarDecorado() < 0.08) return;
     this.acumulado = 0;
-    this.aplicarPose(pose);
+    const { desdePose } = this;
+    if (desdePose > 0) this.vivo.avanzar(desdePose, pose, this.gesto, this.andado / desdePose, this.raiz.rotation.y);
+    this.andado = this.desdePose = 0;
+    this.aplicarPose(pose, false);
+  }
+
+  /** Oyó algo (lo dice Expresion): se le va la cabeza hacia allá antes que el cuerpo. */
+  notar(): void {
+    this.vivo.notar();
+    this.tic = Math.max(this.tic, 1);
+  }
+
+  /** Le crujen los huesos (el sonido lo pone FirmaSonora): la cabeza da el tirón en ese mismo instante. */
+  crujir(): void {
+    this.cruje = true;
+    this.tic = 0;
+    this.acumulado = 1;
+  }
+
+  /** Toma aire (también suena): los hombros suben despacio, se quedan arriba y caen. */
+  inhalar(): void {
+    this.aire = 1;
+  }
+
+  /** Estira la mano, la que le quede más cerca, hasta tocar un punto del mundo con la yema. `frente`: hacia dónde mira esa cara. */
+  alcanzar(punto: Vector3, frente: Vector3): void {
+    this.hombros.updateWorldMatrix(true, false);
+    const lado = this.hombros.worldToLocal(this.desdeHombro.copy(punto)).x;
+    this.alcanza = { punto: punto.clone(), frente: frente.clone().setY(0).normalize(), mano: lado < 0 ? 0 : 1 };
+    this.suelta = false;
+  }
+
+  /** Recoge la mano, sin saltos. */
+  soltar(): void {
+    this.suelta = true;
+  }
+
+  /** Cuánto lleva estirada la mano: 0 recogida, 1 tocando. */
+  get alcance(): number {
+    return this.estirada;
+  }
+
+  /** Dónde tiene la yema de la mano que estira (para comprobarlo). */
+  get yema(): Vector3 | null {
+    if (!this.alcanza) return null;
+    const { medio } = this.brazos[this.alcanza.mano];
+    medio.updateWorldMatrix(true, false);
+    return medio.localToWorld(new Vector3(0, -ANTEBRAZO, 0));
   }
 
   /** Su cabeza: el susto la pone frente a la cámara midiendo dónde quedó, sea cual sea la pose o el cuerpo. */
@@ -297,66 +441,207 @@ export class ModeloEntidad {
     return this.mandibula.rotation.x;
   }
 
-  private aplicarPose(pose: PoseEntidad): void {
+  /** @param deUna sin transición: aparece ya puesta (una aparición, el susto). */
+  private aplicarPose(pose: PoseEntidad, deUna: boolean): void {
     const s = Math.sin(this.fase);
     const correr = pose === 'correr';
-    const moviendo = pose === 'caminar' || correr;
-    const amplitud = correr ? 0.75 : 0.42;
+    if (this.tic <= 0) {
+      // Tic nervioso: la cabeza gira de golpe. A veces, más de lo que un cuello aguanta. Acechando no: no se le mueve nada.
+      this.tic = this.proximoTic;
+      this.proximoTic = aleatorioDecorado(0.8, 3);
+      const extremo = azarDecorado() < TIC_EXTREMO;
+      this.ladeo = extremo ? aleatorioDecorado(1.2, 1.7) * (azarDecorado() < 0.5 ? -1 : 1) : aleatorioDecorado(-0.5, 0.5);
+      if (this.cruje) this.postura.cabezaZ += Math.sign(this.ladeo) * 0.55;
+      this.cruje = false;
+    }
+    const { vivo, gesto } = this;
+    const meta = posturaPara(pose, gesto, this.atencion, this.lado, this.ladeo, this.oido);
+    if (deUna) {
+      Object.assign(this.postura, meta);
+      vivo.reposar();
+    } else acercar(this.postura, meta, correr ? 2.2 : gesto === 'erguida' ? 1.8 : 1, 1 + 2 * vivo.alerta);
+    const p = this.postura;
 
-    // Piernas.
+    // Las piernas. La que vuelve hacia adelante dobla la rodilla al despegar (por eso no roza el piso) y llega estirada; agachada,
+    // muslo y pantorrilla se doblan a la par. La cadera queda a la altura de la pierna que carga: ese pie no flota ni se hunde.
+    const flexion = Math.acos(Math.cos(RODILLA_FLOJA) - p.baja / LARGO_PIERNA) - RODILLA_FLOJA;
+    const andando = Math.min(1, p.zancada / 0.42);
+    const corrida = PESO * vivo.peso;
+    let carga = 0;
     this.piernas.forEach((pierna, i) => {
       const lado = i === 0 ? 1 : -1;
-      pierna.raiz.rotation.x = (moviendo ? s * amplitud * lado : 0.05) - 0.18;
-      pierna.medio.rotation.x = (moviendo ? Math.max(0, -s * lado) * (correr ? 1.1 : 0.7) : 0.1) + 0.3;
+      const suyo = i === 1 ? p.arrastre : 1;
+      const z = p.zancada * suyo;
+      const vuelve = Math.max(0, -Math.cos(this.fase + 0.35) * lado);
+      const muslo = s * z * lado - 0.13 - (0.05 * z) / 0.42 - flexion - vuelve * (correr ? 0.2 : 0.3) * p.rodilla * andando * suyo;
+      const rodilla = vuelve * p.rodilla * andando * suyo + 0.35 + 2 * flexion;
+      pierna.raiz.rotation.set(muslo, 0, -corrida / LARGO_PIERNA);
+      pierna.medio.rotation.x = rodilla;
+      carga = Math.max(carga, alcanzaPierna(muslo, rodilla));
     });
+    this.cadera.position.set(corrida, ALTO_CADERA + carga - DE_PIE, 0);
 
-    // Brazos: cuelgan, se balancean poco y con un temblor irregular.
+    // Brazos: cuelgan, se mecen con lo que hace el cuerpo y con un temblor irregular (acechando, casi ninguno; escuchando sin
+    // aire, ninguno). Lo que apoya o adelanta a propósito, no se mece.
+    const pulso = (gesto === 'acecho' ? 0.25 : 1) * (1 - 0.85 * vivo.quietud);
+    const quieto = pose === 'escuchar' || this.alcanza !== null;
+    const libre = (i: number): number => (gesto === 'piso' && quieto ? 0 : quieto && (gesto === 'muro' || (gesto === 'mano' && i === 1)) ? 0.2 : 1);
+    const vaiven = Math.sin(this.fase - 0.45) * p.balanceo;
     this.brazos.forEach((brazo, i) => {
       const lado = i === 0 ? -1 : 1;
-      const temblor = aleatorio(-0.04, 0.04);
-      brazo.raiz.rotation.x = (moviendo ? s * 0.15 * lado : 0) + (correr ? -0.5 : 0) + temblor;
-      brazo.raiz.rotation.z = 0.08 * lado * (pose === 'susto' ? -6 : 1);
-      // Un brazo cuelga recto; el otro, doblado hacia adentro como si no le perteneciera.
-      const doblez = i === 0 ? -0.1 : -0.55;
-      brazo.medio.rotation.x = correr ? -0.6 : pose === 'susto' ? -1.2 : doblez + temblor;
-      brazo.medio.rotation.z = i === 0 ? 0 : 0.35;
+      const temblor = aleatorioDecorado(-0.04, 0.04) * pulso;
+      const suelto = vivo.mece * libre(i);
+      brazo.raiz.rotation.set(vaiven * lado + (i === 0 ? p.hombro0 : p.hombro1) + suelto + temblor, 0, lado * ((i === 0 ? p.aparte0 : p.aparte1) + vivo.abre * libre(i)));
+      // El antebrazo llega después que el brazo.
+      brazo.medio.rotation.set(Math.min(0, (i === 0 ? p.codo0 : p.codo1) + suelto * 0.5) + temblor, 0, i === 0 ? 0 : p.giro1);
     });
 
-    // Los dedos se crispan: cada uno por su cuenta, a tirones.
-    const garra = GARRA[pose];
-    for (const dedo of this.dedos) {
+    // Los dedos se crispan: cada uno por su cuenta, a tirones. Los que sienten el aire se mueven uno detrás de otro.
+    const tantea = gesto === 'mano' && pose === 'escuchar' ? 0.17 : 0;
+    this.onda += 0.62;
+    this.dedos.forEach((dedo, i) => {
       // Hacia adelante (−x): la mano se cierra como una garra hacia lo que tiene delante.
-      const crispado = aleatorio(-0.12, 0.12);
-      dedo.base.rotation.x = -(garra * 0.9 + crispado);
-      dedo.punta.rotation.x = -(garra * 1.1 + crispado * 1.5);
-    }
+      const crispado = aleatorioDecorado(-0.12, 0.12) * pulso + (i >= 4 ? tantea * Math.sin(this.onda - (i - 4) * 0.8) : 0);
+      dedo.base.rotation.x = -(p.garra * 0.9 + p.palma + crispado);
+      dedo.punta.rotation.x = -(p.garra * 1.1 + crispado * 1.5);
+    });
 
     // La mandíbula: casi cerrada (la ranura) al acechar, entreabierta al escuchar, abierta al correr. En el susto
     // baja de más y se corre hacia abajo: se desencaja. Siempre con un temblor.
-    this.mandibula.rotation.x = MANDIBULA[pose] + aleatorio(-0.03, 0.05);
-    this.mandibula.position.y = pose === 'susto' ? -0.095 : -0.075;
+    this.mandibula.rotation.x = p.mandibula + aleatorioDecorado(-0.03, 0.05) * pulso;
+    this.mandibula.position.y = -0.075 - p.desencaje;
 
-    // Torso y cabeza según la pose.
-    this.torso.rotation.x = pose === 'escuchar' ? 0.8 : correr ? 0.85 : pose === 'susto' ? 0.25 : 0.55;
-    if (this.tic <= 0) {
-      // Tic nervioso: la cabeza gira de golpe. A veces, más de lo que un cuello aguanta.
-      this.tic = this.proximoTic;
-      this.proximoTic = aleatorio(0.8, 3);
-      const extremo = Math.random() < TIC_EXTREMO;
-      this.ladeo = extremo ? aleatorio(1.2, 1.7) * (Math.random() < 0.5 ? -1 : 1) : aleatorio(-0.5, 0.5);
+    // El peso de cada pisada le baja los hombros; el aire se los sube y le abre las costillas. Una bocanada (que se oye) va encima
+    // de la respiración de siempre.
+    const bocanada = this.aire > 0 ? Math.sin(Math.PI * Math.sqrt(this.aire)) : 0;
+    const aire = Math.max(bocanada, vivo.aire * 0.62);
+    const { alerta } = vivo;
+    // Al andar, los hombros giran al revés que las piernas, y el torso cae hacia la que carga.
+    const contra = s * p.zancada * 0.16;
+    const inclina = -Math.cos(this.fase) * p.zancada * 0.1 - vivo.peso * 0.045;
+    const torsoX = this.golpe * 0.05 - aire * 0.09 - alerta * 0.13;
+    const torsoY = contra - vivo.tuerce;
+    this.torso.rotation.set(p.torsoX + torsoX, p.torsoY + torsoY, p.torsoZ + inclina);
+    this.hombros.position.y = ALTO_HOMBROS + aire * 0.035 - this.golpe * 0.012;
+    this.hombros.rotation.z = 0.12 + vivo.peso * 0.05;
+    this.costillar.scale.set(1 + aire * 0.035, 1, 1 + aire * 0.13);
+    this.golpe *= 0.45;
+    // La cabeza no se mece con el cuerpo: se queda apuntando a lo suyo. Al girar, va por delante.
+    this.cabeza.rotation.set(p.cabezaX - (torsoX + aire * 0.09) * 0.8 + aire * 0.03, p.cabezaY - contra + vivo.tuerce * 1.9, p.cabezaZ - inclina * 0.8);
+    if (gesto === 'piso' && pose === 'escuchar') this.apoyar(Math.min(1, p.palma));
+    this.estirar();
+  }
+
+  /** Con las manos en el piso, el torso respira y ellas no se despegan: el codo cede lo justo. `w`: cuánto lleva agachada. */
+  private apoyar(w: number): void {
+    this.brazos.forEach(({ medio }, mano) => {
+      medio.updateWorldMatrix(true, false);
+      const alto = (): number => medio.localToWorld(this.va.set(0, -HASTA_LA_MUNECA, 0)).y - this.raiz.position.y;
+      const antes = medio.rotation.x;
+      for (let i = 0; i < 4; i++) {
+        const y = alto();
+        medio.rotation.x -= 0.04;
+        medio.updateWorldMatrix(false, false);
+        const cambia = (alto() - y) / -0.04;
+        medio.rotation.x += 0.04;
+        if (Math.abs(cambia) > 0.08) medio.rotation.x += Math.max(-0.2, Math.min(0.2, ((MUNECA_EN_PISO - y) / cambia) * w));
+        medio.rotation.x = Math.max(antes - 0.8, Math.min(antes + 0.8, medio.rotation.x));
+        medio.updateWorldMatrix(false, false);
+      }
+      // Los dedos, acostados sobre el piso, sea cual sea la inclinación del antebrazo.
+      const { elements: e } = medio.matrixWorld;
+      const plano = Math.max(0.3, Math.min(1.9, Math.atan2(e[5], e[9])));
+      this.dedos.slice(mano * 4, mano * 4 + 4).forEach(({ base, punta }) => {
+        base.rotation.x += (-plano - base.rotation.x) * w;
+        punta.rotation.x *= 1 - w;
+      });
+    });
+  }
+
+  /**
+   * La mano que va hacia algo: con el torso ya en su sitio, doblo el codo lo justo (los dos huesos y la distancia hacen un
+   * triángulo) y giro el hombro hasta que la yema caiga donde le toca del recorrido. El codo queda atrás y arriba, y la mano
+   * llega desde encima: ni ella ni el antebrazo pasan por dentro de la mesa.
+   */
+  private estirar(): void {
+    if (!this.alcanza) return;
+    if (this.estirada <= 0 && this.suelta) {
+      this.alcanza = null;
+      return;
     }
-    const ladeoObjetivo = pose === 'escuchar' ? 0.75 : 0.35 + this.ladeo * 0.5;
-    // Compenso la inclinación del torso para que la "cara" apunte hacia adelante.
-    this.cabeza.rotation.set(pose === 'susto' ? 0.2 : -0.75, 0, ladeoObjetivo);
+    const { mano } = this.alcanza;
+    const brazo = this.brazos[mano];
+    const w = suave(this.estirada / 0.12);
+    const yema = this.recorrido(brazo);
+    // Hacia dónde sale el codo: atrás, un poco arriba y hacia afuera (en el mundo; luego, como lo ven los hombros).
+    const hombro = brazo.raiz.getWorldPosition(this.tramo);
+    const { punto } = this.alcanza;
+    const [ax, az] = [hombro.x - punto.x, hombro.z - punto.z];
+    const lejos = Math.hypot(ax, az) || 1;
+    const lado = mano === 0 ? 1 : -1;
+    const codoHacia = this.hombros
+      .worldToLocal(this.doblado.set(hombro.x + (ax - az * 0.45 * lado) / lejos, hombro.y + 0.3, hombro.z + (az + ax * 0.45 * lado) / lejos))
+      .sub(brazo.raiz.position);
+    const t = this.hombros.worldToLocal(this.desdeHombro.copy(yema)).sub(brazo.raiz.position);
+    const d = Math.max(0.42, Math.min(BRAZO + ANTEBRAZO - 0.005, t.length()));
+    const doblez = Math.PI - Math.acos((BRAZO * BRAZO + ANTEBRAZO * ANTEBRAZO - d * d) / (2 * BRAZO * ANTEBRAZO));
+    t.normalize();
+    // El codo: sobre la línea que va al punto, lo que le toca del brazo, y el resto hacia donde sale.
+    const avanza = (BRAZO * BRAZO + d * d - ANTEBRAZO * ANTEBRAZO) / (2 * d);
+    const afuera = codoHacia.addScaledVector(t, -codoHacia.dot(t)).normalize();
+    const arriba = this.va.copy(t).multiplyScalar(avanza).addScaledVector(afuera, Math.sqrt(Math.max(0, BRAZO * BRAZO - avanza * avanza))).normalize();
+    // El brazo cuelga por su -y y el codo se dobla hacia su +z: con esos dos ejes sale el giro entero.
+    const delante = this.tramo.copy(t).multiplyScalar(d).addScaledVector(arriba, -BRAZO - ANTEBRAZO * Math.cos(doblez)).normalize();
+    arriba.negate();
+    this.giro.setFromRotationMatrix(this.ejes.makeBasis(this.derecha.crossVectors(arriba, delante), arriba, delante));
+    brazo.raiz.quaternion.slerp(this.giro, w);
+    const { rotation: codo } = brazo.medio;
+    codo.set(codo.x + (-doblez - codo.x) * w, 0, codo.z * (1 - w));
+    // Los dedos, juntos y casi rectos; el primero, delante: es el que toca.
+    this.dedos.slice(mano * 4, mano * 4 + 4).forEach((dedo, i) => {
+      const k = i === 1 ? 0.06 : 0.35;
+      dedo.base.rotation.x += (-k - dedo.base.rotation.x) * w;
+      dedo.punta.rotation.x += (-k * 1.6 - dedo.punta.rotation.x) * w;
+    });
+  }
+
+  /** Dónde debería ir la yema ahora, en el mundo: de donde cuelga, a la altura del pecho, por encima, y abajo. */
+  private recorrido(brazo: Extremidad): Vector3 {
+    const { punto, frente } = this.alcanza!;
+    const { va, tramo } = this;
+    const u = this.estirada;
+    // Donde está el hombro, en el plano: de ahí sale y hacia ahí queda "su lado".
+    brazo.medio.updateWorldMatrix(true, false);
+    brazo.raiz.getWorldPosition(tramo);
+    const [hx, hz] = [tramo.x, tramo.z];
+    const largo = Math.hypot(punto.x - hx, punto.z - hz) || 1;
+    const [nx, nz] = [(punto.x - hx) / largo, (punto.z - hz) / largo];
+    const pecho = Math.min(0.1, largo * 0.6);
+    const [sx, sz] = [punto.x + frente.x * DELANTE, punto.z + frente.z * DELANTE];
+    if (u < SUBE) {
+      brazo.medio.localToWorld(va.set(0, -ANTEBRAZO, 0));
+      return va.lerp(tramo.set(hx + nx * pecho, punto.y + POR_ENCIMA, hz + nz * pecho), suave(u / SUBE));
+    }
+    const encima = u < PASA;
+    if (encima) va.set(hx + nx * pecho, punto.y + POR_ENCIMA, hz + nz * pecho);
+    else va.set(sx, punto.y + SOBRE, sz);
+    if (encima) tramo.set(sx, punto.y + SOBRE, sz);
+    else tramo.copy(punto);
+    return va.lerp(tramo, suave(encima ? (u - SUBE) / (PASA - SUBE) : (u - PASA) / (1 - PASA)));
   }
 
   fijarVisible(visible: boolean): void {
     this.raiz.visible = visible;
   }
 
-  /** Aplico la pose de inmediato (para apariciones instantáneas). */
+  /** Aplico la pose de inmediato y sin gestos (para apariciones instantáneas). */
   forzarPose(pose: PoseEntidad): void {
     this.acumulado = 0;
-    this.aplicarPose(pose);
+    this.gesto = 'ladeo';
+    this.atencion = this.golpe = this.aire = this.estirada = 0;
+    this.alcanza = null;
+    this.suelta = true;
+    this.cruje = false;
+    this.aplicarPose(pose, true);
   }
 }

@@ -9,7 +9,8 @@
 // 3. EL DERRUMBE: el edificio cruje, su grito adentro, y se viene abajo (Derrumbe). La cámara tiembla en cada golpe
 //    (menos con "Reducir destellos y sacudidas") y el teléfono o el mando vibran (si la vibración está activa); su
 //    segundo grito, más bajo y más hondo, se apaga entre el concreto. El polvo rueda por la calle y me traga.
-// 4. EL SILENCIO: solo la lluvia. Fundido a negro y "Sobreviviste".
+//    El farol acusa cada golpe y se apaga con el último: queda la silueta contra el cielo (M30).
+// 4. EL SILENCIO: el polvo me tapa los oídos y después, despacio, vuelve la lluvia. Fundido a negro y "Sobreviviste".
 // 5. TRAS LOS CRÉDITOS (sobre el negro): tres días después, la radio... y ella en tu pared. Luego, la pantalla final.
 // Con "Sin sustos fuertes", su grito suena mucho más bajo y el retumbo algo menos.
 import type { AccionesGuion } from '../../narrativa/AccionesGuion';
@@ -21,17 +22,18 @@ import { momentosTrasLosCreditos, TIEMPOS_TRAS_CREDITOS } from './trasLosCredito
 /** Lo que se lee en el final. BORRADOR (2026-12-08): lo revisa el creador. */
 export const TEXTOS_FINAL = {
   golpeVidrio: '[Golpean el vidrio de la puerta. Desde adentro]',
-  golpeVidrioDonde: 'golpes en el vidrio de la puerta, desde adentro',
   sube: '[Algo sube por dentro del edificio, golpeando. Revientan los vidrios]',
   ventana: 'un vidrio revienta, cada vez más arriba',
   cruje: '[El edificio cruje entero]',
-  crujeDonde: 'el edificio cruje',
   grito: '[Su grito, adentro, entre el concreto]',
-  gritoDonde: 'su grito, dentro del edificio',
   cae: '[El edificio se viene abajo]',
-  caeDonde: 'el edificio se derrumba',
   polvo: '[El polvo te alcanza. Después, solo la lluvia]',
 } as const;
+
+/** Con el polvo encima casi no se oye la calle; la lluvia vuelve por pasos: [segundos desde el polvo, cuánto se oye]. */
+const OIDOS: ReadonlyArray<readonly [number, number]> = [[0, 0.08], [2.4, 0.3], [3.8, 0.65], [5.2, 1]];
+/** El farol, con cada piso que toca el suelo: baja, sube y vuelve (s, brillo). */
+const FAROL_TITILA: ReadonlyArray<readonly [number, number]> = [[0, 0.15], [0.07, 0.8], [0.13, 0.3], [0.24, 1]];
 
 export const SOBREVIVISTE = 'Sobreviviste';
 
@@ -191,11 +193,10 @@ export class FinalCalle {
       ctx.audio.reproducir('vidrios', { posicion: { x: p.x, y: p.y, z: p.z + 0.3 }, volumen: 1, distanciaReferencia: 5, reverb: 0.3 });
       ctx.jugador.efectos.agregarTrauma(0.05);
     });
-    ctx.bus.emit('sonido-relevante', { descripcion: TEXTOS_FINAL.ventana, x: p.x, z: p.z });
-    if (!this.dichoSube) {
-      this.dichoSube = true;
-      ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.sube, duracion: 4, tipo: 'efecto' });
-    }
+    // La primera la cuento entera; las demás, con su flecha. Una línea por sonido: escrito dos veces tapaba la escena.
+    if (this.dichoSube) ctx.bus.emit('sonido-relevante', { descripcion: TEXTOS_FINAL.ventana, x: p.x, z: p.z });
+    else ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.sube, duracion: 4, tipo: 'efecto' });
+    this.dichoSube = true;
   }
 
   /** Golpean el vidrio de la puerta, desde adentro: tres golpes. */
@@ -207,7 +208,6 @@ export class FinalCalle {
       ctx.programador.despues(t, () => ctx.audio.reproducir('vidrio_golpe', { posicion: p, volumen: 1, tono, distanciaReferencia: 3 }));
     }
     ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.golpeVidrio, duracion: 3, tipo: 'efecto' });
-    ctx.bus.emit('sonido-relevante', { descripcion: TEXTOS_FINAL.golpeVidrioDonde, x: p.x, z: p.z });
   }
 
   /** El crujido: desde aquí, el derrumbe en sus tiempos (TIEMPOS_FINAL). */
@@ -223,14 +223,12 @@ export class FinalCalle {
     ctx.audio.reproducir('crujido_concreto', { posicion: { x: c.x, y: c.y, z: c.z }, volumen: 1, distanciaReferencia: 10 });
     ctx.jugador.efectos.agregarTrauma(0.15);
     ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.cruje, duracion: 2.5, tipo: 'efecto' });
-    ctx.bus.emit('sonido-relevante', { descripcion: TEXTOS_FINAL.crujeDonde, x: c.x, z: c.z });
     const momentos: Array<[number, () => void]> = [
       [
         T.grito,
         () => {
           ctx.audio.reproducir('chillido', { bus: 'entidad', posicion: adentro, dentroPared: true, volumen: suave ? 0.3 : 0.85, tono: 0.78, reverb: 0.5 });
           ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.grito, duracion: 3, tipo: 'efecto' });
-          ctx.bus.emit('sonido-relevante', { descripcion: TEXTOS_FINAL.gritoDonde, x: adentro.x, z: adentro.z });
         },
       ],
       [
@@ -241,12 +239,13 @@ export class FinalCalle {
           ctx.entrada.vibrar(0.7, 700);
           ctx.audio.reproducir('derrumbe', { posicion: { x: c.x, y: 4, z: c.z }, volumen: suave ? 0.8 : 1, distanciaReferencia: 16, reverb: 0.4 });
           ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.cae, duracion: 4, tipo: 'efecto' });
-          ctx.bus.emit('sonido-relevante', { descripcion: TEXTOS_FINAL.caeDonde, x: c.x, z: c.z });
         },
       ],
       [T.segundoGrito, () => ctx.audio.reproducir('chillido', { bus: 'entidad', posicion: adentro, dentroPared: true, volumen: suave ? 0.12 : 0.4, tono: 0.6, reverb: 0.7 })],
       [T.polvo, () => ctx.bus.emit('subtitulo', { texto: TEXTOS_FINAL.polvo, duracion: 5, tipo: 'efecto' })],
-      [T.fundido, () => this.acciones.fundido(true, 3)],
+      ...OIDOS.map(([dt, cuanto]): [number, () => void] => [T.polvo + dt, () => ctx.audio.fijarSilencioAmbiente(cuanto)]),
+      // Lo que sigue pasa sobre el negro: que se pueda leer.
+      [T.fundido, () => this.acciones.fundido(true, 3, true)],
       // Sobre el negro (la tarjeta de capítulo vive dentro del fundido). Después, los créditos y lo que sigue.
       [T.tarjeta, () => ctx.bus.emit('tarjeta', { titulo: SOBREVIVISTE, subtitulo: '', estilo: 'capitulo' })],
       ...momentosTrasLosCreditos(ctx),
@@ -260,12 +259,16 @@ export class FinalCalle {
       ],
     ];
     // Cada piso que toca el suelo: un golpe en el cuerpo; y los escombros que ruedan, a lo largo de la fachada.
+    const farol = ctx.nivel.lamparas.find((l) => l.pie);
     for (let k = 0; k <= derrumbe.pisosConRemate; k++) {
       momentos.push([
         T.derrumbe + momentoDeCaida(k),
         () => {
           ctx.jugador.efectos.agregarTrauma(k === 0 ? 0.3 : 0.2);
           ctx.entrada.vibrar(k === 0 ? 0.8 : 0.55, 220);
+          // El farol cuelga de la misma línea. Sin titilar, si se pidieron menos destellos.
+          if (k === derrumbe.pisosConRemate) farol?.fijarEstado('apagada');
+          else if (farol && !ctx.ajustes.valores.reducirDestellos) for (const [dt, brillo] of FAROL_TITILA) ctx.programador.despues(dt, () => (farol.mando = brillo === 1 ? null : brillo));
         },
       ]);
     }

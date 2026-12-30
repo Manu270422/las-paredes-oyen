@@ -25,7 +25,6 @@ export const TEXTOS_TRAS_CREDITOS = {
   seCorta: '[La señal se pierde. Silencio]',
   sigues: 'La misma voz de la radio, muy despacio: «…¿Sigues ahí?»',
   golpes: '[Tres golpes. Dentro de tu pared]',
-  golpesDonde: 'tres golpes, dentro de tu pared',
 } as const;
 
 /** Cuándo pasa cada cosa (s, en el mismo reloj del final: desde el crujido). Empieza cuando "Sobreviviste" se va. */
@@ -57,7 +56,7 @@ export function momentosTrasLosCreditos(ctx: ContextoJuego): Array<[number, () =
     const p = ctx.jugador.posicion;
     return { x: p.x + dx, y: dy, z: p.z + dz };
   };
-  const voz = (texto: string, duracion: number): [number, () => void] => [0, () => ctx.bus.emit('subtitulo', { texto, duracion, tipo: 'voz' })];
+  const voz = (texto: string, duracion: number, deLaRadio = true): [number, () => void] => [0, () => ctx.bus.emit('subtitulo', { texto, duracion, tipo: 'voz', posicion: deLaRadio ? cerca(3, 1, -2) : undefined })];
   const en = (t: number, [, fn]: [number, () => void]): [number, () => void] => [t, fn];
   return [
     [
@@ -96,7 +95,8 @@ export function momentosTrasLosCreditos(ctx: ContextoJuego): Array<[number, () =
     ],
     // De golpe, nada: ni la radio ni la lluvia.
     [T.silencio, () => sonando.splice(0).forEach((s) => s.detener(0.05))],
-    en(T.sigues, voz(textos.sigues, 3.5)),
+    // Con la radio ya muda, la misma voz no sale de la radio: sale de ningún lado.
+    en(T.sigues, voz(textos.sigues, 3.5, false)),
     [
       T.golpes,
       () => {
@@ -107,7 +107,6 @@ export function momentosTrasLosCreditos(ctx: ContextoJuego): Array<[number, () =
           if (!suave) ctx.programador.despues(dt, () => ctx.entrada.vibrar(0.35, 120));
         });
         ctx.bus.emit('subtitulo', { texto: textos.golpes, duracion: 3.5, tipo: 'efecto' });
-        ctx.bus.emit('sonido-relevante', { descripcion: textos.golpesDonde, x: pared.x, z: pared.z });
       },
     ],
   ];

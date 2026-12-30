@@ -132,8 +132,9 @@ export class Introduccion {
   /** Una voz (es ella, imitando) muy cerca, con el susurro espacial a la derecha. */
   susurro(ctx: ContextoJuego, linea: string): void {
     const p = ctx.camara.position;
-    ctx.audio.reproducir('susurro', { bus: 'entidad', posicion: { x: p.x + 0.6, y: 1.5, z: p.z + 0.9 }, volumen: 0.55, reverb: 0.3 });
-    this.hud?.dialogo.decir(linea, 3.2, false);
+    const posicion = { x: p.x + 0.6, y: 1.5, z: p.z + 0.9 };
+    ctx.audio.reproducir('susurro', { bus: 'entidad', posicion, volumen: 0.55, reverb: 0.3 });
+    this.hud?.dialogo.decir(linea, 3.2, false, posicion);
     this.giroObjetivo = -0.25;
   }
 

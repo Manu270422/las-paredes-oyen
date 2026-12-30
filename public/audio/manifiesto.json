@@ -1,3 +1,66 @@
 {
-  "sonidos": {}
+  "sonidos": {
+    "rasguno": {
+      "archivos": [
+        "rasguno_1.ogg",
+        "rasguno_2.ogg",
+        "rasguno_3.ogg"
+      ],
+      "mezcla": "sumar"
+    },
+    "friccion_muro": {
+      "archivos": [
+        "friccion_muro_1.ogg",
+        "friccion_muro_2.ogg"
+      ],
+      "mezcla": "sumar"
+    },
+    "chasquido": {
+      "archivos": [
+        "chasquido_1.ogg",
+        "chasquido_2.ogg",
+        "chasquido_3.ogg",
+        "chasquido_4.ogg"
+      ],
+      "mezcla": "sumar"
+    },
+    "crujido_madera": {
+      "archivos": [
+        "crujido_madera_1.ogg"
+      ],
+      "mezcla": "sumar"
+    },
+    "puerta_lenta": {
+      "archivos": [
+        "puerta_lenta_1.ogg"
+      ],
+      "mezcla": "sumar"
+    },
+    "tuberia": {
+      "archivos": [
+        "tuberia_1.ogg",
+        "tuberia_2.ogg"
+      ],
+      "mezcla": "sumar"
+    },
+    "tela": {
+      "archivos": [
+        "tela_1.ogg",
+        "tela_2.ogg"
+      ],
+      "mezcla": "reemplazar"
+    },
+    "auricular": {
+      "archivos": [
+        "auricular_1.ogg"
+      ],
+      "mezcla": "reemplazar"
+    },
+    "timbre_telefono": {
+      "archivos": [
+        "timbre_telefono_1.ogg"
+      ],
+      "mezcla": "reemplazar"
+    }
+  }
 }

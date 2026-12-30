@@ -87,13 +87,18 @@ export class Grabadora {
     this.interactuable = new GrabadoraEnPiso(this.modelo, this);
   }
 
+  /** ¿La llevo conmigo? (No, si la dejé en el piso, aunque el señuelo ya haya terminado.) */
+  get enMano(): boolean {
+    return !this.colocada;
+  }
+
   get senueloSonando(): boolean {
     return this.colocada && this.senueloTiempo > 0;
   }
 
   /** El señuelo se desbloquea tras la primera medición (ya tengo pasos grabados). */
   puedeUsarSenuelo(ctx: ContextoJuego): boolean {
-    return ctx.progreso.criaturaDespierta && !this.colocada && !this.midiendo;
+    return ctx.progreso.criaturaDespierta && !this.colocada && !this.midiendo && !ctx.jugador.refugio;
   }
 
   iniciarMedicion(punto: PuntoMedicion, ctx: ContextoJuego): void {

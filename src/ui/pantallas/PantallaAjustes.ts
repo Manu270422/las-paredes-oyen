@@ -132,6 +132,12 @@ export class PantallaAjustes extends Pantalla {
             valor: v.calidad,
             alCambiar: (c) => a.cambiar('calidad', c),
           }),
+          crearInterruptor({
+            etiqueta: 'Limitar a 30 cuadros por segundo',
+            ayuda: 'El movimiento es menos fluido, pero el equipo trabaja menos: útil si el teléfono se calienta o la batería baja rápido.',
+            valor: v.limitarFps,
+            alCambiar: (b) => a.cambiar('limitarFps', b),
+          }),
           crearDeslizador({
             etiqueta: 'Brillo',
             ayuda: 'Ajusta hasta que el cuadro izquierdo sea casi invisible.',
@@ -345,9 +351,9 @@ export class PantallaAjustes extends Pantalla {
     tabla.className = 'creditos__texto';
     tabla.innerHTML = `
       <h3>Teclado y ratón</h3>
-      <p>WASD mover · Ratón mirar · Shift correr · C agacharse · E / clic interactuar · F linterna · Q contener respiración · Clic derecho / Tab escuchar · G señuelo · Esc pausa</p>
+      <p>WASD mover · Ratón mirar · Shift correr · C agacharse · E / clic interactuar o golpear lo que tengo enfrente · F linterna · Q contener respiración · Clic derecho / Tab escuchar · G señuelo · Esc pausa</p>
       <h3>Mando</h3>
-      <p>Stick izq. mover · Stick der. mirar · L3 / LT correr · B agacharse · A interactuar · Y linterna · RB contener respiración · LB escuchar · X señuelo · Start pausa</p>
+      <p>Stick izq. mover · Stick der. mirar · L3 / LT correr · B agacharse · A interactuar o golpear · Y linterna · RB contener respiración · LB escuchar · X señuelo · Start pausa</p>
       <h3>Pantalla táctil</h3>
       <p>Pulgar izquierdo: joystick (llévalo al borde y sostenlo para correr) · Arrastra a la derecha para mirar · Botones a la derecha</p>`;
     return tabla;

@@ -7,6 +7,7 @@
 //    no haga ruido (eso se maneja en los estados, con el radio de presencia).
 // 4) Los colchones rompen la regla 2: entre un cuarto acolchado y cualquier otro lugar (también los muros) casi no
 //    pasa nada. Dentro del mismo cuarto acolchado, oigo normal.
+// 5) Metido en un refugio (una sábana hasta el piso), sale menos de lo que hago (`Refugio.tapado`). Menos no es nada.
 import type { Ruido } from '../nucleo/Eventos';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
 import { OIDO_ACOLCHADO } from '../mundo/Aislamiento';
@@ -20,6 +21,7 @@ export class Percepcion {
     const obstaculos = ctx.nivel.consultaOclusion(ruido.x, ruido.z, x, z);
     const aislado = ctx.nivel.consultaAislamiento(ruido.x, ruido.z, x, z);
     const transmision = aislado ? OIDO_ACOLCHADO : Math.pow(dentroDeParedes ? 0.82 : 0.45, obstaculos);
-    return (ruido.intensidad * transmision) / (1 + distancia * 0.22);
+    const tapado = ruido.origen === 'jugador' ? (ctx.jugador?.refugio?.tapado ?? 1) : 1;
+    return (ruido.intensidad * tapado * transmision) / (1 + distancia * 0.22);
   }
 }

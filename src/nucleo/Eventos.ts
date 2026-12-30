@@ -29,8 +29,16 @@ export type CausaRuido =
   | 'tablero'
   /** El citófono de la portería: el botón donde estoy (del jugador) o el timbre que suena lejos (del entorno). */
   | 'citofono'
+  /** Un teléfono: su timbre (del entorno) o lo que hago con él (marcar, que se me caiga el auricular). */
+  | 'telefono'
+  /** Un televisor a todo volumen (no el murmullo de uno encendido): la ocupa, como un timbre. */
+  | 'televisor'
   /** Una cerradura de la puerta principal (la salida): la abro yo, y la puerta la llama (ver EstadoParedes). */
   | 'cerradura'
+  /** La mano del jugador contra un muro, una puerta o un tubo (interaccion/Golpear.ts). */
+  | 'golpe'
+  /** Un cajón o la hoja de un ropero (mundo/PartesDeMueble.ts). */
+  | 'mueble'
   /** Una máquina del edificio: el motor y la campanilla del ascensor. */
   | 'maquina'
   | 'otro';
@@ -48,12 +56,21 @@ export interface Ruido {
   causa: CausaRuido;
   /** Si lo hice pegado a una pared (la regla central: el muro lo lleva). */
   pared?: boolean;
+  /**
+   * Lo que toqué con la mano: suena la cosa (una puerta, un cajón), no yo. Escuchándome a dos metros, ella ata cabos. Es el número
+   * del gesto (interaccion/Gesto.ts): todo lo que suene por la misma pulsación lleva el mismo.
+   */
+  mano?: number;
 }
 
 export interface MapaEventos {
   ruido: Ruido;
   'paso-jugador': { x: number; z: number; superficie: AcabadoPiso; intensidad: number };
-  subtitulo: { texto: string; duracion?: number; tipo?: 'voz' | 'efecto' };
+  /**
+   * posicion: de dónde sale la voz (el citófono, una radio), si no está en mi cabeza ni en mis audífonos. alTerminar: se
+   * terminó de decir (o de leer, si nadie la dijo); si la cortan, no avisa.
+   */
+  subtitulo: { texto: string; duracion?: number; tipo?: 'voz' | 'efecto'; posicion?: { x: number; y: number; z: number }; alTerminar?: () => void };
   /** Sonido importante para subtítulos de efectos (accesibilidad) con dirección. */
   'sonido-relevante': { descripcion: string; x: number; z: number };
   objetivo: { texto: string; nuevo: boolean };
@@ -121,9 +138,15 @@ export interface MapaEventos {
    * esa llamada. 'colgada': la línea se cortó después de contestar.
    */
   citofono: { accion: 'timbre' | 'ocupado' | 'llamada' | 'contestada' | 'ignorada' | 'colgada'; timbre: string };
+  /** Un teléfono (mundo/Telefono.ts): alguien llama, contesté, colgué, se me cayó el auricular, nadie contestó, o lo hice sonar yo. */
+  telefono: { id: string; accion: AccionTelefono };
+  /** Quien hablaba se calla a mitad de frase (colgué el teléfono). Con `texto`, solo si es esa línea: otra que hable, sigue. */
+  'voz-cortada': { texto: string };
   /** La puerta principal: empecé una cerradura (`numero`, desde 1), la solté a medias o cedió. */
   cerradura: { accion: 'empieza' | 'suelta' | 'cede'; numero: number };
 }
+
+export type AccionTelefono = 'llamada' | 'contestada' | 'colgada' | 'caida' | 'ignorada' | 'marcado';
 
 /** Cómo llego a otro piso (ver 'piso-cambiado'). */
 export type ModoViaje = 'fundido' | 'despertar' | 'caminando' | 'cabina';

@@ -6,6 +6,13 @@
 // grabación de foley real sin cambiar nada más del juego (mismo IdSonido).
 import type { IdSonido } from '../TiposAudio';
 import { RECETAS_CALLE } from './RecetasCalle';
+import { RECETAS_CASA } from './RecetasCasa';
+import { RECETAS_JUGUETES } from './RecetasJuguetes';
+import { RECETAS_GOLPES } from './RecetasGolpes';
+import { RECETAS_MUEBLES } from './RecetasMuebles';
+import { RECETAS_PASOS } from './RecetasPasos';
+import { RECETAS_PUERTAS } from './RecetasPuertas';
+import { RECETAS_EDIFICIO } from './RecetasEdificio';
 import {
   PasaAltos,
   PasaBajos,
@@ -55,36 +62,8 @@ function terminar(datos: Float32Array, tasa: number, pico = 0.85, bucle = false)
 }
 
 // ---------------------------------------------------------------------------
-// PASOS: cada superficie suena distinto. El jugador aprende a oír dónde pisa.
+// LOS PASOS DE LA CRIATURA (los míos, en RecetasPasos.ts)
 // ---------------------------------------------------------------------------
-function paso(tasa: number, tipo: 'granito' | 'parque' | 'azulejo' | 'concreto', variante: number): Float32Array {
-  const k = azar(0.9, 1.1);
-  const lp = new PasaBajos(tipo === 'parque' ? 1800 : 4200, tasa);
-  const brillo = new PasaBanda((tipo === 'azulejo' ? 3100 : tipo === 'parque' ? 700 : 2300) * k, 1.2, tasa);
-  const suela = new PasaBanda(tipo === 'parque' ? 420 : 950, 1.5, tasa);
-  const arena = new PasaAltos(3000, tasa);
-  const chirrido = new PasaBanda(azar(480, 620), 16, tasa);
-  const cruje = tipo === 'parque' && variante % 3 === 0;
-  let fase = 0;
-  const datos = crearMuestras(0.3, tasa, (t) => {
-    const tacon = brillo.procesar(ruido()) * envolvente(t, 0.001, tipo === 'parque' ? 0.035 : 0.016);
-    const punta = suela.procesar(ruido()) * envolvente(t - 0.04 * k, 0.004, 0.03) * 0.7;
-    const golpe = Math.sin(DOS_PI * (tipo === 'parque' ? 85 : 110) * t) * envolvente(t, 0.002, 0.035) * 0.7;
-    const grava = tipo === 'concreto' ? arena.procesar(ruido()) * envolvente(t, 0.004, 0.06) * 0.35 : 0;
-    const anillo = tipo === 'azulejo' ? Math.sin(DOS_PI * 3300 * t) * envolvente(t, 0.001, 0.025) * 0.15 : 0;
-    let tabla = 0;
-    if (cruje && t > 0.05 && t < 0.22) {
-      fase += 70 / tasa;
-      if (fase >= 1) {
-        fase -= 1;
-        tabla = 1;
-      }
-    }
-    return lp.procesar(tacon + punta + golpe + grava + anillo) + chirrido.procesar(tabla) * 0.5;
-  });
-  return terminar(datos, tasa, 0.8);
-}
-
 /** Pasos de la criatura: pesados, húmedos, y con un segundo impacto arrastrado. Algo no camina bien. */
 function pasoEntidad(tasa: number): Float32Array {
   const lp = new PasaBajos(900, tasa);
@@ -105,24 +84,8 @@ function pasoEntidad(tasa: number): Float32Array {
 }
 
 // ---------------------------------------------------------------------------
-// RESPIRACIÓN (del jugador y de la criatura)
+// LA RESPIRACIÓN DE LA CRIATURA
 // ---------------------------------------------------------------------------
-function respiracion(tasa: number, duracion: number, f1: number, f2: number, entrando: boolean): Float32Array {
-  const a = new PasaBanda(f1 * azar(0.93, 1.07), 2.2, tasa);
-  const b = new PasaBanda(f2 * azar(0.93, 1.07), 3, tasa);
-  const hp = new PasaAltos(250, tasa);
-  return terminar(
-    crearMuestras(duracion, tasa, (t) => {
-      const p = t / duracion;
-      const env = entrando ? Math.pow(Math.sin(Math.PI * Math.min(1, p)), 1.3) : Math.min(1, p / 0.12) * Math.exp(-p * 2.2);
-      const n = hp.procesar(ruido());
-      return (a.procesar(n) * 0.8 + b.procesar(n) * 0.45) * env;
-    }),
-    tasa,
-    0.6,
-  );
-}
-
 function respiraEntidad(tasa: number): Float32Array {
   const a = new PasaBanda(420, 3, tasa);
   const b = new PasaBanda(950, 4, tasa);
@@ -300,10 +263,6 @@ function susurro(tasa: number): Float32Array {
 // Catálogo completo de recetas
 // ---------------------------------------------------------------------------
 export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
-  paso_granito: { variantes: 4, generar: (t, v) => paso(t, 'granito', v) },
-  paso_parque: { variantes: 5, generar: (t, v) => paso(t, 'parque', v) },
-  paso_azulejo: { variantes: 4, generar: (t, v) => paso(t, 'azulejo', v) },
-  paso_concreto: { variantes: 4, generar: (t, v) => paso(t, 'concreto', v) },
   paso_entidad: { variantes: 4, generar: (t) => pasoEntidad(t) },
 
   // Golpe de nudillos contra la pared. Siempre de a tres.
@@ -339,22 +298,6 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
     generar: (tasa, v) => terminar(crujido(tasa, 1.6, 6, 22, [[180, 10, 1], [420, 12, 0.6], [900, 8, 0.3]], v + 9), tasa),
   },
 
-  puerta_cerrar: {
-    variantes: 2,
-    generar: (tasa) => {
-      const lp = new PasaBajos(500, tasa);
-      const cerrojo = new PasaBanda(3200, 8, tasa);
-      return terminar(
-        crearMuestras(0.45, tasa, (t) => {
-          const golpe = Math.sin(DOS_PI * 70 * t) * envolvente(t, 0.002, 0.12) + lp.procesar(ruido()) * envolvente(t, 0.001, 0.05);
-          const clic = (t > 0.05 && t < 0.053) || (t > 0.09 && t < 0.093) ? ruido() : 0;
-          return golpe + cerrojo.procesar(clic) * 2;
-        }),
-        tasa,
-      );
-    },
-  },
-
   portazo: {
     variantes: 2,
     generar: (tasa) => {
@@ -369,40 +312,6 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
         }),
         tasa,
         0.95,
-      );
-    },
-  },
-
-  cerradura: {
-    variantes: 2,
-    generar: (tasa) => {
-      const golpes = Array.from({ length: 5 }, () => azar(0, 0.6)).sort();
-      const a = new PasaBanda(2200, 30, tasa);
-      const b = new PasaBanda(3700, 25, tasa);
-      const c = new PasaBanda(400, 5, tasa);
-      return terminar(
-        crearMuestras(0.8, tasa, (t) => {
-          const imp = golpes.some((g) => t >= g && t < g + 0.002) ? 1 : 0;
-          return a.procesar(imp) + b.procesar(imp) * 0.7 + c.procesar(imp) * 0.8;
-        }),
-        tasa,
-      );
-    },
-  },
-
-  llave: {
-    variantes: 1,
-    generar: (tasa) => {
-      const hp = new PasaAltos(2500, tasa);
-      const clic = new PasaBanda(2800, 20, tasa);
-      return terminar(
-        crearMuestras(0.6, tasa, (t) => {
-          const raspa = t < 0.25 ? hp.procesar(ruido()) * 0.3 * (0.5 + 0.5 * Math.sin(DOS_PI * 40 * t)) : 0;
-          const giro = clic.procesar(t > 0.35 && t < 0.352 ? 1 : 0) * 3;
-          const golpe = Math.sin(DOS_PI * 180 * t) * envolvente(t - 0.42, 0.002, 0.05);
-          return raspa + giro + golpe;
-        }),
-        tasa,
       );
     },
   },
@@ -459,8 +368,6 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
     },
   },
 
-  respira_in: { variantes: 3, generar: (t) => respiracion(t, 0.95, 1100, 2600, true) },
-  respira_out: { variantes: 3, generar: (t) => respiracion(t, 1.15, 700, 1700, false) },
   jadeo: {
     variantes: 2,
     generar: (tasa) => {
@@ -522,6 +429,29 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
         }),
         tasa,
         0.6,
+        true,
+      );
+    },
+  },
+
+  // La estática de un televisor de tubo, distinta de la de la radio (y así la nombra la grabadora): un "shhh" ancho y
+  // parejo, sin el zumbido de 60 Hz ni los chasquidos de la sintonía, con el pitido agudo del transformador del tubo
+  // (15 734 Hz, apenas audible; solo si la tasa de muestreo lo alcanza) y un vaivén lento. El bucle dura 2 s exactos:
+  // el pitido y el vaivén dan vueltas enteras y no se nota la costura.
+  estatica_tv: {
+    variantes: 1,
+    bucle: true,
+    generar: (tasa) => {
+      const lp = new PasaBajos(6500, tasa);
+      const hp = new PasaAltos(250, tasa);
+      const pitido = tasa > 32000 ? 15734 : 0;
+      return terminar(
+        crearMuestras(2, tasa, (t) => {
+          const shh = hp.procesar(lp.procesar(ruido())) * (0.85 + 0.15 * Math.sin(DOS_PI * 0.5 * t));
+          return shh + (pitido ? Math.sin(DOS_PI * pitido * t) * 0.03 : 0);
+        }),
+        tasa,
+        0.55,
         true,
       );
     },
@@ -780,6 +710,49 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
     },
   },
 
+  // El tic del reloj de pie: el escape que golpea (un clic metálico corto) y la caja de madera que resuena debajo.
+  // El "tac" es el mismo golpe más grave (lo pide el reloj con otro tono).
+  tictac: {
+    variantes: 1,
+    generar: (tasa) => {
+      const metal = new PasaBanda(3100, 5, tasa);
+      const caja = new PasaBanda(480, 3, tasa);
+      return terminar(
+        crearMuestras(0.16, tasa, (t) => {
+          const golpe = ruido() * envolvente(t, 0.0003, 0.003);
+          return metal.procesar(golpe) * 0.9 + caja.procesar(golpe) * 1.4 * envolvente(t, 0.001, 0.03);
+        }),
+        tasa,
+        0.8,
+      );
+    },
+  },
+
+  // Una campanada de reloj de pie: el gong de varilla enrollada, grave y con parciales inarmónicos, apagado por la
+  // caja de madera. Larga, sin ataque brillante.
+  campanada: {
+    variantes: 1,
+    generar: (tasa) => {
+      const parciales: Array<[number, number, number]> = [
+        [0.5, 0.3, 2.4],
+        [1, 1, 2.8],
+        [2.32, 0.45, 1.3],
+        [4.25, 0.25, 0.6],
+        [6.63, 0.1, 0.35],
+      ];
+      const lp = new PasaBajos(1600, tasa);
+      return terminar(
+        crearMuestras(4.5, tasa, (t) => {
+          let s = 0;
+          for (const [k, a, d] of parciales) s += Math.sin(DOS_PI * 196 * k * t) * a * envolvente(t, 0.006, d);
+          return lp.procesar(s);
+        }),
+        tasa,
+        0.75,
+      );
+    },
+  },
+
   // Las puertas de metal: el rodar de las hojas por su riel, el gemido del motor de las puertas y el golpe seco al
   // final del recorrido.
   puertas_ascensor: {
@@ -833,4 +806,12 @@ export const RECETAS_SONIDO: Record<IdSonido, RecetaSonido> = {
   },
   // La calle y el derrumbe (C4): en su archivo, para no engordar este.
   ...RECETAS_CALLE,
+  ...RECETAS_CASA,
+  ...RECETAS_JUGUETES,
+  ...RECETAS_GOLPES,
+  ...RECETAS_MUEBLES,
+  // Mis pasos y mi aire, las puertas, y el edificio cuando no pasa nada (M29).
+  ...RECETAS_PASOS,
+  ...RECETAS_PUERTAS,
+  ...RECETAS_EDIFICIO,
 };

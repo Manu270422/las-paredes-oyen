@@ -30,6 +30,36 @@ export const INGLES_PISO_3: Readonly<Record<string, string>> = {
   'Mirar el dibujo': 'Look at the drawing',
   'Un niño de palitos y, detrás, alguien muy alto sin cara. Abajo dice: «el que mide».': 'A stick-figure boy and, behind him, someone very tall with no face. Underneath it says: “the one who measures.”',
 
+  'Mirar las rayas': 'Look at the lines',
+  'Rayas a la altura del colchón, de los pies a la almohada. Las últimas siguen de largo.': 'Lines level with the mattress, from the feet to the pillow. The last ones keep going.',
+  'Mirar los juguetes': 'Look at the toys',
+  'Al tambor le metieron trapos. Al oso lo abrieron, le sacaron el pito y lo volvieron a coser.': 'They stuffed the drum with rags. They cut the bear open, took out its squeaker and sewed it back up.',
+  'Leer la manilla del oso': 'Read the bear’s wristband',
+  'Una manilla de hospital: «Clínica S. Gabriel. Andrés, 6 años. 3.er piso». Se la puso al oso.': 'A hospital wristband: “S. Gabriel Clinic. Andrés, age 6. 3rd floor.” He put it on the bear.',
+
+  // --- El edificio recuerda ---
+  'Empujar la canica': 'Push the marble',
+  'algo pequeño rueda por el piso': 'something small rolls across the floor',
+  'algo cae rebotando por dentro del muro': 'something falls, bouncing, down the inside of the wall',
+  'Siempre termina contra la misma pared.': 'It always ends up against the same wall.',
+  'Me la devolvió.': 'It gave it back.',
+  'Darle cuerda a la caja de música': 'Wind up the music box',
+  'Detener la caja de música': 'Stop the music box',
+  '[Una caja de música. Le falta una nota]': '[A music box. One note is missing]',
+  '[La caja de música se detiene sola]': '[The music box stops on its own]',
+  'alguien tararea la nota que falta, dentro del muro': 'someone hums the missing note, inside the wall',
+  'una caja de música: tres notas, y nada': 'a music box: three notes, then nothing',
+  'Esa nota no salió de la caja.': 'That note didn’t come from the box.',
+  'Se la sabe.': 'It knows the tune.',
+  'Ahora no. Tengo que salir de aquí.': 'Not now. I have to get out of here.',
+  // El coro (M27).
+  'dos golpes muy abajo, y al rato otro, detrás de la pared': 'two knocks, very low, and after a while another, behind the wall',
+  'un golpecito, muy abajo': 'a small knock, very low',
+  'Por partes. Así golpeaba Andrés.': 'In parts. That’s how Andrés knocked.',
+  'Él sí sabe contar.': 'He can count.',
+  'un golpe, dentro del muro': 'a knock, inside the wall',
+  'unos golpecitos en la puerta, muy abajo': 'soft knocks on the door, very low',
+
   // --- Transcripción ---
   '[Reproduces la grabación del cuarto de Andrés]': '[You play back the recording from Andrés’s room]',
   '[Tres golpes, despacio, desde adentro de la pared]': '[Three knocks, slow, from inside the wall]',
@@ -50,6 +80,31 @@ export const INGLES_PISO_3: Readonly<Record<string, string>> = {
     '(A page torn from a handwriting practice notebook, folded in four. A child’s handwriting: big, crooked, pressed against the lines.)\n\nLady in 301:\n\nYou hear when my dad gets angry. I know because afterward you turn up the TV.\n\nI’m not asking you for anything.\nJust don’t turn it up so loud.\n\nAndrés, from 302',
   '(Por detrás, con letra de adulto, una respuesta que nadie terminó:)\n\nMijo, yo no me puedo meter en':
     '(On the back, in an adult’s handwriting, a reply nobody finished:)\n\nSweetheart, I can’t get involved in',
+  '(Más abajo, la misma letra. La tinta está fresca.)\n\nSí podía.': '(Further down, the same handwriting. The ink is wet.)\n\nI could have.',
+
+  // --- Las cuentas de doña Inés (M26) ---
+  'Las cuentas de doña Inés': 'Mrs. Inés’s ledger',
+  'Leer el cuaderno de cuentas': 'Read the ledger',
+  '(Un cuaderno de contabilidad. En el DEBE y el HABER no hay plata: hay horas. Letra de modista, pequeña y derecha.)\n\nDon Hernando dice que si estoy tan segura, que lo anote.\n\n11:20 — El papá del 302.\n11:35 — El niño.\n11:36 — Prendo el televisor.\n3:00 — Mi reloj da la hora. Algo se arrima por dentro del muro a contar las campanadas. Siempre le sale una de más.':
+    '(An accounts ledger. Under DEBIT and CREDIT there is no money: there are hours. A seamstress’s handwriting, small and straight.)\n\nMr. Hernando says if I’m so sure, I should write it down.\n\n11:20 — The father in 302.\n11:35 — The boy.\n11:36 — I turn on the TV.\n3:00 — My clock strikes. Something comes up close inside the wall to count the chimes. It always gets one too many.',
+  '19 de mayo.\nHoy no prendí el televisor. Quise oír bien.\n\nEl niño llora y alguien le contesta desde la pared. No es el papá.\nLe contesta con la voz de la mamá.\n\nLa mamá estaba aquí, en mi sala, probándose un vestido.':
+    'May 19.\nI didn’t turn on the TV today. I wanted to hear properly.\n\nThe boy cries and someone answers him from the wall. It’s not his father.\nIt answers in his mother’s voice.\n\nHis mother was here, in my living room, trying on a dress.',
+  'Revisé las fechas. Hay renglones que no me acuerdo de haber escrito. Es mi letra.\n\nEl plato azul se quebró un jueves. Está anotado desde el lunes.\nLas mangas del niño: la medida de octubre está anotada en agosto.\n\nLa pared no adivina.\nCita.':
+    'I went over the dates. There are lines I don’t remember writing. It’s my handwriting.\n\nThe blue plate broke on a Thursday. It’s been written down since Monday.\nThe boy’s sleeves: October’s measurement is written in August.\n\nThe wall doesn’t guess.\nIt makes appointments.',
+  '(La última página. La misma letra, pero la tinta está fresca.)\n\nHoy. Uno solo, con linterna.':
+    '(The last page. The same handwriting, but the ink is wet.)\n\nToday. Just one, with a flashlight.',
+  '— Oye los tres golpes. Se queda quieto.': '— Hears the three knocks. Stands still.',
+  '— Lee la carta de don Hernando.': '— Reads Mr. Hernando’s letter.',
+  '— Lee la hoja del niño. Ve que no le contesté.': '— Reads the boy’s page. Sees I never answered him.',
+  '— Lee el cuaderno del niño.': '— Reads the boy’s notebook.',
+  '— Le da cuerda a la cajita. Oye la nota que falta.': '— Winds the music box. Hears the missing note.',
+  '— Graba la pared del niño.': '— Records the boy’s wall.',
+  '— Lo esperan en el pasillo.': '— Is being waited for in the hallway.',
+  '— Lee esto.': '— Reads this.',
+  '3:00 — No me esperó. Lo dejo para mañana.': '3:00 — Didn’t wait for me. I’ll leave it for tomorrow.',
+  '3:00 — Me metí.': '3:00 — I got involved.',
+  '— Prendo el televisor. Duro.': '— I turn on the TV. Loud.',
+  '3:00 — Le da cuerda a mi reloj y se queda a oír. Esta vez sí me meto.': '3:00 — Winds my clock and stays to listen. This time I do get involved.',
   'Hoja de cuaderno, en el escritorio': 'Notebook page, on the desk',
   '(Otra hoja del mismo cuaderno de planas. La misma letra de niño, grande y torcida. En la esquina, un pasillo largo dibujado con muchas puertas.)\n\nEl de la pared me mide cuando duermo.\nEmpieza por los pies.\n\nDice que cuando esté completo ya no voy a tener que estar aquí.\n\nYo le dije que sí.':
     '(Another page from the same practice notebook. The same child’s handwriting, big and crooked. In the corner, a long hallway drawn with lots of doors.)\n\nThe one in the wall measures me when I sleep.\nHe starts with my feet.\n\nHe says when he’s complete I won’t have to be here anymore.\n\nI told him yes.',
@@ -71,4 +126,35 @@ export const INGLES_PISO_3: Readonly<Record<string, string>> = {
     'Last night I found him standing against his bedroom wall, very straight, like when I measure him. I asked him what he was doing.\n\nHe answered me from the bed.\n\nThe bed was four steps away, doctor. He was right there, against the wall. And the voice came from the bed.',
   'Nos vamos a vivir al cuarto piso. Su papá dice que allá se le quitan las mañas.\n\nYo no sé a quién más decirle.\n\n— Luz Dary, mamá de Andrés\n\n(Dentro de un sobre sin estampilla. Nunca se envió.)':
     'We’re moving to the fourth floor. His father says he’ll get over it up there.\n\nI don’t know who else to tell.\n\n— Luz Dary, Andrés’s mother\n\n(Inside an envelope with no stamp. It was never sent.)',
+
+  // --- La hora que falta (M26) ---
+  'Darle cuerda al reloj': 'Wind the clock',
+  'Una voz de mujer, detrás del reloj: «Mijo... Ya me metí.»': 'A woman’s voice, behind the clock: “Sweetheart... I’m in it now.”',
+  '[El reloj vuelve a andar]': '[The clock starts ticking again]',
+  'el reloj de la sala da las tres': 'the living room clock strikes three',
+  'un golpe más, dentro del muro': 'one more knock, inside the wall',
+  'el televisor se prende solo, un momento': 'the TV turns itself on for a moment',
+  'el televisor del 301 se prende solo, a todo volumen': 'the TV in 301 turns itself on, full volume',
+  'Falta poco para las tres.': 'It’s almost three.',
+  'Se paró en las tres en punto.': 'It stopped at three o’clock sharp.',
+  'Esta vez lo subió por mí.': 'This time she turned it up for me.',
+  'Mirar la camisa': 'Look at the shirt',
+  'Una camisa de colegio, talla ocho. Las mangas llegan al piso, y les dejó tela para alargarlas más.':
+    'A school shirt, size eight. The sleeves reach the floor, and she left extra cloth to let them out further.',
+  'Mirar la máquina de coser': 'Look at the sewing machine',
+  'Otra manga, a medio coser. Al lado, las medidas del niño: 41, 44, 52, 71, 103.': 'Another sleeve, half sewn. Next to it, the boy’s measurements: 41, 44, 52, 71, 103.',
+  'Mirar la mesa servida': 'Look at the set table',
+  'Dos puestos. El pequeño está servido y nadie lo tocó.': 'Two places. The small one is served, and nobody touched it.',
+  'Mirar la foto': 'Look at the photo',
+  'Diciembre, en el pasillo. La mano en el hombro del niño no es de nadie de la foto.': 'December, in the hallway. The hand on the boy’s shoulder doesn’t belong to anyone in the photo.',
+  'Mirar el vestido': 'Look at the dress',
+  'Un vestido con el ruedo a medio coger. En el papelito: «Luz Dary, 302. Para el sábado».': 'A dress with its hem half pinned. The slip of paper says: “Luz Dary, 302. For Saturday.”',
+  'Mirar la maleta': 'Look at the suitcase',
+  'Una maleta hecha, para el quinto piso. Nunca la subió.': 'A suitcase, packed for the fifth floor. She never took it up.',
+  'Mirar los platos': 'Look at the plates',
+  'Falta un plato azul. Guardó los pedazos.': 'A blue plate is missing. She kept the pieces.',
+
+  // --- Ecos ---
+  'Una voz de niño, lejos, dentro del muro: «Uno. Dos. Tres. ...Tú golpeas ahora.»': 'A child’s voice, far off, inside the wall: “One. Two. Three. ...Your turn to knock.”',
+  'Una voz de mujer, pegada a la pared: «Párese derechito, que lo voy a medir.»': 'A woman’s voice, right against the wall: “Stand up straight, I’m going to measure you.”',
 };

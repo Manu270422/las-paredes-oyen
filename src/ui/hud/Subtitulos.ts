@@ -36,7 +36,8 @@ export interface OpcionesLinea {
 
 /** Lo que el sistema de diálogo le dice a una línea mientras su voz suena. */
 export interface ControlLinea {
-  empezarVoz(): void;
+  /** Empezó a sonar. Si sé cuánto dura (una grabación), las palabras salen a su ritmo. */
+  empezarVoz(duracion?: number): void;
   palabra(caracter: number): void;
   terminarVoz(): void;
 }
@@ -50,6 +51,7 @@ interface Palabra {
 }
 
 interface Linea {
+  texto: string;
   elemento: HTMLDivElement;
   barra: HTMLElement;
   inicio: number;
@@ -170,6 +172,7 @@ export class Subtitulos {
     this.elemento.appendChild(elemento);
     const duracionVoz = palabras.length > 0 ? palabras[palabras.length - 1].momento + 0.8 : 0;
     const linea: Linea = {
+      texto: o.texto,
       elemento,
       barra,
       inicio: ahora,
@@ -190,8 +193,13 @@ export class Subtitulos {
     this.animar();
 
     return {
-      empezarVoz: () => {
-        if (linea.inicioVoz === null) linea.inicioVoz = this.reloj();
+      empezarVoz: (dura) => {
+        if (linea.inicioVoz === null || dura) linea.inicioVoz = this.reloj();
+        if (!dura || linea.palabras.length === 0) return;
+        // El reparto estimado, estirado o encogido a lo que de verdad dura la voz.
+        const estimada = duracionVoz - 0.8 + linea.palabras[linea.palabras.length - 1].elemento.textContent!.length / 13;
+        for (const p of linea.palabras) p.momento *= (dura * 0.94) / Math.max(0.3, estimada);
+        linea.fin = Math.max(linea.fin, linea.inicioVoz + dura + MARGEN_TRAS_VOZ);
       },
       palabra: (caracter) => {
         // El motor dice qué palabra va a pronunciar: revelo hasta ella (nunca hacia atrás).
@@ -250,6 +258,11 @@ export class Subtitulos {
       requestAnimationFrame(paso);
     };
     requestAnimationFrame(paso);
+  }
+
+  /** Quito una línea a medias: callaron a quien la decía. Las demás siguen. */
+  borrar(texto: string): void {
+    for (const linea of [...this.lineas]) if (linea.texto === texto) this.quitar(linea);
   }
 
   limpiar(): void {

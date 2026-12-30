@@ -200,7 +200,7 @@ export class GuionPiso1 implements GuionPiso {
     ctx.programador.despues(ANTES_DE_LA_VOZ, () => {
       if (!this.escucha) return;
       ctx.audio.reproducir('susurro', { posicion: panel, volumen: 0.6, tono: 0.85, reverb: 0.2 });
-      ctx.bus.emit('subtitulo', { texto: TEXTOS_CITOFONO.voz, duracion: 5, tipo: 'voz' });
+      ctx.bus.emit('subtitulo', { texto: TEXTOS_CITOFONO.voz, duracion: 5, tipo: 'voz', posicion: panel });
     });
     this.escucha = new EncuentroSinCuerpo(
       citofono.posicion,
@@ -230,9 +230,7 @@ export class GuionPiso1 implements GuionPiso {
     ctx.bus.emit('subtitulo', { texto: TEXTOS_CITOFONO.sale, duracion: 3, tipo: 'efecto' });
     const j = ctx.jugador.posicion;
     const salida = ctx.entidad.buscarPuntoSalida(j.x, j.z, ctx, 4, 8);
-    if (!salida) return;
-    ctx.entidad.manifestar(salida.x, salida.z, ctx);
-    ctx.entidad.cazar(r.causa, ctx, r.pared);
+    if (salida && ctx.entidad.manifestar(salida.x, salida.z, ctx)) ctx.entidad.cazar(r.causa, ctx, r.pared);
   }
 
   /** Corto la línea sin avisar nada (al cargar, al morir o al salir del piso). */

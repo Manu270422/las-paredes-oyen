@@ -12,26 +12,80 @@ import './estilos/orientacion.css';
 import './estilos/intro.css';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { Juego } from './nucleo/Juego';
+import { atenderFalloDelBucle } from './nucleo/BucleJuego';
+import { mostrarRescate } from './nucleo/Rescate';
+import { vigilar } from './nucleo/Vigilancia';
+import { cerrarEtapa, escucharAvance, prepararAntesDelMundo } from './nucleo/EtapasCarga';
+import { prepararPiso } from './mundo/PrecalentarPiso';
+import { PISO_INICIAL } from './pisos/catalogo';
 import { conectarAppNativa } from './plataforma/AppNativa';
 import { esIdioma, fijarIdioma, idiomaDelSistema } from './i18n/Idioma';
 import { iniciarTraductorDOM } from './i18n/TraductorDOM';
 import { leerJSON } from './utilidades/Almacenamiento';
+import type { JuegoConManos } from './creador/Manos';
 
 // El idioma, antes que nada: la pantalla de carga ya sale en el idioma del jugador.
 const idiomaGuardado = leerJSON<{ valores?: { idioma?: unknown } }>('ajustes')?.valores?.idioma;
 fijarIdioma(esIdioma(idiomaGuardado) ? idiomaGuardado : idiomaDelSistema());
 iniciarTraductorDOM(document.body);
 
-/**
- * Permite que el navegador pinte los cambios de la barra de progreso en el DOM
- * antes de ejecutar tareas pesadas en el hilo principal (como compilar shaders o texturas).
- */
-function esperarFrame(ms = 60): Promise<void> {
+/** Espero un fotograma, para que se pinte la barra. Con la app en segundo plano no hay fotogramas: ahí sigo igual. */
+function esperarFrame(): Promise<void> {
   return new Promise((resolve) => {
+    const reloj = window.setTimeout(resolve, 250);
     requestAnimationFrame(() => {
-      setTimeout(resolve, ms);
+      window.clearTimeout(reloj);
+      setTimeout(resolve, 0);
     });
   });
+}
+
+/** Segundos a la vista sin avanzar nada, después de los cuales lo digo y ofrezco volver a cargar. */
+const SEGUNDOS_ATASCADA = 20;
+
+/** La barra y el texto de la portada: muestran el avance real, y avisan si la carga se quedó quieta. */
+function seguirAvance(): { terminar(): void } {
+  const barra = document.getElementById('barra-progreso');
+  const estado = document.getElementById('texto-estado');
+  let mejor = 0;
+  let quieta = 0;
+  let aviso: HTMLElement | null = null;
+  const alAvanzar = (fraccion: number) => {
+    if (fraccion <= mejor) return;
+    mejor = fraccion;
+    if (fraccion >= 1) window.clearInterval(reloj);
+    quieta = 0;
+    aviso?.remove();
+    aviso = null;
+    if (barra) barra.style.width = `${Math.round(10 + fraccion * 90)}%`;
+    if (estado) estado.textContent = fraccion < 0.3 ? 'SINTETIZANDO LOS SONIDOS...' : fraccion < 0.85 ? 'PINTANDO EL EDIFICIO ALMENDROS...' : fraccion < 1 ? 'ARMANDO EL PISO 4...' : 'LISTO';
+  };
+  const reloj = window.setInterval(() => {
+    // Con la app en segundo plano es normal que no avance: solo cuento el tiempo a la vista.
+    if (document.hidden || aviso || ++quieta < SEGUNDOS_ATASCADA) return;
+    aviso = document.createElement('div');
+    aviso.id = 'carga-atascada';
+    aviso.setAttribute('role', 'alert');
+    aviso.style.cssText = 'margin-top:14px;font-size:13px;line-height:1.5';
+    const texto = document.createElement('p');
+    texto.style.margin = '0 0 10px';
+    texto.textContent = 'La carga lleva un rato sin avanzar. Puedes esperar o volver a intentarlo; tu partida guardada no se pierde.';
+    const boton = document.createElement('button');
+    boton.type = 'button';
+    boton.textContent = 'Volver a cargar';
+    boton.style.cssText = 'min-height:48px;padding:0 22px;font:inherit;color:#e5e0d8;background:#1c1512;border:1px solid #d24a3c;border-radius:4px';
+    boton.addEventListener('click', () => window.location.reload());
+    aviso.append(texto, boton);
+    estado?.after(aviso);
+  }, 1000);
+  escucharAvance(alAvanzar);
+  return {
+    terminar: () => {
+      window.clearInterval(reloj);
+      escucharAvance(null);
+      aviso?.remove();
+    },
+  };
 }
 
 /**
@@ -67,12 +121,9 @@ function soportaWebGL2(): boolean {
 }
 
 async function iniciarJuego(): Promise<void> {
-  // 1. Oculta el fondo negro nativo de Capacitor; el jugador ya ve la pantalla panorámica HTML
-  try {
-    await SplashScreen.hide();
-  } catch {
-    // Si estamos probando en navegador web de escritorio sin el plugin nativo, ignoramos con seguridad
-  }
+  // Oculto el fondo negro nativo de Capacitor; el jugador ya ve la portada. No lo espero: si el complemento no
+  // contesta, la carga no puede quedarse aquí para siempre. En el navegador no existe y no pasa nada.
+  SplashScreen.hide().catch(() => undefined);
 
   const contenedor = document.getElementById('juego');
   if (!contenedor) {
@@ -86,34 +137,41 @@ async function iniciarJuego(): Promise<void> {
     return;
   }
 
-  const barra = document.getElementById('barra-progreso');
-  const estado = document.getElementById('texto-estado');
-
-  const actualizarProgreso = async (porcentaje: string, texto: string): Promise<void> => {
-    if (barra) barra.style.width = porcentaje;
-    if (estado) estado.textContent = texto;
-    await esperarFrame();
-  };
+  const avance = seguirAvance();
+  // Los dibujos del primer piso se pintan junto con las texturas, antes de armarlo.
+  prepararAntesDelMundo((detalle) => prepararPiso(PISO_INICIAL, detalle));
 
   try {
-    // Etapa 1: Instanciación del motor, escena y texturas/geometría iniciales
-    await actualizarProgreso('40%', 'GENERANDO TEXTURAS DEL EDIFICIO ALMENDROS...');
+    await esperarFrame();
+    cerrarEtapa('arranque');
     const juego = new Juego(contenedor);
+    // La app de medición de Android (herramientas/android): el juego de producción, pero visible para medirlo por USB.
+    // Solo con `vite build --mode medicion`; en la versión publicada esta línea desaparece.
+    if (import.meta.env.MODE === 'medicion') (window as unknown as { __juego: unknown }).__juego = juego;
     conectarAppNativa(() => juego.atras());
+    // Lo que se rompe por fuera del juego: el audio, la tarjeta gráfica, el proceso del navegador (M29).
+    vigilar(juego);
+    // Si el juego falla sin parar (CX-18): pausa, silencio y una salida que no depende de WebGL.
+    atenderFalloDelBucle((fallo, seguir) => {
+      const estaba = juego['estado'];
+      // Jugando, la pausa de siempre: al seguir, el jugador vuelve cuando esté listo. En lo demás, solo callo el audio.
+      if (estaba === 'jugando') juego.atras();
+      else void juego['audio']?.suspender();
+      mostrarRescate(fallo, () => {
+        if (estaba !== 'jugando' && estaba !== 'pausa') void juego['audio']?.reanudar();
+        seguir();
+      });
+    });
 
-    // Etapa 2: Arranque completo del juego (acústica de sala HRTF, sonidos y mundo 3D)
-    await actualizarProgreso('80%', 'SINTETIZANDO ACÚSTICA DE SALA...');
     await juego.arrancar();
     // El modo creador (F8): SOLO en desarrollo. Con import.meta.env.DEV falso, Vite quita esta rama al compilar y la
     // versión publicada no trae ni una línea de él.
     if (import.meta.env.DEV) void import('./creador/ModoCreador').then((m) => m.instalarModoCreador(juego));
-
-    // Etapa 3: Completado al 100%
-    await actualizarProgreso('100%', 'LISTO');
-
-    // 2. Desvanece la pantalla de carga suavemente hacia el menú principal
-    cerrarPantallaCarga();
+    // Las manos en el APK de medición, solo si se pide (VITE_MANOS=1, ver herramientas/android/LEEME.md): para compararlo con el de
+    // referencia. Ni la versión publicada ni el de referencia las llevan.
+    if (import.meta.env.MODE === 'medicion' && import.meta.env.VITE_MANOS === '1') void import('./creador/Manos').then((m) => new m.Manos(juego as unknown as JuegoConManos, { ver: true }));
   } catch (error: unknown) {
+    avance.terminar();
     console.error(error);
     mostrarError(error instanceof Error ? error.message : String(error));
   }

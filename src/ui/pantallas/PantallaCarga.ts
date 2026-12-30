@@ -1,5 +1,6 @@
 // Aquí está la pantalla de carga. Mientras genero texturas y sonidos, muestro
 // el título y frases cortas del mundo del juego (no "Cargando shaders...").
+import { avisarAvance } from '../../nucleo/EtapasCarga';
 import { Pantalla } from './Pantalla';
 
 const FRASES = [
@@ -26,5 +27,7 @@ export class PantallaCarga extends Pantalla {
 
   fijarProgreso(fraccion: number): void {
     this.barra.style.width = `${Math.round(Math.min(1, Math.max(0, fraccion)) * 100)}%`;
+    // La portada de la carga (index.html) va encima mientras tanto: su barra muestra este mismo avance.
+    avisarAvance(fraccion);
   }
 }

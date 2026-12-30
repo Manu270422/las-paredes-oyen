@@ -1,7 +1,7 @@
 // Aquí defino qué es "algo con lo que puedo interactuar": una puerta,
 // un documento, unas pilas, el tablero... Todos cumplen este contrato
 // y el SistemaInteraccion los trata igual.
-import { Mesh, MeshBasicMaterial, SphereGeometry, type Object3D, type Vector3 } from 'three';
+import { BoxGeometry, Mesh, MeshBasicMaterial, SphereGeometry, type Object3D, type Vector3 } from 'three';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
 
 export interface Interactuable {
@@ -21,6 +21,10 @@ export interface Interactuable {
   puntoInteraccion?(destino: Vector3): Vector3;
   /** Texto de la acción que muestro en pantalla. */
   texto(ctx: ContextoJuego): string;
+  /** El indicador va abajo y tenue, sin encender la mira: aquí lo que importa es ver. */
+  readonly discreto?: boolean;
+  /** Se puede usar, pero no se dice: sin letrero, y en pantalla táctil el botón de la mano sale tenue. */
+  readonly callado?: boolean;
   interactuar(ctx: ContextoJuego): void;
   /** Vuelvo al estado inicial (al cargar un punto de control). */
   restablecer?(ctx: ContextoJuego): void;
@@ -38,6 +42,13 @@ const materialZona = new MeshBasicMaterial({ transparent: true, opacity: 0, dept
  */
 export function crearZonaToque(radio: number): Mesh {
   const zona = new Mesh(new SphereGeometry(radio, 8, 6), materialZona);
+  zona.name = 'zona-toque';
+  return zona;
+}
+
+/** La misma zona, del tamaño exacto de una pieza (un cajón, la hoja de un ropero). */
+export function crearZonaCaja({ x, y, z }: { x: number; y: number; z: number }): Mesh {
+  const zona = new Mesh(new BoxGeometry(x, y, z), materialZona);
   zona.name = 'zona-toque';
   return zona;
 }

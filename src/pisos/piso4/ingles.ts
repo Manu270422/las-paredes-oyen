@@ -47,6 +47,20 @@ export const INGLES_PISO_4: Readonly<Record<string, string>> = {
   '[Los pasos ya no vienen de la grabadora]': '[The footsteps aren’t coming from the recorder anymore]',
   '[Algo respira detrás de ti]': '[Something breathes behind you]',
 
+  // --- Lo que el televisor tapaba (el muro del 402) ---
+  'Pegar la grabadora al muro': 'Hold the recorder against the wall',
+  'Golpear despacio': 'Knock softly',
+  'Mirar el papel': 'Look at the paper',
+  '«Señora Rosalba: él ya se aprendió los tres golpes. Si es así, por partes, soy yo. Él no sabe contar.»':
+    '“Mrs. Rosalba: it already learned the three knocks. If it’s like this, in parts, it’s me. It doesn’t know how to count.”',
+  'algo golpea bajito, detrás del televisor': 'something knocks softly, behind the TV',
+  'El televisor queda atrás. Debajo hay algo más.': 'The TV fades back. There’s something else underneath.',
+  'Una mano pequeña. Golpea por grupos, como si contara. Viene del cuarto del pasador.':
+    'A small hand. It knocks in groups, as if counting. It comes from the room with the bolt.',
+  'Nada. El televisor sigue.': 'Nothing. The TV goes on.',
+  'Alguien bajó el volumen.': 'Someone turned the volume down.',
+  'un papel roza el piso': 'a piece of paper brushes the floor',
+
   // --- Documentos ---
   'Orden de trabajo N.º 0413': 'Work Order No. 0413',
   'CONSTRUCTORA HORIZONTE S.A.S.\nORDEN DE TRABAJO N.º 0413\n\nEdificio Almendros — Cra. 27 con Calle 41, Bucaramanga.\nServicio: medición acústica previa a demolición.\nPiso 4: apartamentos 401, 402 y 403.\n\nProcedimiento: registrar seis (6) segundos de tono de sala en el punto marcado con cinta roja en cada sala. El técnico debe permanecer inmóvil y en silencio durante toda la grabación.\n\nEl edificio se encuentra desocupado desde marzo.':
@@ -67,6 +81,73 @@ export const INGLES_PISO_4: Readonly<Record<string, string>> = {
   'Nota sobre el escritorio': 'Note on the desk',
   'Papá:\n\nNo deje la radio prendida cuando salga.\n\nÉl aprende las voces.\nYa se sabe la suya.\n\nLa llave del 402 se la devolví a doña Rosalba. Está en el cajón de su mesita. No la vuelva a traer a esta casa.\n\n— M.':
     'Dad:\n\nDon’t leave the radio on when you go out.\n\nIt learns voices.\nIt already knows yours.\n\nI gave the key to 402 back to Doña Rosalba. It’s in her nightstand drawer. Don’t ever bring it back into this house.\n\n— M.',
+  // El teléfono del 401 (M23).
+  'En el papel, con letra temblorosa: «117 y colgar. Suena solo. Él viene a contestar.»':
+    'On the slip of paper, in shaky handwriting: “117 and hang up. It rings by itself. He comes to answer.”',
+  'Marcar 117 y colgar': 'Dial 117 and hang up',
+  '[Un teléfono suena en el 401. En este edificio no hay línea desde marzo]': '[A phone is ringing in 401. This building has had no phone line since March]',
+  '[La línea está abierta. Alguien respira]': '[The line is open. Someone is breathing]',
+  'Una voz de mujer mayor, bajito: «¿Aló? ...¿Ya se fue? ...No hable, que lo oye.»': 'An older woman’s voice, hushed: “Hello? ...Is it gone? ...Don’t speak, it’ll hear you.”',
+  'Otra voz, de hombre, encima de ella: «No cuelgue. Si deja de escucharme, va a empezar a escucharla a ella.»':
+    'Another voice, a man’s, over hers: “Don’t hang up. If you stop hearing me, you’ll start hearing her.”',
+  'La voz del hombre: «Escúcheme bien. Eso no vive dentro del edificio. El edificio vive alrededor de eso.»':
+    'The man’s voice: “Listen to me. It doesn’t live inside the building. The building lives around it.”',
+  'Una voz de niño, muy cerca: «Tú caminas pegado a la pared cuando tienes miedo.»': 'A child’s voice, very close: “You walk close to the wall when you’re scared.”',
+  'Una voz de niño: «¿Por qué dejaste de respirar?»': 'A child’s voice: “Why did you stop breathing?”',
+  '[Se corta. No queda ni el zumbido]': '[It cuts off. Not even the hum is left]',
+  'El cable del teléfono sale por detrás de la mesita. Está cortado.': 'The phone cord runs out behind the little table. It’s been cut.',
+  'La voz de Hernando: «Ingeniero, ¿ya midió el 402? ...No, no, yo no lo he llamado. ¿Quién lo llamó?»':
+    'Hernando’s voice: “Sir, have you measured 402 yet? ...No, no, I haven’t called you. Who called you?”',
+  'La voz del hombre, con prisa: «El Almendros no fue el primer edificio. Encontramos otro. Tiene exactamente las mismas grabaciones.»':
+    'The man’s voice, hurried: “The Almendros wasn’t the first building. We found another one. It has the exact same recordings.”',
+  'Una voz de hombre viejo: «Portería, a la orden. ...¿Aló? ...Lo oigo respirar, joven.»': 'An old man’s voice: “Front desk, at your service. ...Hello? ...I can hear you breathing, young man.”',
+  'Una voz de hombre, dentro del muro: «Respire.»': 'A man’s voice, inside the wall: “Breathe.”',
+  '[Nadie. Solo tu respiración, que te llega medio segundo tarde]': '[No one. Just your own breathing, reaching you half a second late]',
+  'El teléfono va a sonar aquí, y ella va a donde algo suena. Aléjate antes.': 'The phone will ring here, and she goes to whatever makes a sound. Get away first.',
+  'algo rasca detrás del teléfono, dentro del muro': 'something scratches behind the phone, inside the wall',
+  // Lo que el edificio recuerda (M24).
+  'Una familia. Cinco, contando a los niños.': 'A family. Five of them, counting the children.',
+  'Eran cinco. Estoy seguro de que eran cinco.': 'There were five. I’m sure there were five.',
+  'Hay alguien detrás de ellos. Antes no estaba.': 'There’s someone behind them. That wasn’t there before.',
+  'Soy yo, de espaldas, con los audífonos. ¿Quién tomó esta foto?': 'It’s me, from behind, with the headphones on. Who took this picture?',
+  'unas pantuflas se arrastran': 'a pair of slippers shuffling',
+  'Esas pantuflas estaban junto a la cama.': 'Those slippers were beside the bed.',
+  'Como si alguien estuviera contestando el teléfono.': 'As if someone were answering the phone.',
+  'Miran hacia la puerta.': 'They’re facing the door.',
+  'Frente al 402. Hasta aquí llegó.': 'Outside 402. This is as far as she got.',
+  'Al final sí vino por él.': 'She came for him after all.',
+  'Ese vaho no es mío.': 'That breath isn’t mine.',
+  '[Una mano se apoya en el vidrio, por el otro lado]': '[A hand presses against the glass, from the other side]',
+  'Igual que lo hice yo.': 'Exactly the way I did it.',
+  // El coro (M27).
+  'tres golpes pasito, con los nudillos, detrás de la pared': 'three soft knocks, with the knuckles, behind the wall',
+  'un golpe, uno solo, detrás de la pared': 'a knock, just one, behind the wall',
+  'Esto sí tiene nudillos.': 'This one does have knuckles.',
+  'Paró. Solo quería que le contestaran.': 'It stopped. She just wanted someone to answer.',
+  'un golpe, dentro del muro': 'a knock, inside the wall',
+  'Una de más. Se lo aprende, pero no sabe contar.': 'One too many. It learns it by heart, but it can’t count.',
+  'algo de plástico cae en el estudio': 'something plastic falls in the study',
+  'Recoger el casete': 'Pick up the cassette',
+  '«Clínica S. Gabriel · 3.er piso · 02:10». No es la letra de don Gustavo. En la mesa del 401 había una grabadora.':
+    '“S. Gabriel Clinic · 3rd floor · 02:10”. That isn’t Don Gustavo’s handwriting. There was a tape recorder on the table in 401.',
+  'Poner la cinta en la grabadora': 'Put the tape in the recorder',
+  'Parar la cinta': 'Stop the tape',
+  '[La cinta corre. Un pasillo muy largo, vacío]': '[The tape runs. A very long, empty hallway]',
+  'Una voz de mujer, en la cinta: «Prueba. Catorce de noviembre, once y veinte de la noche. Voy a golpear tres veces.»':
+    'A woman’s voice, on the tape: “Testing. November fourteenth, eleven twenty at night. I’m going to knock three times.”',
+  'La voz de mujer, más bajo: «Del otro lado ya no hay clínica. Hay una sala. Se oye un televisor... y alguien está oyendo esta cinta.»':
+    'The woman’s voice, lower: “On the other side there’s no clinic anymore. There’s a living room. I can hear a TV... and someone is listening to this tape.”',
+  'La misma voz, dentro del muro: «Alguien está oyendo esta cinta.»': 'The same voice, inside the wall: “Someone is listening to this tape.”',
+  '[La cinta se detiene sola]': '[The tape stops on its own]',
+  'Con ese teléfono no voy a oír nada.': "I won't hear a thing over that phone.",
+  'Después. Volvió la luz: primero, el 402.': 'Later. The power is back: 402 comes first.',
+  'Leer el papel': 'Read the note',
+  'Con letra de señora: «Cierre siempre. Si tocan, no abra. Y no mire.»': 'In an old lady’s handwriting: “Always lock up. If they knock, don’t open. And don’t look.”',
+  'tres golpes en la puerta, con los nudillos': 'three knocks on the door, with bare knuckles',
+  'Una voz de mujer, detrás de la puerta: «No mire por la mirilla. Por favor, no mire.»':
+    'A woman’s voice, behind the door: “Don’t look through the peephole. Please, don’t look.”',
+  'La voz de mujer, dentro del muro: «Le dije que no mirara.»': 'The woman’s voice, inside the wall: “I told you not to look.”',
+  'La misma noche. La misma hora. Otro edificio.': 'The same night. The same hour. Another building.',
   'Casete — «PARED NORTE 14/XI»': 'Cassette — “NORTH WALL 14/XI”',
   '[Transcripción del casete]\n\n[Siseo de cinta]\n\nHOMBRE (403): Prueba. Catorce de noviembre, once y veinte de la noche. Voy a golpear tres veces.\n\n[Tres golpes secos]\n\n[Silencio: cuarenta segundos]':
     '[Cassette transcript]\n\n[Tape hiss]\n\nMAN (403): Testing. November fourteenth, eleven twenty at night. I’m going to knock three times.\n\n[Three sharp knocks]\n\n[Silence: forty seconds]',

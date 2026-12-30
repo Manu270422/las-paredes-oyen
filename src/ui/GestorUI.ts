@@ -105,7 +105,7 @@ export class GestorUI {
       cambiarIdioma: (idioma) => ajustes.cambiar('idioma', idioma),
     });
     this.ajustesPantalla = new PantallaAjustes(ajustes, raiz, () => this.cerrarActual(), acciones.telemetria, acciones.dificultad);
-    this.lector = new LectorDocumento((id) => acciones.documento(id));
+    this.lector = new LectorDocumento((id) => acciones.documento(id), this.hud.dialogo);
     this.documentos = new PantallaDocumentos(
       () => acciones.documentosLeidos(),
       (id) => {

@@ -17,10 +17,34 @@ export const INGLES_PISO_2: Readonly<Record<string, string>> = {
   // --- Objetos ---
   'Una llave pequeña con una etiqueta: «Ascensor — servicio».': 'A small key with a tag: “Elevator — service.”',
 
+  // --- Lo que se mira, y los interruptores (M27) ---
+  'Mirar el sello': 'Look at the stamp',
+  'Un sello de caucho: «SON LAS TUBERÍAS». Mandó hacer un sello.': 'A rubber stamp: “IT’S THE PIPES.” He had a stamp made.',
+  'Mirar el tablero de las llaves': 'Look at the key board',
+  'Las llaves de todos, menos una. El gancho del ascensor está vacío.': 'Everyone’s keys but one. The elevator hook is empty.',
+  'Mirar la jaula': 'Look at the birdcage',
+  'La jaula, abierta. El canario se fue primero.': 'The cage, open. The canary left first.',
+  'Leer el papelito de la nevera': 'Read the note on the fridge',
+  '«Arroz. Alpiste. Cambiar la chapa.» Lo último, subrayado.': '“Rice. Birdseed. Change the lock.” The last one, underlined.',
+  'Mirar los tapones': 'Look at the earplugs',
+  'Del tercer piso no quedó ni una carpeta.': 'Not one folder left from the third floor.',
+  'Quejas del cuarto piso. Todas con el mismo sello.': 'Fourth-floor complaints. Every one with the same stamp.',
+  'Con llave. El rótulo dice «5.º». Este edificio tiene cuatro.': 'Locked. The label says “5th.” This building has four.',
+  'Los rayones vienen de atrás. La madera está levantada hacia acá.': 'The scratches come from behind. The wood is raised toward me.',
+  'Algodón y cera. Con todo y los colchones, dormía con los oídos tapados.': 'Cotton and wax. Even with the mattresses, he slept with his ears plugged.',
+  'Mirar la cama': 'Look at the bed',
+  'Dormía en el puro alambre. Su colchón también está en la pared.': 'He slept on bare wire. His own mattress is on the wall too.',
+  'El tubo ni se entera.': 'The light tube doesn’t even notice.',
+  'Nada. Le cortaron la luz antes de que se fuera.': 'Nothing. They cut her power before she left.',
+  'Nada.': 'Nothing.',
+
   // --- Guion ---
   'Colchones clavados en todas las paredes. Aquí adentro no se oye nada de afuera.': 'Mattresses nailed to every wall. In here you can’t hear anything from outside.',
   'En un cuarto acolchado no la oyes, y ella tampoco a ti. Si entra, solo la delatan la linterna y las lámparas.':
     'In a padded room you can’t hear it, and it can’t hear you either. If it comes in, only the flashlight and the lamps give it away.',
+
+  'Una voz de mujer, detrás de la puerta: «Mijo, venga. Aquí no se oye nada.»': 'A woman’s voice, behind the door: “Come here, son. You can’t hear a thing in here.”',
+  'La voz de Hernando, dentro del muro: «Doña Rosalba. Es por lo de este mes.»': 'Hernando’s voice, inside the wall: “Doña Rosalba. It’s about this month’s rent.”',
 
   // --- La cabina detenida ---
   '[La cabina frena de golpe entre dos pisos]': '[The car jolts to a stop between two floors]',
@@ -53,6 +77,13 @@ export const INGLES_PISO_2: Readonly<Record<string, string>> = {
     'Don Hernando:\n\nEver since you padded 202, the thing upstairs is louder in my wall. It used to scratch. Now it walks, back and forth, as if it were looking for a way through.\n\nYou’ll say it’s the pipes. I don’t believe you anymore.',
   'Anoche dijo mi nombre. Con la voz suya, don Hernando. Despacio, como cuando viene a cobrar.\n\nMe voy donde mi hermana. Las llaves se las dejo al portero, que es el único que todavía contesta.\n\n— Rosalba, 203':
     'Last night it said my name. In your voice, Don Hernando. Slowly, the way you say it when you come to collect the rent.\n\nI’m going to stay with my sister. I’m leaving the keys with the doorman, the only one who still answers.\n\n— Rosalba, 203',
+  // --- El coro (M27) ---
+  'alguien golpea con el puño, sin parar, detrás de los colchones': 'someone pounds with a fist, nonstop, behind the mattresses',
+  'un golpe sordo, y nada más': 'a dull thud, and nothing more',
+  'Eso no son las tuberías.': 'That’s not the pipes.',
+  'Ya lo oí, don Hernando.': 'I heard you, Don Hernando.',
+  'un golpe, dentro del muro': 'a knock, inside the wall',
+
   'Cuaderno de Hernando': 'Hernando’s notebook',
   '(Un cuaderno de cuentas. Las primeras hojas son de la administración: recibos, pagos, el plomero. Después la letra cambia.)\n\nLo oigo arriba, en el 302. Rasca como si buscara por dónde salir.\n\nCompré los primeros colchones en la plaza y los clavé en la pared del cuarto. Esa noche dormí.':
     '(An accounts notebook. The first pages are building business: receipts, payments, the plumber. Then the handwriting changes.)\n\nI hear it upstairs, in 302. It scratches as if it were looking for a way out.\n\nI bought the first mattresses at the market and nailed them to the bedroom wall. That night I slept.',

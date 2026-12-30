@@ -6,6 +6,8 @@ import type { EventoTerror } from '../TiposDirector';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { Mueble } from '../../mundo/Muebles';
 import { elegir } from '../../utilidades/Matematicas';
+import { MEDIO_FIGURA } from '../../mundo/FiguraInquieta';
+import { cuerpoEnVista } from '../Visibilidad';
 import { fueraDeVista } from './Ayudas';
 
 function candidatos(ctx: ContextoJuego): Mueble[] {
@@ -15,6 +17,8 @@ function candidatos(ctx: ContextoJuego): Mueble[] {
     const p = m.objeto.position;
     const habitacion = ctx.nivel.habitacionEn(p.x, p.z);
     if (!habitacion || habitacion.id === aqui || ctx.memoria.visitas(habitacion.id) === 0) return false;
+    // La figura cubierta aparece o desaparece entera: miro también sus bordes, como cuando cambia de sitio sola.
+    if (m.tipo === 'figura' && cuerpoEnVista(ctx, p.x, p.z, MEDIO_FIGURA)) return false;
     return fueraDeVista(ctx, { x: p.x, z: p.z }, 1);
   });
 }

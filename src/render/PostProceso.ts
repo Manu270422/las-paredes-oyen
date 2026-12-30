@@ -18,6 +18,7 @@ import {
   ShaderMaterial,
   UnsignedByteType,
   Vector2,
+  Vector4,
   WebGLRenderTarget,
   type Camera,
   type Object3D,
@@ -30,6 +31,7 @@ import brilloGLSL from './shaders/bloomBrillo.frag.glsl?raw';
 import desenfoqueGLSL from './shaders/desenfoque.frag.glsl?raw';
 import ssaoGLSL from './shaders/ssao.frag.glsl?raw';
 import type { NivelBloom } from '../config/PerfilesCalidad';
+import { LENTE, type Lente } from './Lente';
 
 export interface ParametrosEfectos {
   estres: number;
@@ -37,6 +39,8 @@ export interface ParametrosEfectos {
   interferencia: number;
   pulso: number;
   susto: number;
+  /** El ojo en una mirilla (ver Lente). */
+  readonly lente: Lente;
 }
 
 export interface OpcionesPost {
@@ -65,6 +69,10 @@ function crearBuffer(tipo: typeof HalfFloatType | typeof UnsignedByteType): WebG
 
 export class PostProceso {
   private objetivo: WebGLRenderTarget;
+  /** Donde se dibuja la escena antes de los efectos: los programas se compilan para este destino (ver Renderizador). */
+  get destinoEscena(): WebGLRenderTarget {
+    return this.objetivo;
+  }
   private readonly escenaPantalla = new Scene();
   private readonly camaraPantalla = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
   private readonly pantalla: Mesh;
@@ -106,6 +114,12 @@ export class PostProceso {
         uPulso: { value: 0 },
         uSusto: { value: 0 },
         uReducirEfectos: { value: 0 },
+        uLente: { value: 0 },
+        uLenteTan: { value: 1 },
+        uLenteRadio: { value: LENTE.radio },
+        uLenteAngulo: { value: LENTE.angulo },
+        uVelo: { value: 0 },
+        uMancha: { value: new Vector4() },
       },
     });
     this.matBrillo = new ShaderMaterial({
@@ -274,6 +288,11 @@ export class PostProceso {
     u.uPulso.value = efectos.pulso;
     u.uSusto.value = efectos.susto;
     u.uReducirEfectos.value = reducirEfectos ? 1 : 0;
+    const { mira, velo, mancha } = efectos.lente;
+    u.uLente.value = mira;
+    if (mira > 0) u.uLenteTan.value = 1 / (camara as PerspectiveCamera).projectionMatrix.elements[5];
+    u.uVelo.value = velo;
+    (u.uMancha.value as Vector4).set(mancha.x, mancha.y, mancha.radio, mancha.fuerza);
     this.pase(renderizador, this.material, null);
   }
 

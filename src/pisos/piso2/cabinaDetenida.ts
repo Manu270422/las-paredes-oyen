@@ -151,13 +151,14 @@ export class CabinaDetenida {
   private caeAdentro(causa: CausaRuido, pared: boolean, ctx: ContextoJuego): void {
     const c = ctx.nivel.ascensor?.marco;
     if (!c) return;
+    // Aparecer dentro de la cabina cerrada es de esta escena: no es una zona de la historia, es una barrera de un momento.
+    if (!ctx.entidad.manifestar(c.cx, c.cz, ctx)) return this.seVa(ctx);
     this.sonarEncima(ctx, 'golpe', 1, 0, '');
     ctx.nivel.ascensor?.reventarTrampilla();
     ctx.bus.emit('subtitulo', { texto: TEXTOS_CABINA.trampilla, duracion: 2.5, tipo: 'efecto' });
     ctx.bus.emit('interferencia', { intensidad: 0.8, duracion: 0.6 });
     const e = ctx.entidad;
     e.puedeManifestarse = true;
-    e.manifestar(c.cx, c.cz, ctx);
     e.caerDesde(ALTURA_TECHO - 0.3);
     e.cazar(causa, ctx, pared);
   }

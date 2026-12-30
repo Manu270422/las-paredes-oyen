@@ -173,6 +173,8 @@ export class FirmaSonora {
         return;
       }
       const p = entidad.posicion;
+      // El crujido que se oye es el tirón que se ve.
+      if (d.id === 'chasquido') entidad.modelo.crujir();
       ctx.audio.reproducir(d.id, { bus: 'entidad', posicion: { x: p.x, y: d.altura, z: p.z }, volumen: d.volumen, reverb: 0.45 });
       ctx.bus.emit('sonido-relevante', { descripcion: d.descripcion, x: p.x, z: p.z });
     });

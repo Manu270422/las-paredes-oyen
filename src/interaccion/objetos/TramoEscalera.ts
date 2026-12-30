@@ -20,6 +20,7 @@ import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { RejaEscalera } from '../../mundo/RejaEscalera';
 import type { DefEscaleraPiso } from '../../pisos/TiposPiso';
 import { cumpleRequisito } from '../../narrativa/Requisito';
+import { nuevoGesto } from '../Gesto';
 import { crearZonaToque, vincular, type Interactuable } from '../Interactuable';
 
 /** La zona queda a la altura de la cintura: ahí cae la mirada al asomarse a un tramo. */
@@ -116,6 +117,6 @@ export class TramoEscalera implements Interactuable {
     const p = this.objeto.position;
     ctx.audio.reproducir('cerradura', { posicion: { x: p.x, y: p.y, z: p.z }, volumen: 0.8 });
     ctx.bus.emit('subtitulo', { texto, duracion: 2.5, tipo });
-    ctx.bus.emit('ruido', { x: p.x, z: p.z, intensidad: 0.25, origen: 'puerta', causa: 'puerta' });
+    ctx.bus.emit('ruido', { x: p.x, z: p.z, intensidad: 0.25, origen: 'puerta', causa: 'puerta', mano: nuevoGesto() });
   }
 }
