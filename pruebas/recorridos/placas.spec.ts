@@ -32,10 +32,13 @@ test('el "4" de la escalera y la placa del 401 están donde dicen los datos y se
       enEscena: (ctx.piso.placas ?? []).filter((p) => ctx.escena.getObjectByName(`placa:${p.texto}`)).length,
     };
 
+    // Un momento de juego: la cámara es la del jugador desde el primer cuadro de la partida, no antes.
+    await P.esperarJuego(0.2);
     // 1. En la escalera: el "4" está en el muro y nada se interpone entre mis ojos y él.
     const rotulo = ctx.escena.getObjectByName('rotulo:4')!;
     const r4 = rotulo.getWorldPosition(rotulo.position.clone());
     const ojos = ctx.camara.position;
+    salida.desdeYHasta = [ojos.x, ojos.z, r4.x, r4.z];
     salida.rotuloSinObstaculos = ctx.nivel.consultaOclusion(ojos.x, ojos.z, r4.x, r4.z + 0.05) === 0;
 
     // 2. Por el pasillo hasta quedar frente al 401, y la linterna a la placa.
@@ -74,7 +77,7 @@ test('el "4" de la escalera y la placa del 401 están donde dicen los datos y se
 
   expect(r.placas, 'el paquete declara las tres placas').toEqual(['p401', 'p403', 'p402']);
   expect(r.enEscena, 'las tres placas están en la escena').toBe(3);
-  expect(r.rotuloSinObstaculos, 'desde la escalera se ve el "4" del muro').toBe(true);
+  expect(r.rotuloSinObstaculos, `desde la escalera se ve el "4" del muro ${JSON.stringify(r.desdeYHasta)}`).toBe(true);
   expect(r.linternaEncendida).toBe(true);
   expect(r.laIlumina, 'la linterna alcanza la placa del 401').toBe(true);
   expect(r.enfocado, 'mirando la placa, la mirada cae en la puerta del 401').toBe('p401');

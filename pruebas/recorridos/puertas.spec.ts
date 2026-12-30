@@ -79,6 +79,9 @@ test.describe.serial('Puertas caminando', () => {
       }
       const PASILLO_ESTE: Punto[] = [[16.5, 10.3], [18.2, 10.3], [20.5, 10.5]];
       const PASILLO_OESTE: Punto[] = [[18.2, 10.3], [16.5, 10.3]];
+      // La mesa de comedor del 401 (M16) va de y 5,2 a 7: de un lado de la sala al otro se pasa por el sur, entre
+      // la mesa y el sofá y por detrás de la silla. Del dormitorio al baño ya no se va en línea recta junto al muro.
+      const RODEO_MESA: Punto[] = [[8.6, 7.5], [11.5, 7.2]];
       const TRAMOS: Tramo[] = [
         { id: 'p401', ruta: [[3.6, 10.5], [7.5, 10.5]], a: [7.5, 10.5], b: [7.5, 8.5] },
         // La del 403 ya la abrió la criatura: se cruza sin tocarla.
@@ -88,8 +91,8 @@ test.describe.serial('Puertas caminando', () => {
         { id: 'pCuarto402', ruta: [[10.5, 15.5], [14.5, 15.5], [18.5, 15.5]], a: [18.5, 15.5], b: [18.5, 17.5] },
         { id: 'pServicio', ruta: [[14.5, 15.5], [14.5, 12.5], [14.5, 10.5], ...PASILLO_ESTE, [26.2, 10.75], [27.5, 10.5]], a: [27.5, 10.5], b: [29.5, 10.5] },
         { id: 'pDormitorio401', ruta: [[26.2, 10.75], ...[...PASILLO_ESTE].reverse(), [12, 10.5], [7.5, 10.5], [7.5, 8.5], [7.5, 7.6], [6.3, 7.6], [6.3, 5.5], [6.5, 5.5]], a: [6.5, 5.5], b: [6.5, 3.5] },
-        { id: 'pBano401', ruta: [[6.5, 5.4], [7.5, 5.4], [11.5, 5.5]], a: [11.5, 5.5], b: [11.5, 3.5] },
-        { id: 'pCocina403', ruta: [[6.3, 5.5], [6.3, 7.6], [7.5, 7.6], [7.5, 8.5], [7.5, 10.5], [12, 10.5], ...PASILLO_ESTE, [20.5, 8.5], [20.5, 6], [18.5, 5.6]], a: [18.5, 5.5], b: [18.5, 3.5] },
+        { id: 'pBano401', ruta: [[6.3, 5.5], [6.3, 7.6], ...RODEO_MESA, [11.5, 5.5]], a: [11.5, 5.5], b: [11.5, 3.5] },
+        { id: 'pCocina403', ruta: [...[...RODEO_MESA].reverse(), [7.5, 7.6], [7.5, 8.5], [7.5, 10.5], [12, 10.5], ...PASILLO_ESTE, [20.5, 8.5], [20.5, 6], [18.5, 5.6]], a: [18.5, 5.5], b: [18.5, 3.5] },
         { id: 'pEstudio403', ruta: [[24.5, 5.6]], a: [24.5, 5.5], b: [24.5, 3.5] },
       ];
 

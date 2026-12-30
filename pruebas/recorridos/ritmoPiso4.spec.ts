@@ -1,10 +1,12 @@
-// El ritmo del Piso 4 (propuesta P4-ritmo, después de la ronda 1), jugado de verdad y en orden:
+// El ritmo del Piso 4 (propuesta P4-ritmo, después de la ronda 1), jugado de verdad:
 // 1) al volver al pasillo después de la cinta del 401, ella se desprende del muro a 5–9 m, fuera de la vista, y
 //    viene a escuchar; quieto y conteniendo el aire, el encuentro se supera y se va (nunca sale cazando);
 // 2) medir el 403 la atrae aunque esté lejos: los rasguños se acercan y llega antes de que termine la medición;
 // 3) medir el 402 es el clímax: sale del muro y se queda escuchando mientras corre la cinta, que la capta.
-// Las pruebas comparten la página: cada una sigue donde terminó la anterior.
-import { expect, test, type Page } from '@playwright/test';
+// Cada una abre su partida y no necesita que otra haya corrido antes (M25: compartían la página, y sola fallaba cualquiera
+// menos la primera). Las que empiezan a mitad de piso cargan lo que habría guardado quien llegó hasta ahí; y la anterior
+// comprueba que termina exactamente donde empieza la siguiente, así que la cadena sigue vigilada.
+import { expect, test, type Browser, type Page } from '@playwright/test';
 import { instalarPiloto } from './piloto';
 
 declare global {
@@ -14,49 +16,100 @@ declare global {
   }
 }
 
-test.describe.serial('Ritmo del Piso 4', () => {
+/** Donde termina la primera y empieza la segunda: ya grabé el 401 y ya vino a escucharme. */
+const TRAS_EL_401 = {
+  punto: 'sala401',
+  objetivo: 'medir403',
+  banderas: ['leyo:orden_trabajo', 'pista:linterna', 'lugar:401', 'pista:respirar', 'pista:agacharse', 'medido:401', 'pista:paredes', 'encuentro_pasillo', 'pista:verla'],
+} as const;
+/** Donde termina la segunda y empieza la tercera: con el 403 grabado. */
+const TRAS_EL_403 = {
+  punto: 'sala403',
+  objetivo: 'tablero',
+  banderas: [...TRAS_EL_401.banderas, 'lugar:403', 'medido:403'],
+} as const;
+
+async function abrir(browser: Browser, baseURL: string | undefined, errores: string[], desde?: typeof TRAS_EL_401 | typeof TRAS_EL_403): Promise<Page> {
+  const contexto = await browser.newContext({ baseURL, viewport: { width: 1280, height: 720 } });
+  const page = await contexto.newPage();
+  page.on('console', (m) => {
+    if (m.type() === 'error') errores.push(m.text());
+  });
+  page.on('pageerror', (e) => errores.push(String(e)));
+  await page.goto('/');
+  await page.waitForFunction(() => window.__juego?.estado === 'inicio', null, { timeout: 120_000 });
+  await page.keyboard.press('Space');
+  await page.getByRole('button', { name: 'Nueva partida', exact: true }).click();
+  await page.getByRole('button', { name: 'Empezar', exact: true }).click();
+  await page.waitForFunction(() => window.__juego?.estado === 'jugando');
+  await instalarPiloto(page);
+  await page.evaluate(() => {
+    const { ctx } = window.__juego!;
+    const E = ctx.entidad;
+    const registro: NonNullable<Window['__ritmo']> = [];
+    const anotar = (n: string, v: string) =>
+      registro.push({ n, v, d: Math.round(E.distanciaAlJugador(ctx) * 100) / 100, t: Math.round(ctx.programador.ahora * 100) / 100 });
+    ctx.bus.on('entidad-estado', (e) => anotar('estado', e.estado));
+    ctx.bus.on('encuentro', (e) => anotar('encuentro', e.estado));
+    ctx.bus.on('bandera', (b) => anotar('bandera', b.nombre));
+    ctx.bus.on('grabacion-captada', (g) => anotar('cinta', `${g.apartamento}:${g.presencia}`));
+    ctx.bus.on('sonido-relevante', (s) => anotar('oigo', s.descripcion));
+    window.__ritmo = registro;
+  });
+  if (!desde) return page;
+  // Lo mismo que hace «Continuar» con esa partida.
+  const inicio = await page.evaluate(async ({ punto, banderas }) => {
+    const J = window.__juego as unknown as { cargarDesdePunto(datos: unknown): void };
+    const { ctx } = window.__juego!;
+    J.cargarDesdePunto({
+      piso: 'piso4',
+      dificultad: 'normal',
+      dificultadInicial: 'normal',
+      dificultadMasBaja: 'normal',
+      puntoControl: punto,
+      progreso: { banderas: [...banderas], inventario: [], documentos: ['orden_trabajo'] },
+      otrosPisos: {},
+      pisosCompletados: [],
+      bateria: 1,
+      tiempoJugado: 0,
+      estadisticas: { persecuciones: 0, muertes: 0, sustos: 0, cambiosMundo: 0 },
+    });
+    // Que el director no lance eventos encima: aquí se prueba el guion.
+    ctx.director.bloquear(999);
+    await window.__piloto!.esperarJuego(0.5);
+    const p = ctx.jugador.posicion;
+    return { cuarto: ctx.nivel.habitacionEn(p.x, p.z)?.id, objetivo: ctx.progreso.objetivoActual()?.id, ella: ctx.entidad.estado, puedeSalir: ctx.entidad.puedeManifestarse };
+  }, desde);
+  expect(inicio, 'la partida empieza donde dice').toEqual({ cuarto: desde.punto, objetivo: desde.objetivo, ella: 'paredes', puedeSalir: true });
+  return page;
+}
+
+/** Lo que la partida guardaría ahora. */
+function comoQuedo(page: Page): Promise<{ objetivo?: string; banderas: readonly string[] }> {
+  return page.evaluate(() => {
+    const { progreso } = window.__juego!.ctx;
+    return { objetivo: progreso.objetivoActual()?.id, banderas: progreso.exportar().banderas };
+  });
+}
+
+test.describe('Ritmo del Piso 4', () => {
+  // Cada una abre su partida: pueden ir a la vez, en cualquier orden o solas.
+  test.describe.configure({ mode: 'parallel' });
   test.setTimeout(300_000);
   let page: Page;
-  const errores: string[] = [];
+  let errores: string[];
 
-  test.beforeAll(async ({ browser }, info) => {
-    const contexto = await browser.newContext({ baseURL: info.project.use.baseURL, viewport: { width: 1280, height: 720 } });
-    page = await contexto.newPage();
-    page.on('console', (m) => {
-      if (m.type() === 'error') errores.push(m.text());
-    });
-    page.on('pageerror', (e) => errores.push(String(e)));
-    await page.goto('/');
-    await page.waitForFunction(() => window.__juego?.estado === 'inicio', null, { timeout: 120_000 });
-    await page.keyboard.press('Space');
-    await page.getByRole('button', { name: 'Nueva partida', exact: true }).click();
-    await page.getByRole('button', { name: 'Empezar', exact: true }).click();
-    await page.waitForFunction(() => window.__juego?.estado === 'jugando');
-    await instalarPiloto(page);
-    await page.evaluate(() => {
-      const { ctx } = window.__juego!;
-      const E = ctx.entidad;
-      const registro: NonNullable<Window['__ritmo']> = [];
-      const anotar = (n: string, v: string) =>
-        registro.push({ n, v, d: Math.round(E.distanciaAlJugador(ctx) * 100) / 100, t: Math.round(ctx.programador.ahora * 100) / 100 });
-      ctx.bus.on('entidad-estado', (e) => anotar('estado', e.estado));
-      ctx.bus.on('encuentro', (e) => anotar('encuentro', e.estado));
-      ctx.bus.on('bandera', (b) => anotar('bandera', b.nombre));
-      ctx.bus.on('grabacion-captada', (g) => anotar('cinta', `${g.apartamento}:${g.presencia}`));
-      ctx.bus.on('sonido-relevante', (s) => anotar('oigo', s.descripcion));
-      window.__ritmo = registro;
-    });
+  test.beforeEach(() => {
+    errores = [];
   });
 
-  test.afterEach(() => {
+  test.afterEach(async () => {
+    await page.context().close();
     expect(errores, 'errores de consola').toEqual([]);
   });
 
-  test.afterAll(async () => {
-    await page.context().close();
-  });
-
-  test('al volver al pasillo tras la cinta del 401, sale a escucharme y quieto se supera', async () => {
+  test('al volver al pasillo tras la cinta del 401, sale a escucharme y quieto se supera', async ({ browser }, info) => {
+    page = await abrir(browser, info.project.use.baseURL, errores);
     const r = await page.evaluate(async () => {
       const J = window.__juego!;
       const P = window.__piloto!;
@@ -140,9 +193,13 @@ test.describe.serial('Ritmo del Piso 4', () => {
     expect(r.despues.some((e) => e.v === 'cazando'), 'no hubo caza').toBe(false);
     expect(r.habitacion).toBe('pasillo');
     expect(r.vivo).toBe(true);
+    const quedo = await comoQuedo(page);
+    expect(quedo.objetivo, 'termina donde empieza la siguiente').toBe(TRAS_EL_401.objetivo);
+    expect([...quedo.banderas]).toEqual(expect.arrayContaining([...TRAS_EL_401.banderas]));
   });
 
-  test('medir el 403 la atrae desde lejos: llega por el muro antes de que termine la medición', async () => {
+  test('medir el 403 la atrae desde lejos: llega por el muro antes de que termine la medición', async ({ browser }, info) => {
+    page = await abrir(browser, info.project.use.baseURL, errores, TRAS_EL_401);
     const r = await page.evaluate(async () => {
       const J = window.__juego!;
       const P = window.__piloto!;
@@ -163,6 +220,10 @@ test.describe.serial('Ritmo del Piso 4', () => {
       const limiteMuro = performance.now() + 20_000;
       while (E.estado !== 'paredes' && performance.now() < limiteMuro) await P.esperarReal(50);
 
+      // Del 401 al pasillo, por su puerta.
+      await P.caminar([[7.5, 7.6], [7.5, 8.9]]);
+      await abrir('p401');
+      await P.caminar([[7.5, 9.5], [7.5, 10.5]]);
       await P.caminar([[12, 10.5], [16.5, 10.3], [18.2, 10.3], [20.5, 10.5]]);
       await abrir('p403');
       await P.caminar([[20.5, 8.5], [21.5, 7.25]], 0.18);
@@ -204,9 +265,13 @@ test.describe.serial('Ritmo del Piso 4', () => {
     expect(r.rasgunos, 'los rasguños se acercan').toBeGreaterThanOrEqual(1);
     expect(r.medido, 'en el muro no mata: la medición se completa').toBe(true);
     expect(r.vivo).toBe(true);
+    const quedo = await comoQuedo(page);
+    expect(quedo.objetivo, 'termina donde empieza la siguiente').toBe(TRAS_EL_403.objetivo);
+    expect([...quedo.banderas]).toEqual(expect.arrayContaining([...TRAS_EL_403.banderas]));
   });
 
-  test('medir el 402 es el clímax: sale a escuchar mientras corre la cinta y la cinta la capta', async () => {
+  test('medir el 402 es el clímax: sale a escuchar mientras corre la cinta y la cinta la capta', async ({ browser }, info) => {
+    page = await abrir(browser, info.project.use.baseURL, errores, TRAS_EL_403);
     const r = await page.evaluate(async () => {
       const J = window.__juego!;
       const P = window.__piloto!;
@@ -214,9 +279,6 @@ test.describe.serial('Ritmo del Piso 4', () => {
       const E = ctx.entidad;
       const registro = window.__ritmo!;
       // El camino a la llave lo prueba llave.spec.ts; aquí, con la luz restablecida y el apagón ya ocurrido.
-      const limiteCinta = performance.now() + 30_000;
-      while (!registro.some((e) => e.n === 'bandera' && e.v === 'medido:403') && performance.now() < limiteCinta) await P.esperarReal(50);
-      await P.esperarJuego(12);
       ctx.director.bloquear(999);
       ctx.progreso.marcar('leyo:nota_escritorio');
       ctx.progreso.agregarObjeto('llave_402');
@@ -226,15 +288,20 @@ test.describe.serial('Ritmo del Piso 4', () => {
       if (E.estado !== 'paredes') E.cambiarEstado('paredes', ctx);
       E.puedeManifestarse = false;
 
-      const puerta = ctx.nivel.puertas.find((p) => p.id === 'p402')!;
-      await P.caminar([[20.5, 7.25], [20.5, 8.5], [20.5, 10.5], [16.5, 10.3], [14.5, 10.5]]);
-      const h = puerta.puntoInteraccion();
-      P.mirarA(h.x, h.y, h.z);
-      await P.esperarJuego(0.3);
-      await P.pulsar('KeyE');
-      const limite = performance.now() + 10_000;
-      while (!puerta.abierta && performance.now() < limite) await P.esperarReal(30);
-      await P.esperarJuego(1);
+      const abrir = async (id: string) => {
+        const puerta = ctx.nivel.puertas.find((p) => p.id === id)!;
+        const h = puerta.puntoInteraccion();
+        P.mirarA(h.x, h.y, h.z);
+        await P.esperarJuego(0.3);
+        await P.pulsar('KeyE');
+        const limite = performance.now() + 10_000;
+        while (!puerta.abierta && performance.now() < limite) await P.esperarReal(30);
+        await P.esperarJuego(1);
+      };
+      await P.caminar([[20.5, 7.25], [20.5, 8.9]]);
+      await abrir('p403');
+      await P.caminar([[20.5, 10.5], [16.5, 10.3], [14.5, 10.5]]);
+      await abrir('p402');
       await P.caminar([[14.5, 12.5], [14.5, 13.8]], 0.18);
 
       E.memoria.reiniciar();

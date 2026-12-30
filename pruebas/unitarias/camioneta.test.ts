@@ -8,6 +8,7 @@ import { BufferAttribute, BufferGeometry, ShaderLib } from 'three';
 import { describe, expect, it } from 'vitest';
 import { construirCarro } from '../../src/mundo/ModeloExterior';
 import { MEDIDAS_CAMIONETA, pinturaCamioneta, prepararCamioneta } from '../../src/mundo/vehiculos/Camioneta';
+import { crearAireMojado } from '../../src/render/SueloMojado';
 
 /** Leo la malla del GLB a mano (posiciones e índices): en node no hay fetch de archivos relativos. */
 function leerGlb(ruta: string): BufferGeometry {
@@ -65,8 +66,10 @@ describe('La camioneta', () => {
   });
 
   it('la pintura por zonas se engancha en todos sus puntos del shader de Three', () => {
-    for (const barniz of [true, false]) {
-      const material = pinturaCamioneta(forma, 0x6f7377, barniz);
+    // Seca con barniz, seca sin él (calidad baja) y mojada por la lluvia de la calle (M32).
+    const aire = crearAireMojado({ cenit: 0, horizonte: 0, resplandor: 0, sodio: 0 });
+    for (const [barniz, mojada] of [[true, null], [false, null], [true, aire]] as const) {
+      const material = pinturaCamioneta(forma, 0x6f7377, mojada, barniz);
       const shader = { vertexShader: ShaderLib.physical.vertexShader, fragmentShader: ShaderLib.physical.fragmentShader, uniforms: {} };
       material.onBeforeCompile(shader as never, null as never);
       expect(shader.vertexShader).toContain('vPosC = position;');
@@ -74,6 +77,9 @@ describe('La camioneta', () => {
         expect(shader.fragmentShader, enganche).toContain(enganche);
       }
       expect(material.clearcoat).toBe(barniz ? 1 : 0);
+      // El reflejo del cielo solo va mojada, y lee lo mismo que el suelo.
+      expect(shader.fragmentShader.includes('cieloMojado(normalize(r))')).toBe(mojada !== null);
+      expect('uVelo' in shader.uniforms).toBe(mojada !== null);
     }
   });
 

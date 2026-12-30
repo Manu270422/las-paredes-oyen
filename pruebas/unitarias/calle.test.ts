@@ -2,11 +2,18 @@
 // principal que tapa el portal hasta abrirse del todo, y los datos de la calle del Piso 1 (que la entrada, la puerta,
 // el farol, los carros y las vallas cuadren entre sí y con la rejilla). Lo que se ve se prueba caminando
 // (pruebas/recorridos/piso1.spec.ts); aquí, que los números no se contradigan.
+import { MeshStandardMaterial, ShaderLib, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/config/ConfiguracionJuego';
 import { CERRADURAS, MEDIDAS_PUERTA_PRINCIPAL, PuertaPrincipal, banderaCerradura } from '../../src/interaccion/objetos/PuertaPrincipal';
 import { columnasDeAfuera } from '../../src/mundo/Exterior';
-import { BRAZO_FAROL, medidasCalle } from '../../src/mundo/ModeloExterior';
+import { ponerCosa } from '../../src/mundo/calle/Cosas';
+import { entradaDeLuz } from '../../src/mundo/calle/LuzPuerta';
+import { Piezas } from '../../src/mundo/calle/Piezas';
+import { BRAZO_FAROL, RADIO_TENDIDO } from '../../src/mundo/calle/Postes';
+import type { CajaColision } from '../../src/mundo/Colisiones';
+import { crearAireMojado, empedrar, mojarSuelo } from '../../src/render/SueloMojado';
+import { COLUMNAS_MURO, hastaColumna, medidasCalle } from '../../src/mundo/ModeloExterior';
 import { Rejilla } from '../../src/mundo/Rejilla';
 import type { DefInteractuable } from '../../src/mundo/datos/TiposMapa';
 import { PISO_1 } from '../../src/pisos/piso1';
@@ -171,5 +178,104 @@ describe('La calle del Piso 1 cuadra con su rejilla', () => {
       const d = Math.hypot(x - (puerta.x + dx * t), z - (puerta.z + dz * t));
       expect(d, `carro en (${c.x}, ${c.y})`).toBeGreaterThan(2.1 + 0.5);
     }
+  });
+});
+
+describe('Lo que hay en la calle (M32) no estorba', () => {
+  const mapa = PISO_1.mapa;
+  const ext = mapa.exterior!;
+  const r = new Rejilla(mapa.rejilla);
+  const m = medidasCalle(ext);
+  const salida = mapa.interactuables.find((i) => i.tipo === 'salida')!;
+  const farol = mapa.lamparas.find((l) => l.tipo === 'farol')!;
+  const giro = ((farol.rot ?? 0) * Math.PI) / 180;
+  const pie = { x: farol.x * C + Math.sin(giro) * BRAZO_FAROL, z: farol.y * C + Math.cos(giro) * BRAZO_FAROL };
+  const puerta = { x: salida.x * C, z: ext.edificio.y1 * C };
+  const util = { mate: new Piezas(), liso: new Piezas() };
+  const cajas: Array<{ que: string; caja: CajaColision }> = [];
+  for (const d of ext.cosas ?? []) {
+    const caja = ponerCosa(util, d, d.x * C, d.y * C, 0);
+    if (caja) cajas.push({ que: `${d.tipo} (${d.x}, ${d.y})`, caja });
+  }
+  const zPostes = m.zBordilloOpuesto + 0.42;
+  for (const q of ext.tendido ?? []) cajas.push({ que: `poste ${q.x}`, caja: { minX: q.x * C - RADIO_TENDIDO, maxX: q.x * C + RADIO_TENDIDO, minZ: zPostes - RADIO_TENDIDO, maxZ: zPostes + RADIO_TENDIDO } });
+  const distancia = (c: CajaColision, x: number, z: number) => Math.hypot(Math.max(c.minX - x, 0, x - c.maxX), Math.max(c.minZ - z, 0, z - c.maxZ));
+
+  it('hay cosas, y ninguna queda a menos de un paso del camino recto de la puerta al farol', () => {
+    expect(cajas.length).toBeGreaterThan(8);
+    for (const { que, caja } of cajas) {
+      for (let t = 0; t <= 1; t += 0.01) expect(distancia(caja, puerta.x + (pie.x - puerta.x) * t, puerta.z + (pie.z - puerta.z) * t), que).toBeGreaterThan(0.8);
+    }
+  });
+
+  it('desde la puerta se llega caminando a todo lo que quedó libre: ni callejones cerrados ni un sitio donde quedarme atrapado', () => {
+    const paso = 0.2;
+    const radio = 0.32;
+    const [gx0, gx1] = columnasDeAfuera(r);
+    const libre = (x: number, z: number) =>
+      x > gx0 * C + radio && x < (gx1 + 1) * C - radio && z > m.zFachada + radio && z < m.zFondo - radio && cajas.every(({ caja }) => distancia(caja, x, z) > radio);
+    const clave = (i: number, j: number) => `${i},${j}`;
+    const [i0, j0] = [Math.round(puerta.x / paso), Math.round((puerta.z + 0.8) / paso)];
+    const vistos = new Set([clave(i0, j0)]);
+    const cola = [[i0, j0]];
+    while (cola.length) {
+      const [i, j] = cola.pop()!;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const k = clave(i + a, j + b);
+        if (vistos.has(k) || !libre((i + a) * paso, (j + b) * paso)) continue;
+        vistos.add(k);
+        cola.push([i + a, j + b]);
+      }
+    }
+    let total = 0;
+    for (let i = 0; i < 260; i++) for (let j = 0; j < 260; j++) if (libre(i * paso, j * paso)) total++;
+    expect(vistos.size).toBeGreaterThan(2000);
+    expect(vistos.size / total).toBeGreaterThan(0.99);
+  });
+
+  it('la luz del farol entra hacia adentro del vestíbulo, alejándose de él, y no más de unos pasos', () => {
+    const { dx, dz } = entradaDeLuz(new Vector3(farol.x * C, 6, farol.y * C), salida.x * C, 18, 2.1);
+    expect(dz).toBeLessThan(-1);
+    expect(Math.sign(dx)).toBe(Math.sign(salida.x - farol.x));
+    expect(Math.hypot(dx, dz)).toBeLessThanOrEqual(6.41);
+  });
+
+  it('los letreros traen lo que dicen desde el mapa, y ninguna columna del muro tapa la pintada ni los afiches', () => {
+    const a = ext.avisos!;
+    expect(a.nombre).toContain('_');
+    expect(a.obra.length).toBeGreaterThan(2);
+    const xC = ((ext.entrada.x0 + ext.entrada.x1) / 2) * C;
+    for (const [x, medio] of [[a.xGrafiti, 1.8], ...a.xAfiches.map((x) => [x, 0.95])]) expect(hastaColumna(x * C, xC), `en x = ${x}`).toBeGreaterThan(medio + COLUMNAS_MURO.ancho);
+  });
+});
+
+describe('El suelo mojado se engancha en el sombreador de Three (M32)', () => {
+  const aire = crearAireMojado({ cenit: 0, horizonte: 0, resplandor: 0, sodio: 0 });
+  const armar = (material: MeshStandardMaterial) => {
+    const s = { vertexShader: ShaderLib.standard.vertexShader, fragmentShader: ShaderLib.standard.fragmentShader, uniforms: {} as Record<string, unknown> };
+    material.onBeforeCompile(s as never, null as never);
+    return s;
+  };
+
+  for (const detalle of [0, 1, 2] as const) {
+    it(`(detalle ${detalle}) la calzada lleva sus líneas, los dos llevan charcos y reflejos, y en Baja no se calculan los faroles`, () => {
+      const [calzada, anden] = [new MeshStandardMaterial(), new MeshStandardMaterial()];
+      mojarSuelo(calzada, aire, { calzada: { zBordillo: 23, zOpuesto: 30, cebra: [16, 19] }, detalle });
+      mojarSuelo(anden, aire, { detalle });
+      for (const [cual, m] of [['calzada', calzada], ['anden', anden]] as const) {
+        const s = armar(m);
+        expect(s.vertexShader).toContain('pSuelo = (modelMatrix');
+        for (const e of ['charcoSuelo = smoothstep', 'roughnessFactor = mix(roughnessFactor, 0.07, charcoSuelo);', 'reflejoSuelo(pSuelo, nSuelo, material.roughness)', `#define FAROLES_SUELO ${[0, 4, 7][detalle]}`]) expect(s.fragmentShader, `${cual}: ${e}`).toContain(e);
+        expect(s.fragmentShader.includes('enCebra')).toBe(cual === 'calzada');
+        expect(s.uniforms.uVelo).toBe(aire.uVelo);
+      }
+      expect(calzada.customProgramCacheKey()).not.toBe(anden.customProgramCacheKey());
+    });
+  }
+
+  it('el escombro también', () => {
+    const m = new MeshStandardMaterial({ vertexColors: true });
+    empedrar(m);
+    expect(armar(m).fragmentShader).toContain('pedazoSuelo(g * 2.3)');
   });
 });

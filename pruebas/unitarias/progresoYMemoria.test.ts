@@ -2,6 +2,7 @@
 // la dueña de las estadísticas de la partida (se guardan, se restauran y salen en la pantalla final).
 import { describe, expect, it } from 'vitest';
 import { MemoriaMundo } from '../../src/director/MemoriaMundo';
+import { Memoria } from '../../src/ia/Memoria';
 import { BusEventos } from '../../src/nucleo/BusEventos';
 import type { MapaEventos } from '../../src/nucleo/Eventos';
 import { Progreso, RECORDAR_OBJETIVO_CADA } from '../../src/narrativa/Progreso';
@@ -115,6 +116,23 @@ describe('Progreso por piso (cada piso recuerda lo suyo; el inventario viaja con
     expect(p.criaturaDespierta).toBe(true);
   });
 
+  it('lo que pasó en otro piso se puede preguntar desde este (M27), también con la partida recién cargada; `tiene` sigue sin verlo', () => {
+    const { p } = jugarArriba();
+    p.marcarSilencioso('coro:arriba');
+    expect(p.pasoAlgunaVez('coro:arriba'), 'en el mismo piso').toBe(true);
+    p.cambiarPiso('arriba', ABAJO);
+    expect(p.tiene('coro:arriba')).toBe(false);
+    expect(p.pasoAlgunaVez('coro:arriba')).toBe(true);
+    expect(p.pasoAlgunaVez('coro:nadie')).toBe(false);
+    // Como sale y entra en la partida guardada: no hizo falta un campo nuevo.
+    const guardado = JSON.parse(JSON.stringify({ aqui: p.exportar(), otros: p.exportarOtros() }));
+    const q = new Progreso(new BusEventos<MapaEventos>(), ABAJO.objetivos, ABAJO.reglas);
+    q.importar(guardado.aqui, guardado.otros);
+    expect(q.pasoAlgunaVez('coro:arriba')).toBe(true);
+    q.importar(null);
+    expect(q.pasoAlgunaVez('coro:arriba'), 'una partida nueva no la recuerda').toBe(false);
+  });
+
   it('al volver, el piso sigue como lo dejé; y el que dejo queda recordado para la partida guardada', () => {
     const { p } = jugarArriba();
     p.cambiarPiso('arriba', ABAJO);
@@ -180,5 +198,24 @@ describe('MemoriaMundo.estadisticas', () => {
     m.restaurarEstadisticas({ sustos: 3, persecuciones: 1, muertes: 2, cambiosMundo: 6 });
     m.reiniciarEstadisticas();
     expect(m.estadisticas).toEqual({ sustos: 0, persecuciones: 0, muertes: 0, cambiosMundo: 0 });
+  });
+});
+
+describe('un televisor a todo volumen (M26)', () => {
+  const tele = { origen: 'radio', causa: 'televisor' } as const;
+  it('la ocupa como un timbre: un ruido más débil del jugador no la saca de ahí, y uno fuerte sí', () => {
+    const m = new Memoria();
+    expect(m.registrarRuido(1, 1, 0.1, 0, null, tele)).toBe(true);
+    const paso = { x: 9, z: 9, intensidad: 0.1, origen: 'jugador', causa: 'paso' } as const;
+    expect(m.registrarRuido(9, 9, 0.08, 1, paso, paso)).toBe(false);
+    expect(m.ultimoRuido).toMatchObject({ x: 1, z: 1 });
+    expect(m.registrarRuido(9, 9, 0.3, 2, paso, paso)).toBe(true);
+  });
+
+  it('el murmullo de una radio no la ocupa', () => {
+    const m = new Memoria();
+    m.registrarRuido(1, 1, 0.1, 0, null, { origen: 'radio', causa: 'radio' });
+    const paso = { x: 9, z: 9, intensidad: 0.1, origen: 'jugador', causa: 'paso' } as const;
+    expect(m.registrarRuido(9, 9, 0.08, 1, paso, paso)).toBe(true);
   });
 });

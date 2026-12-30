@@ -7,7 +7,7 @@
 //   baja su grito;
 // - los sonidos nuevos: números finitos, no vacíos, sin pasarse de 1.
 // Cómo se ve se prueba caminando (pruebas/recorridos/piso1.spec.ts).
-import { Group, Texture } from 'three';
+import { Group, Texture, type Mesh } from 'three';
 import { describe, expect, it } from 'vitest';
 import { RECETAS_CALLE } from '../../src/audio/sintesis/RecetasCalle';
 import type { IdSonido, OpcionesSonido } from '../../src/audio/TiposAudio';
@@ -117,6 +117,45 @@ describe('Las piezas del derrumbe', () => {
   }
 });
 
+describe('Lo que sale de la fachada (alféizares, rejas, el nombre, los tanques) cae con ella (M32)', () => {
+  it('se hunde lo mismo que la masa, desaparece al terminar de caer y vuelve a su sitio al reiniciar', () => {
+    const relieve = new Group();
+    const d = new Derrumbe(def, fachada, new Group(), 0, relieve);
+    expect([relieve.visible, relieve.position.y, relieve.rotation.x]).toEqual([true, 0, 0]);
+    d.iniciar();
+    let antes = 0;
+    let conFachada = 0;
+    for (let t = 0; t < 8; t += 1 / 60) {
+      d.actualizar(1 / 60);
+      const s = hundimiento(d.tiempo, altoEdificio(def));
+      expect(relieve.position.y).toBeLessThanOrEqual(antes + 1e-6);
+      antes = relieve.position.y;
+      if (s < altoEdificio(def)) {
+        conFachada++;
+        expect(relieve.visible).toBe(true);
+        expect(-relieve.position.y, `a los ${d.tiempo.toFixed(2)} s`).toBeGreaterThan(s * 0.9 - 2);
+      }
+    }
+    expect(conFachada).toBeGreaterThan(60);
+    expect(relieve.visible).toBe(false);
+    d.reiniciar();
+    expect(relieve.visible).toBe(true);
+    expect(relieve.position.y).toBeCloseTo(0, 6);
+    expect(relieve.position.z).toBeCloseTo(0, 6);
+    expect(relieve.rotation.x).toBeCloseTo(0, 6);
+  });
+
+  it('el montón trae lo mismo en las tres calidades: posición, normal, color y textura', () => {
+    for (const detalle of [0, 1, 2] as const) {
+      const d = new Derrumbe(def, fachada, new Group(), detalle);
+      const monton = d.grupo.getObjectByName('derrumbe-monton') as Mesh;
+      expect(Object.keys(monton.geometry.attributes).sort()).toEqual(['color', 'normal', 'position', 'uv']);
+      const y = monton.geometry.getAttribute('position').array as Float32Array;
+      expect(y.every((v) => Number.isFinite(v))).toBe(true);
+    }
+  });
+});
+
 describe('El final en la calle', () => {
   function armar(sinSustosFuertes = false) {
     const edificio = new Group();
@@ -126,6 +165,8 @@ describe('El final en la calle', () => {
     const sonidos: Array<{ id: IdSonido; opciones: OpcionesSonido }> = [];
     const registro: string[] = [];
     let ocultos = 0;
+    const oidos: number[] = [];
+    const farol = { pie: { x: 12, z: 30 }, mando: null as number | null, estado: 'encendida', fijarEstado: (e: string) => void (farol.estado = e) };
     /** Cuántos sonidos iban cuando la escena tras los créditos calló la calle. */
     let desdeSilencio = Infinity;
     const vibraciones: Array<[number, number]> = [];
@@ -142,6 +183,7 @@ describe('El final en la calle', () => {
           sonidos.push({ id, opciones });
           return null;
         },
+        fijarSilencioAmbiente: (f: number) => oidos.push(f),
         detenerTodo: () => {
           registro.push('silencio');
           desdeSilencio = sonidos.length;
@@ -155,6 +197,7 @@ describe('El final en la calle', () => {
         exterior: { derrumbe },
         salidas: [{ objeto: { position: { x: 21, y: 0, z: 19.5 } } }],
         ocultarAdentro: () => ocultos++,
+        lamparas: [{ pie: null }, farol],
       },
     });
     falso.bus.on('subtitulo', ({ texto }) => registro.push(`sub:${texto}`));
@@ -162,7 +205,7 @@ describe('El final en la calle', () => {
     falso.bus.on('tarjeta', ({ titulo }) => registro.push(`tarjeta:${titulo}`));
     const acciones: AccionesGuion = {
       mostrarSusto: () => registro.push('susto'),
-      fundido: (aNegro) => registro.push(`fundido:${aNegro}`),
+      fundido: (aNegro, _s, seLee) => registro.push(`fundido:${aNegro}${seLee ? ' y se lee' : ''}`),
       fijarSoloMirar: (si) => registro.push(`soloMirar:${si}`),
       terminarPartida: () => registro.push('fin'),
       despertar: () => registro.push('despertar'),
@@ -182,7 +225,7 @@ describe('El final en la calle', () => {
       }
       return marcas;
     };
-    return { final, derrumbe, sonidos, registro, correr, efectos, vibraciones, ocultos: () => ocultos, ctx: falso.ctx, trasElSilencio: () => sonidos.slice(desdeSilencio) };
+    return { final, derrumbe, sonidos, registro, correr, efectos, vibraciones, oidos, farol, ocultos: () => ocultos, ctx: falso.ctx, trasElSilencio: () => sonidos.slice(desdeSilencio) };
   }
 
   it('en el andén: golpean el vidrio y revientan las ventanas, cada vez más arriba; sin llegar, no pasa nada más', () => {
@@ -225,8 +268,15 @@ describe('El final en la calle', () => {
     expect(f.sonidos.map((s) => s.id)).toEqual(expect.arrayContaining(['crujido_concreto', 'chillido', 'derrumbe', 'escombros']));
     expect(f.registro.filter((r) => r === `tarjeta:${SOBREVIVISTE}`)).toHaveLength(1);
     expect(f.registro.filter((r) => r === 'fin')).toHaveLength(1);
-    const orden = ['soloMirar:true', `sub:${TEXTOS_FINAL.cae}`, 'fundido:true', `tarjeta:${SOBREVIVISTE}`, 'soloMirar:false', 'fin'].map((r) => f.registro.indexOf(r));
+    const orden = ['soloMirar:true', `sub:${TEXTOS_FINAL.cae}`, 'fundido:true y se lee', `tarjeta:${SOBREVIVISTE}`, 'soloMirar:false', 'fin'].map((r) => f.registro.indexOf(r));
     for (let i = 1; i < orden.length; i++) expect(orden[i]).toBeGreaterThan(orden[i - 1]);
+    // Un sonido, una línea (M30): solo las tres ventanas de después de la primera llevan la suya con flecha.
+    expect(f.registro.filter((r) => r.startsWith('sonido:'))).toEqual(Array(3).fill(`sonido:${TEXTOS_FINAL.ventana}`));
+    // El farol se apaga con el edificio, sin quedarse a medias; el polvo tapa los oídos y la lluvia vuelve entera.
+    expect(f.farol).toMatchObject({ estado: 'apagada', mando: null });
+    expect(f.oidos[0]).toBeLessThan(0.1);
+    expect(f.oidos.at(-1)).toBe(1);
+    expect(f.oidos).toEqual([...f.oidos].sort((a, b) => a - b));
   });
 
   it('si llego al farol antes de tiempo, los golpes que faltaban llegan seguidos y después se cae igual', () => {
@@ -258,7 +308,6 @@ describe('El final en la calle', () => {
       `sub:${T.seCorta}`,
       `sub:${T.sigues}`,
       `sub:${T.golpes}`,
-      `sonido:${T.golpesDonde}`,
       'fin',
     ].map((r) => [r, f.registro.indexOf(r)] as const);
     for (const [r, i] of orden) expect(i, r).toBeGreaterThanOrEqual(0);

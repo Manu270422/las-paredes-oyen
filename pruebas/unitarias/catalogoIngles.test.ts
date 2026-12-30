@@ -21,12 +21,18 @@ const IGNORADOS: ReadonlyArray<{ patron: RegExp; razon: string }> = [
   { patron: /^\(pointer: coarse\)$|^\[data-navegable\]/, razon: 'consultas CSS y selectores' },
   { patron: /(sans-serif|monospace|cursive)$/, razon: 'familias tipográficas' },
   { patron: /^EXT_|^YXZ$|^HRTF$|^TextToSpeech$/, razon: 'extensiones de WebGL, órdenes de rotación y nombres de API' },
-  { patron: /\b(uniform|varying|gl_FragColor|gl_Position)\b/, razon: 'código GLSL' },
+  { patron: /\b(uniform|varying|gl_FragColor|gl_Position|diffuseColor|vec[234])\b/, razon: 'código GLSL' },
   { patron: /^niño$/, razon: 'palabra que se busca en la descripción española de una voz (Hablantes.hablanteDe)' },
+  { patron: /^[a-z-]+:[^;]+(;[a-z-]+:[^;]+)+$/, razon: 'estilos CSS en línea (las pantallas de emergencia no dependen de la hoja de estilos)' },
+  { patron: /^(el obrero no arrancó|no contestó a tiempo)$/, razon: 'motivos del taller de texturas: van a la consola, para quien programa' },
   {
-    patron: /^(EL TE OYE|NO LE|CONTESTE|HUYE|ESCAPA|VIENE|POR TI|QUE NADIE|SALGA|MENTIROSO|Andrés 4 años|\d años|4 PERSONAS|300 KG)$/,
+    patron: /^(página cerrada|cerrada en segundo plano|cortada de golpe|último latido: |lo último en la partida: |la sesión anterior se cortó|última señal a las|el audio (se cortó|dice que suena|no vuelve solo|volvió)|error del dispositivo de audio|cambiaron los dispositivos de audio|memoria \(MB\)|la página (se congeló|se ocultó|volvió a verse)|la tarjeta gráfica (perdió|recuperó) el contexto|el contexto gráfico no volvió)|^reloj \{0\} s$/,
+    razon: 'el registro técnico (M29): solo se lee en el modo creador, en español',
+  },
+  {
+    patron: /^(EL TE OYE|NO LE|CONTESTE|HUYE|ESCAPA|VIENE|POR TI|QUE NADIE|SALGA|MENTIROSO|Andrés 4 años|\d años|4 PERSONAS|300 KG|MARZO|Dios bendiga|este hogar|Cierre siempre\.|Si tocan,|no abra\.|Y no mire\.|EL OÍDO|hoy mi mamá me midió|EDIFICIO ALMENDROS|ADMINISTRACION|CERRADO|CLAUSURA|NO PASE|EDIFICIO ALM_NDROS|PELIGRO|EDIFICIO EN DEMOLICIÓN|Constructora Horizonte S\.A\.S\.|las paredes oyen|DROGUERÍA|MISCELÁNEA|SE ARRIENDA)$/,
     razon:
-      'texto pintado en las texturas del edificio (pintadas, estaturas, la placa del ascensor): es parte del mundo, que está en Bucaramanga, y se pinta una sola vez al cargar. Su sentido lo repiten en inglés los documentos y subtítulos',
+      'texto pintado en las texturas del edificio (pintadas, estaturas, la placa del ascensor, los papeles pegados en las paredes, los letreros de la calle): es parte del mundo, que está en Bucaramanga, y se pinta una sola vez al cargar. Su sentido lo repiten en inglés los documentos y subtítulos',
   },
 ];
 

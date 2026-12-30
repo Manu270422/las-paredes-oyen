@@ -64,13 +64,15 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
       const luz = ctx.nivel.lamparas.find((l) => l.id === 'luzAscensor')!.estado;
       // Pruebo subir: ningún botón se enciende.
       const subir = ascensor.botones.find((b) => b.hacia === 'piso2')!;
+      const desde = subs.length;
       const texto = await window.__usar!(subir.id);
       await P.esperarJuego(0.5);
       return {
         sinCorriente,
         luz,
         texto,
-        dijo: subs.at(-1) ?? '',
+        // Lo que dijo el ascensor: un roce en los muros puede oírse a la vez y no tiene que ver.
+        dijo: subs.slice(desde).filter((s) => !s.startsWith('sonido:')).at(-1) ?? '',
         fase: ascensor.fase,
         llego: ctx.progreso.tiene('llego:piso1'),
         objetivo: ctx.progreso.objetivoActual()?.id ?? null,
@@ -229,7 +231,9 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
           golpeVidrio: subs.includes('[Golpean el vidrio de la puerta. Desde adentro]'),
           ventanas: subs.filter((s) => s === 'sonido: un vidrio revienta, cada vez más arriba').length,
           cae: subs.includes('[El edificio se viene abajo]'),
-          grito: subs.includes('sonido: su grito, dentro del edificio'),
+          grito: subs.includes('[Su grito, adentro, entre el concreto]'),
+          sube: subs.includes('[Algo sube por dentro del edificio, golpeando. Revientan los vidrios]'),
+          dobles: subs.filter((s) => /^sonido: .*(edificio|vidrio de la puerta)/.test(s)),
           tarjeta: subs.find((s) => s.startsWith('tarjeta: Sobreviviste')) ?? null,
         };
       }),
@@ -241,6 +245,10 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
     expect(await queSeVe(page, '.pausa .boton--principal'), 'la pausa se ve encima del negro').toBe('visible');
     await page.locator('.pausa').getByRole('button', { name: 'Continuar', exact: true }).click();
     // Tras "Sobreviviste", los créditos y la escena de después (unos 47 s sobre el negro) y la pantalla final.
+    await page.waitForFunction(() => (window as unknown as { __subtitulos: string[] }).__subtitulos.some((s) => s.includes('¿Sigues ahí?')), null, { timeout: 90_000 });
+    await page.waitForTimeout(700);
+    Object.assign(r, { sigueLeyendose: await queSeVe(page, '.subtitulos .subtitulo:last-child') });
+    await page.screenshot({ path: info.outputPath('2b-sigues-ahi.png') });
     await page.waitForFunction(() => window.__juego?.estado === 'fin', null, { timeout: 90_000 });
     Object.assign(
       r,
@@ -276,9 +284,13 @@ test.describe.serial('El Piso 1 caminando, hasta salir del edificio', () => {
     expect(r.aSalvo, 'en el farol, a salvo').toBe(true);
     expect(r.enElFarol as number, 'llegó caminando hasta el farol').toBeLessThan(2.1);
     expect(r.golpeVidrio, 'en el andén golpean el vidrio de la puerta, desde adentro').toBe(true);
-    expect(r.ventanas, 'revientan cuatro ventanas, cada vez más arriba').toBe(4);
+    // Cuatro ventanas: la primera la cuenta la línea larga; las otras tres, su línea con flecha (M30: un sonido, una línea).
+    expect(r.sube, 'la primera ventana').toBe(true);
+    expect(r.ventanas, 'y tres más, cada vez más arriba').toBe(3);
+    expect(r.dobles, 'ningún sonido escrito dos veces').toEqual([]);
+    expect(r.sigueLeyendose, 'sobre el negro, «¿Sigues ahí?» se lee').toBe('visible');
     expect(r.cae, 'el edificio se viene abajo').toBe(true);
-    expect(r.grito, 'su grito, adentro, con su subtítulo de dirección').toBe(true);
+    expect(r.grito, 'su grito, adentro, con su subtítulo').toBe(true);
     expect(cayendo.puertaSeDibuja, 'cayendo, lo de adentro (la puerta) ya no se dibuja').toBe(false);
     expect(nieblaPolvo, 'el polvo espesa la niebla: te traga').toBeGreaterThan(nieblaAntes + 0.12);
     expect(r.tarjeta, 'sobre el negro, "Sobreviviste" (solo el título)').toBe('tarjeta: Sobreviviste / ');

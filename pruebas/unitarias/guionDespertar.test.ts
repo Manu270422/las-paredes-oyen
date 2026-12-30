@@ -25,7 +25,7 @@ function armar(banderas: string[], inventario: string[] = []) {
     // La linterna encendida: así no se mezcla la pista de encenderla.
     linterna: { encendida: true },
     memoria: { habitacionActual: 'escalera' },
-    nivel: { interactuables: [{ id: 'llaveEscalera', objeto: { position: llave } }], aplicarLuzDe: () => undefined, lamparas: [] },
+    nivel: { interactuables: [{ id: 'llaveEscalera', objeto: { position: llave } }], aplicarLuzDe: () => undefined, lamparas: [], telefonos: [] },
     // La secuencia final solo se agenda: aquí no corre (se prueba en guion.spec.ts).
     programador: { ahora: 0, secuencia: () => undefined, despues: () => undefined },
     director: { bloquear: () => undefined, activo: true },
