@@ -1149,3 +1149,18 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
   otra etapa general de estabilización.»
 - **Pendiente de él:** si las capturas y los documentos internos siguen públicos, o si el repositorio pasa a privado.
 - **Estado:** ver `CLAUDE-REPORT.md` R27. El mensaje daba por hacer los cinco commits de M33; el creador ya los había subido ese día (`bbe15ee`).
+
+### D-063
+
+- **Fecha:** 2026-12-30 · **Referencia:** M35, «Compatibilidad gráfica y preparación de la validación móvil del Capítulo 1», con Codex R16 y ChatGPT
+- **Decidido:**
+  - **Cerrar CX-49,** tras la verificación independiente de Codex. CX-45, CX-46 y la recuperación gráfica siguen cerrados.
+  - **CX-47 sigue abierto** hasta resolver los casos que quedaron en R16. CX-16 sigue suspendido y CX-48, registrado.
+  - **Las manos, la botella y el escondite del 402 siguen experimentales,** fuera de producción, hasta su aprobación definitiva.
+- **Autorizado:** corregir todos los casos de R16 (las doce aperturas juntas, 2 °C como mucho entre todas, `conManos` sí o no, dos bloques válidos de cada
+  uno en A-B-B-A, un estreno y dos reaperturas por bloque, el recorrido verificado) conservando los 132 controles; corregir los diez casos de CL-09
+  sin cambiar cómo se ven, comparando antes y después en las tres calidades; y dejar lista la herramienta para medir en el teléfono.
+- **Restricciones:** solo desde `C:`; nada en `D:`. Sin tocar la dirección artística, la dificultad ni la historia. «No simules resultados físicos ni
+  presentes las mediciones del emulador como resultados del Realme C55.» Pruebas focalizadas, tipos y compilación. Sin Vitest, B8, mediciones
+  restringidas, dependencias nuevas, commits, push, merge, publicación, versión de Android ni llaves. Se conservan el stash y `estructura.txt`.
+- **Estado:** ver `CLAUDE-REPORT.md` R28.

@@ -7,99 +7,85 @@
 
 | Campo | Valor |
 |---|---|
-| Revisión | **R27** · 2026-12-30 · Claude Code (Claude Opus 5.6) |
-| Intervención | **M34** ([D-062](DECISIONS.md#d-062)): cierre técnico y respaldo remoto |
-| Git | `sprint-5`, HEAD `bbe15ee`, igual que `origin/sprint-5`; stash `b230cdbc`. Los commits y el push los hizo el creador. Lo de M34 está sin commit |
-| Codex leído | `CODEX-REPORT.md` **R15** (`1bc3c9bf…`), sobre M33 |
-| Anterior | [R26](historial/2026-12-30-CLAUDE-REPORT-R26.md) (`55f14c39…`, M33) |
+| Revisión | **R28** · 2026-12-30 · Claude Code (Claude Opus 5.6) |
+| Intervención | **M35** ([D-063](DECISIONS.md#d-063)): compatibilidad gráfica y preparación de la validación móvil |
+| Git | `sprint-5`, HEAD `451a592`, igual que `origin/sprint-5`; stash `b230cdbc`. Lo de M35 está sin commit |
+| Codex leído | `CODEX-REPORT.md` **R16** (`f7d348c4…`), sobre M34 |
+| Anterior | [R27](historial/2026-12-30-CLAUDE-REPORT-R27.md) (`b1899670…`, M34) |
 
-## 1. Los cinco commits ya están en GitHub
-
-El encargo los daba por hacer, pero el creador los hizo y los subió el 30 a las 15:19. **[VERIFICADO]**
-
-| Commit | Qué lleva | Archivos |
-|---|---|---:|
-| `eef0d6e` | Servidor local, herramientas y Android | 41 |
-| `099375b` | El juego y sus recursos | 408 |
-| `7ddbcfd` | Las pruebas | 67 |
-| `0c12b1c` | Los documentos, con Codex R14 y R15; 66 son internos (`docs/colaboracion`) | 86 |
-| `bbe15ee` | Las capturas (40 MB) | 143 |
-
-- **745 archivos, los que contó Codex.** La identidad es la del creador y no hay atribuciones automáticas. Fuera quedó solo `estructura.txt`.
-- **Vercel** hizo una vista previa. Pide iniciar sesión, así que no está abierta al público. El sitio público y Android no cambiaron.
-- **Las capturas y los documentos internos ya son públicos** (§4).
-
-## 2. Las correcciones
+## 1. Estado de los hallazgos
 
 | Hallazgo | Estado |
 |---|---|
-| **CX-45**, **CX-46** y la recuperación gráfica | **Cerrados** por el creador |
-| **CX-47** · la comparación aceptaba aperturas malas | **Corregido, abierto hasta que lo revise Codex** |
-| **CX-49** · las luces de los cerros | **Corregido, abierto hasta que lo revise Codex** |
-| **CX-48** y **CX-16** | Registrado; suspendido |
-| **CL-09** · diez `smoothstep` más con el mismo defecto | **Nuevo, sin tocar** (abajo) |
+| **CX-49** · las luces de los cerros | **Cerrado** por el creador |
+| **CX-45**, **CX-46** y la recuperación gráfica | Cerrados |
+| **CX-47** · la comparación de Android | Los casos de R16, **corregidos. Abierto hasta que lo revise Codex** |
+| **CL-09** · diez `smoothstep` al revés | **Corregidos. Abierto hasta que lo revise Codex** |
+| **CX-16** y **CX-48** | Suspendido; registrado |
+| **CL-10** · en Ultra se ven los escombros a través del polvo | **Nuevo, sin tocar** (§3) |
 
-**CX-47** (`herramientas/android/sondas.mjs`). Cada apertura se revisa sola antes de la mediana: cuántas son, sus tiempos, su temperatura y su aviso térmico.
-Una mala entre doce basta para no concluir. No vale empezar a 34 °C o más ni con aviso térmico, que es el mismo límite con el que la herramienta acepta arrancar. Los 2 °C de
-diferencia se miden entre todas las aperturas. Y el orden tiene que ser A-B-B-A. Los tres casos de Codex concluían antes y ahora no.
+## 2. CX-47 [VERIFICADO]
 
-**CX-49** (`src/render/CieloExterior.ts`). La expresión de Codex. **La imagen es idéntica, píxel por píxel, en Baja, Media y Alta.** Es lo único que cambia en el código compilado.
+Los casos de R16 concluían y ya no concluyen. La causa de fondo era que la comparación le creía al resumen de cada archivo. Ahora **vuelve a juzgar con los datos**:
 
-**CL-09 · Baja · [PROPUESTA].** Buscando otros casos aparecieron diez: `Camioneta.ts:192`, `SalpicadurasLluvia.ts:61`, `SueloMojado.ts:162, 167 y 168`, y
-`postproceso.frag.glsl:123, 124, 125, 131 y 132` (la mirilla). La autorización era solo para el cielo. El arreglo es el mismo y tampoco debería cambiar la imagen; conviene hacerlo
-antes de publicar. Ninguno está en `main`.
+- **Las doce aperturas juntas:** 2 °C como mucho entre todas, antes de separar la primera de las demás. Los cuatro paseos, igual entre ellos.
+- **Cada bloque:** la primera apertura recién instalada y dos más, en ese orden. Dos bloques de cada APK, en A-B-B-A.
+- **`conManos`:** sí o no. Cualquier otra cosa invalida el bloque.
+- **Los paseos:** recorrido y manos se juzgan otra vez con las muestras; el total tiene que salir de ellas y durar lo pedido. En `auto` no se compara.
 
-## 3. Resultados [VERIFICADO]
+**Para no volver sobre esto,** una prueba daña cada dato de los archivos de una tanda, uno por uno y también en los cuatro bloques a la vez. Con la versión de M34 seguía concluyendo con
+41 datos que importan; ahora, con ninguno. Los que no cuentan están en una lista a la vista. Los 132 controles anteriores se conservan, ya escritos en el proyecto.
 
-- **`calleM32` y `medicionAndroid`: 14 de 14,** con cuatro pruebas nuevas.
-- **Unitarias, con el corredor propio que no es Vitest:** 903 de 903. **Tipos:** 0 y 0.
-- **Compilación de producción:** correcta, 174 archivos, 26 MB, sin nada experimental. `dist` quedó actualizado.
-- **No repetí la batería completa:** en el juego solo cambió esa línea, y la imagen es la misma.
-- **No probado:** la herramienta de Android con un dispositivo, ni CX-49 en un celular.
+**Aperturas y paseos se miran por separado,** y es a propósito: nunca se comparan entre sí, y cada paseo empieza algo más caliente por las tres aperturas de antes, igual en A que en B.
+Juntarlos tumbaría tandas buenas. Quedó escrito en el [plan](../pruebas/plan-android-M35.md).
 
-Las salidas están en [evidencias de M34](historial/2026-12-30-claude-evidencias-M34.md).
+**Añadido a la herramienta:** si después de descansar el teléfono sigue a más de 2 °C de como empezó, la tanda para. Ya no podría concluir y solo gastaría una batería que está mal.
 
-## 4. GitHub: privacidad
+## 3. CL-09 [VERIFICADO]
 
-**Nada sensible.** Ni en lo publicado ni en todo el historial hay claves, llaves de firma, `.env` ni contraseñas. El `.gitignore` ahora los cubre en todo el proyecto y deja
-pasar las plantillas (`.example`, `.sample`, `.template`). No ignora ningún archivo que ya esté versionado.
+Los diez, con `1.0 - smoothstep(menor, mayor, x)`: la camioneta, las salpicaduras, tres del asfalto y cinco de la mirilla.
 
-**Las capturas y los documentos internos.** Quitarlos con otro commit no los esconde: siguen en el historial. Reescribirlo no está autorizado y tampoco garantiza que desaparezcan.
-Lo que sí los oculta de una vez es hacer privado el repositorio, y se puede deshacer.
+- **La imagen es la misma** en Baja, Media y Alta: lluvia, camioneta, asfalto mojado, mirilla y derrumbe (cayendo, con polvo y asentado). Como mucho cambia algún píxel suelto, un
+  nivel de 255: es redondeo.
+- **La comparación los ve:** al apagar cada uno, la imagen cambia.
+- **No queda ninguno al revés** en `src` ni en lo que el juego manda a compilar. Una prueba unitaria lo vigila.
+- **En Baja solo se usan los tres del asfalto.** No lleva salpicaduras ni gotas, y su mirilla es un círculo de CSS.
+- **Falta** verlo en un celular. Aquí la imagen ya salía bien antes: esto evita que otra tarjeta gráfica pinte otra cosa, y eso el PC no lo puede demostrar.
 
-**Qué pasa si se vuelve privado** (según GitHub y Vercel; no cambié nada):
+**CL-10 · Baja · [PROPUESTA].** Mirando las capturas: en calidad Ultra (`alta`), cuando el polvo es más espeso, se dibujan los escombros a través de él. Ya pasaba. **[HIPÓTESIS]** Las sombras de los
+rincones (SSAO) se suman después del polvo. No lo toqué: es de aspecto y no estaba autorizado.
 
-- **Vercel sigue sirviendo,** también en el plan gratuito, porque el repositorio es de una cuenta personal. La condición: que el autor de los commits sea el dueño del
-  proyecto en Vercel. No pude ver qué plan tiene.
-- **GitHub Actions** deja de ser gratis sin límite y pasa a una cuota de 12 USD al mes incluida en la cuenta gratuita. Cada compilación de Android tarda unos 3 minutos: cerca de
-  2 centavos.
-- **Se pierden** la estrella que tiene y sus seguidores. No tiene copias de terceros (forks) ni página de GitHub.
-- **Hay que iniciar sesión** para clonar, y los «issues» del README dejan de servirle al público. ChatGPT o cualquiera que lo lea por la web pierde el acceso.
-- **No borra** lo que alguien ya haya copiado mientras fue público.
+## 4. Resultados
 
-**[PROPUESTA]** Hacerlo privado: es un juego que va a la Play Store y ahí está todo, hasta el final. Y comprobarlo con un push a `sprint-5` antes de tocar `main`.
+- **Navegador: 32 de 32** (`medicionAndroid` 12, `calleM32` 6, `mirilla` 8, `sombreadoresM35` 6).
+- **Unitarias, con el corredor propio que no es Vitest:** 905 de 905. **Tipos:** 0 y 0.
+- **Compilación de producción:** correcta, sin nada experimental. Frente a M34 solo cambian esas diez expresiones. `dist` quedó actualizado.
+- **No repetí la batería completa:** el resto del juego no cambió.
 
-## 5. Recuperación
+Las salidas están en [evidencias de M35](historial/2026-12-30-claude-evidencias-M35.md).
 
-[07-RECUPERACION](../07-RECUPERACION.md) incluye ahora lo que pidió Codex: el SHA exacto, el clon limpio, la comparación de todos los archivos (también raíz, Android y `.github`), los
-recursos para compilar, lo que GitHub no guarda y otro puerto para no tocar la partida.
+## 5. Lista para medir, sin medir
 
-**La ensayé con un clon real de GitHub [VERIFICADO]:** mismo commit, limpio, con los mismos archivos, compila, y se puede empezar una partida. **Falta** el `npm ci` de verdad, que
-hace el creador: yo presté las dependencias del proyecto para no instalar nada.
+- **Dos APK nuevos** del mismo código, `M35-sin-manos` y `M35-con-manos`, en los respaldos del creador (`2026-12-30-APK-M35`). Los de M31 no traían la calle nueva.
+- **El [plan de M35](../pruebas/plan-android-M35.md)** dice qué preparar, qué se corre y con qué se decide.
+- **La herramienta se ensayó en un emulador** con la tanda completa: los ocho archivos se juzgaron bien, sin reparos falsos. No concluyó, y es lo correcto: ahí el mismo APK varía más de lo
+  que se quiere medir. De esos números no se saca nada sobre las manos ni sobre el Realme.
+- **De ahí salió un arreglo:** si el juego no cargaba, la herramienta se iba y lo dejaba abierto, calentando el teléfono. Ahora lo cierra siempre que se detiene.
+- **En el Realme C55 no se ha medido nada.** CX-16 sigue suspendido. Hacen falta la autorización del creador y con qué cargar el teléfono: tiene la batería gastada.
+
+Las manos, la botella y el escondite siguen fuera de producción.
 
 ## 6. Lo que falta
 
-1. **El creador:** los commits de M34, el push y la recuperación completa.
-2. **El creador:** jugar la versión de producción y revisar textos y voces.
-3. **El creador decide:** si el repositorio pasa a privado, CL-09, y las manos, la botella y el escondite.
-4. **Codex** revisa CX-47 y CX-49.
-5. **Con permiso:** `medirCerraduras`, la versión de Android (hoy 1.0.2, código 3), el paquete firmado, probarlo en un celular, `main` y publicar.
+1. **Codex** revisa CX-47 y CL-09.
+2. **El creador:** los commits de M35, jugar la versión de producción, revisar textos y voces, y la recuperación con `npm ci`.
+3. **El creador decide:** cuándo se mide en el teléfono, CL-10, si el repositorio pasa a privado (hoy sigue público) y, después de medir, las manos, la botella y el escondite.
+4. **Con permiso:** la versión de Android (hoy 1.0.2, código 3), el paquete firmado, `main` y publicar.
 
-**Riesgos:** nada de M24 a M34 se ha medido en un teléfono. Los APK `M31b` y el paquete web local de Android están viejos: hay que volver a generarlos. Los originales, el stash y las
-llaves no están en GitHub.
+## 7. Para Codex: revisión focalizada
 
-## 7. Para Codex
-
-- **`sondas.mjs`:** `juzgarCalor`, `juzgarApertura` y `comparar`. Tus tres controles y otros más están en `medicionAndroid.spec.ts`. Que no quede otra forma de concluir con datos malos.
-- **`CieloExterior.ts:81`:** tu expresión. **CL-09:** si estás de acuerdo con los diez y con arreglarlos igual.
-- **`.gitignore`:** que no falte ningún tipo de llave ni tape algo que deba versionarse.
+- **`sondas.mjs`:** `juzgarArchivo`, `juzgarArranques`, `juzgarPaseo`, `corridasDe` y `comparar`. Tus casos y el barrido están en `medicionAndroid.spec.ts`; la tanda inventada, en `tandaAndroid.ts`.
+  Lo que más sirve: si algo de la lista `LIBRES` debería contar.
+- **Los diez de CL-09:** `Camioneta.ts:192`, `SalpicadurasLluvia.ts:61`, `SueloMojado.ts:162, 167 y 168`, `postproceso.frag.glsl:123, 124, 125, 131 y 132`. Se comparan con
+  `sombreadoresM35.spec.ts` (menos de un minuto con tres navegadores).
+- `calleM32.spec.ts` solo cambia de sitio: lo común pasó a `ayudasCalle.ts`.

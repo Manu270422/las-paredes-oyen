@@ -514,6 +514,9 @@ La intro también se abre desde el menú ("Ver la introducción"). En las prueba
   pone los golpes de las gotas (0 / 420 / 900). `empedrar(material)` vuelve escombro el montón del derrumbe.
 - **El cielo se dibuja de último,** pegado al fondo, para no pintar lo que las casas van a tapar. En Baja, Three aplica la niebla después del
   tono, así que el velo de polvo del cielo también va después: si no, queda un hueco claro u oscuro en medio del polvo.
+- **Los bordes de `smoothstep`, de menor a mayor** (CX-49, CL-09): al revés, GLSL ES no dice qué sale, y un celular puede pintar otra cosa que el PC.
+  Para bajar en vez de subir, `1.0 - smoothstep(menor, mayor, x)`. Lo vigila `sombreadores.test.ts` en todo `src`, y `sombreadoresM35.spec.ts` compara
+  el cuadro con la expresión de antes.
 - **La luz del farol por la puerta** (`mundo/calle/LuzPuerta.ts`, M32): una lámina que suma color en el piso del vestíbulo cuando se abre la
   puerta. Es solo dibujo: no alumbra al jugador ni cuenta para la visibilidad.
 - **El aire:** `Exterior` toma la niebla (`FogExp2`) y la luz hemisférica de la escena y las mezcla con las de afuera según la cámara; al ocultarse o al soltar el piso, las devuelve como estaban.
@@ -1014,10 +1017,14 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
   jugable, y la carga de las manos y su primer dibujo; una corrida sin el modelo que toca no vale, y `comparar` dice «NO CONCLUYE» en vez de
   dar un número dudoso. Desde M33 cuenta los cuadros por modelo dibujado (si se mezclan, no vale), no redondea antes de exigir el 95 %, y solo
   compara corridas terminadas, de la misma sesión y del mismo teléfono. Desde M34 revisa **cada apertura por separado antes de la mediana** (cuántas
-  son, sus tiempos, su temperatura y su aviso térmico: `juzgarApertura` y `juzgarCalor`) y solo acepta el orden del plan, A-B-B-A.
+  son, sus tiempos, su temperatura y su aviso térmico: `juzgarApertura` y `juzgarCalor`) y solo acepta el orden del plan, A-B-B-A. Desde M35 no se
+  fía del resumen que trae cada archivo: **vuelve a juzgar** el recorrido, las manos y el total con las muestras. Mira las doce aperturas juntas (2 °C
+  como mucho entre todas) y exige en cada bloque la primera y dos más. Una prueba daña cada dato de los archivos: o la comparación deja de concluir, o ese
+  dato está en la lista de los que no cuentan.
 - **Solo en F8:**
   - *La mano va con lo que mueve* (`Manos.seguir`): lee dónde está la hoja o el cajón y va con él mientras lo alcance. No lo empuja ni lo
     espera: con las manos apagadas, la puerta gira igual.
   - *La que llega sale de donde estaba la otra* (`Manos.relevar`), y la linterna se tuerce medio radián como mucho al girar rápido.
   - *La botella* (`creador/Roce.ts`): suena ella (`origen: 'entorno'`), no yo. Dos cuentas, sin motor de física; se quita con el programador.
-- **Pruebas:** `correccionesM31.spec.ts`, `instintoM31.spec.ts`, `medicionAndroid.spec.ts`; lo común de las manos, en `ayudasManos.ts`.
+- **Pruebas:** `correccionesM31.spec.ts`, `instintoM31.spec.ts`, `medicionAndroid.spec.ts`; lo común de las manos, en `ayudasManos.ts`; una tanda
+  inventada para probar cómo se juzga, en `tandaAndroid.ts`.

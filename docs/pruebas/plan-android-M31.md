@@ -4,8 +4,8 @@
 > esto**; la herramienta se ensayó completa en un emulador. Reemplaza al [plan de M30](plan-android-M30.md) (sus APK llevaban los errores
 > que Codex encontró en R13). La sesión sin cable y los criterios del juego solo siguen en el [plan de M29](plan-android-M29.md).
 
-> **Suspendido (D-060, D-061).** Y estos APK ya son viejos: no traen la calle de M32 ni la corrección de las manos de M33. Si se retoma, primero
-> hay que compilar otros dos. La herramienta de M34 ya no acepta las corridas hechas antes.
+> **Reemplazado por el [plan de M35](plan-android-M35.md).** Estos APK son viejos: no traen la calle de M32 ni las correcciones de M33 y M35. La medición sigue
+> suspendida.
 
 ## Los dos APK
 
