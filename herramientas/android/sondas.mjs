@@ -103,6 +103,12 @@ export function juzgarArranque(l, conManos) {
   return { ...r, variante: l.modelo?.variante ?? null, calidad: l.calidad, valido: motivo === null, motivo };
 }
 
+/** Cuadros contados de verdad: enteros, y nunca más con manos (ni con un modelo) que en total. */
+const cuentaBien = ({ cuadros, conManos, porModelo }) => [cuadros, conManos, ...Object.values(porModelo)].every((n) => Number.isInteger(n) && n >= 0) && conManos <= cuadros && Object.values(porModelo).every((n) => n <= conManos);
+
+/** Las manos que tocan en cada calidad. */
+const variantePara = (calidad) => (calidad === 'baja' ? 'baja' : 'media');
+
 /**
  * ¿Se midió con las manos que tocaban, o sin ellas? `lecturas`: lo que trae cada muestra (LEER → manos). Solo cuentan los cuadros que
  * dibujaron el modelo de esa calidad (`porModelo`: «variante|triángulos» → cuadros), no los que dibujaron cualquiera (CX-47).
@@ -110,7 +116,7 @@ export function juzgarArranque(l, conManos) {
 export function juzgarManos(lecturas, conManos, calidad) {
   const cuadros = lecturas.reduce((a, m) => a + (m?.cuadros ?? 0), 0);
   const con = lecturas.reduce((a, m) => a + (m?.conManos ?? 0), 0);
-  const quiere = calidad === 'baja' ? 'baja' : 'media';
+  const quiere = variantePara(calidad);
   const dibujados = lecturas.flatMap((m) => Object.entries(m?.porModelo ?? {})).filter(([, n]) => n > 0).map(([de, n]) => [...de.split('|'), n]);
   const buenos = dibujados.reduce((a, [v, t, n]) => a + (v === quiere && Number(t) === TRIANGULOS[quiere] ? n : 0), 0);
   // Hacia abajo: 94,96 no se anuncia como 95.
@@ -123,6 +129,7 @@ export function juzgarManos(lecturas, conManos, calidad) {
     typeof conManos !== 'boolean' ? 'esta compilación no dice si lleva manos'
     : lecturas.length === 0 || lecturas.some((m) => !m) ? 'no hay sonda: no sé si se pintaron las manos'
     : lecturas.some((m) => !m.porModelo) ? 'la sonda no dice qué modelo se dibujó (herramienta anterior a M33)'
+    : !lecturas.every(cuentaBien) ? 'las cuentas de la sonda no cuadran'
     : !cuadros ? 'no se dibujó ningún cuadro'
     : !conManos ? (variantes.length || con ? 'aparecieron las manos en la compilación que no las lleva' : null)
     : variantes.length === 0 ? 'no están las manos'
@@ -248,9 +255,11 @@ export const AL_PISO = `async (piso, banderas) => { const J = window.__juego;
 export function juzgarRecorrido(muestras, atascos) {
   const u = muestras.at(-1);
   if (!u) return { valido: false, motivo: 'sin muestras' };
+  if (!Array.isArray(atascos) || !muestras.every((m) => [m.vuelta, m.puntos, m.metros, m.atascos].every((n) => esNumero(n) && n >= 0))) return { valido: false, motivo: 'faltan datos del recorrido' };
   // En cada muestra tengo que haber andado: quieto, el dibujo cuesta otra cosa.
   const quietas = muestras.filter((m, i) => m.metros - (muestras[i - 1]?.metros ?? 0) < 3).length;
-  const motivo = u.vuelta < 1 ? 'no completó ni una vuelta' : atascos.length ? `se trabó ${atascos.length} veces` : quietas ? `${quietas} muestras casi sin moverse` : null;
+  const trabas = Math.max(atascos.length, ...muestras.map((m) => m.atascos));
+  const motivo = u.vuelta < 1 ? 'no completó ni una vuelta' : trabas ? `se trabó ${trabas === 1 ? 'una vez' : `${trabas} veces`}` : quietas ? `${quietas} muestras casi sin moverse` : null;
   return { valido: motivo === null, motivo, vueltas: u.vuelta, puntosDeControl: u.puntos, metros: u.metros, atascos };
 }
 
@@ -271,22 +280,30 @@ export const mediana = (v) => {
 };
 
 /** La diferencia de temperatura con la que dos corridas ya no se comparan (°C, al empezar). */
-const GRADOS = 2;
+export const GRADOS = 2;
 /** Lo que hace falta poder ver para decidir (los criterios del plan): si el mismo APK varía más que esto, las corridas no alcanzan. */
 const MARGEN = { fps: 2, 'pct>50ms': 1, hastaInicioMs: 500, deMaquinaMs: 500 };
 /** El único orden que vale, el del plan: sin manos, con, con, sin. */
 const ORDEN = 'ABBA';
+/** Lo que abre cada bloque del plan: la primera vez desde que se instaló y dos más. */
+const APERTURAS = [true, false, false];
+/** Lo que se le puede pedir al juego para comparar. En «auto» él elige, y puede elegir distinto en cada corrida. */
+const CALIDAD = /^(baja|media|alta)(30)?$/;
 /** El juego baja su resolución cuando va justo: a distinto tamaño, los FPS ya no hablan de lo mismo. */
 const TAMANO = 0.05;
 const promedio = (v) => v.reduce((a, b) => a + b, 0) / v.length;
 const a1 = (v) => Math.round(v * 10) / 10;
 const esNumero = (v) => typeof v === 'number' && Number.isFinite(v);
+const esFecha = (v) => typeof v === 'string' && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(v) && !Number.isNaN(Date.parse(v));
 const esHuella = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 
 /** Lo que se le pide al teléfono para empezar (medirAndroid.mjs no arranca desde aquí) y para comparar: sin aviso térmico y por debajo de esto. */
 const CALIENTE = { bateriaC: 34, avisoTermico: 1 };
+/** La parte de los minutos pedidos que un paseo tiene que haber medido: entre muestra y muestra se va un momento preguntando la memoria. */
+const COMPLETO = 0.9;
 /** Los tiempos de cada apertura que entran en la mediana. */
 const TIEMPOS = ['desdeElIconoMs', 'hastaInicioMs', 'gestoAMenuMs', 'empezarAJugableMs', 'deMaquinaMs'];
+const TIEMPOS_MANOS = ['cargaMs', 'gestoAPrimerDibujoMs', 'trasElPrimerCuadroMs'];
 
 /** Por qué no sirve una temperatura al empezar, o null. Un dato que falta no es un teléfono frío (CX-47). */
 export function juzgarCalor(t) {
@@ -300,42 +317,95 @@ export function juzgarCalor(t) {
     : null;
 }
 
-/** Por qué no sirve UNA apertura, o null: su propio veredicto, cada uno de sus tiempos y su calor. */
-export function juzgarApertura(a) {
-  if (a.valido !== true) return a.motivo ?? 'no se comprobó';
+/**
+ * Por qué no sirve UNA apertura, o null: su propio veredicto, cada uno de sus tiempos, las manos que tenía que llevar (`conManos`, en esa
+ * `calidad`) y su calor.
+ */
+export function juzgarApertura(a, conManos, calidad) {
+  if (a?.valido !== true) return a?.motivo || 'no se comprobó';
+  if (a.motivo) return `dice que vale y también que ${a.motivo}`;
   if (typeof a.estreno !== 'boolean') return 'no dice si era la primera desde que se instaló';
   const sin = TIEMPOS.filter((k) => !esNumero(a[k]) || a[k] < 0);
-  return sin.length ? `falta medir ${sin.join(', ')}` : juzgarCalor(a.termico);
+  if (sin.length) return `falta medir ${sin.join(', ')}`;
+  if (a.gestoAMenuMs + a.empezarAJugableMs !== a.deMaquinaMs || a.desdeElIconoMs < a.hastaInicioMs) return 'sus tiempos no cuadran entre sí';
+  if (a.calidad !== calidad) return `se abrió en «${a.calidad}» y se pidió «${calidad}»`;
+  const deManos = conManos ? a.variante === variantePara(calidad) && TIEMPOS_MANOS.every((k) => esNumero(a.manos?.[k])) : (a.variante ?? a.manos ?? null) === null;
+  if (!deManos) return 'no lleva las manos que dice la compilación';
+  return juzgarCalor(a.termico);
 }
 
 /** Por qué no sirven los arranques de un archivo, o null. Se miran todas, una por una, antes de sacar ninguna mediana (CX-47). */
-function juzgarArranques(r) {
+function juzgarArranques(r, conManos, calidad) {
   const { vecesPedidas: pedidas, aperturas } = r;
   if (!Number.isInteger(pedidas)) return 'no dice cuántas aperturas se pidieron';
   if (aperturas.length !== pedidas) return `se pidieron ${pedidas} aperturas y hay ${aperturas.length}`;
-  return aperturas.flatMap((a, i) => { const m = juzgarApertura(a); return m ? [`apertura ${i + 1}: ${m}`] : []; }).join('; ') || null;
+  const malas = aperturas.flatMap((a, i) => { const m = juzgarApertura(a, conManos, calidad); return m ? [`apertura ${i + 1}: ${m}`] : []; });
+  if (malas.length) return malas.join('; ');
+  const como = (v) => v.map((estreno) => (estreno ? 'primera' : 'otra')).join(', ');
+  const van = como(aperturas.map((a) => a.estreno));
+  return van === como(APERTURAS) ? null : `las aperturas fueron «${van}» y el plan pide «${como(APERTURAS)}»`;
+}
+
+/**
+ * Por qué no sirve un paseo, o null. No me quedo con el resumen que dejó escrito: vuelvo a juzgar el recorrido y las manos con sus
+ * muestras, y compruebo que el total salga de ellas y dure lo que se pidió (CX-47, R16).
+ */
+function juzgarPaseo(r, conManos, calidad) {
+  const { muestras, total, recorrido, manos, minutosPedidos: minutos } = r;
+  if (!Object.hasOwn(PASEOS, r.lugar ?? '')) return 'no dice por dónde fue el paseo';
+  if (!esNumero(minutos) || minutos <= 0) return 'no dice cuántos minutos se pidieron';
+  if (recorrido?.valido !== true) return recorrido?.motivo || 'no se comprobó el recorrido';
+  if (manos?.valido !== true) return manos?.motivo || 'no se comprobaron las manos';
+  if (recorrido.motivo || manos.motivo || r.valida !== true || r.cierres !== 0) return 'dice que vale y también que no (o que la app se cerró)';
+  if (!muestras.length || !muestras.every((m) => m && [m.cuadros, m.segundos, m['pct>50ms']].every(esNumero) && /^[1-9]\d*x[1-9]\d*$/.test(m.lienzo))) return 'faltan datos en alguna muestra';
+  if (muestras.some((m) => m.estado !== 'jugando' || m.calidadEfectiva !== calidad || m.limiteFps !== (r.calidad.endsWith('30') ? 30 : 0))) return `no estuvo todo el tiempo jugando en «${r.calidad}»`;
+  const otraVez = juzgarRecorrido(muestras, recorrido.atascos).motivo ?? juzgarManos(muestras.map((m) => m.manos), conManos, calidad).motivo;
+  if (otraVez) return otraVez;
+  const suma = (de) => muestras.reduce((a, m) => a + de(m), 0);
+  const cuadros = suma((m) => m.cuadros);
+  const cuadra = (v, esperado, margen = 0.15) => esNumero(v) && Math.abs(v - esperado) <= margen;
+  if (total?.cuadros !== cuadros || !cuadra(total.segundos, suma((m) => m.segundos), 0.1 * muestras.length) || !cuadra(total.fps, cuadros / total.segundos) || !cuadra(total['pct>50ms'], suma((m) => m['pct>50ms'] * m.cuadros) / cuadros)) return 'el total no sale de sus muestras';
+  if (total.segundos < minutos * 60 * COMPLETO) return `midió ${a1(total.segundos / 60)} minutos de ${minutos}`;
+  return juzgarCalor(r.termicoAntes);
+}
+
+/** Por qué no se puede ni empezar a mirar un archivo, o null: si terminó, de cuándo es, con qué se compiló y en qué calidad. */
+function juzgarArchivo(r) {
+  return r.termino !== true || r.interrumpida ? r.interrumpida || 'la corrida no terminó'
+    : !esFecha(r.fecha) ? 'no dice cuándo se hizo'
+    : typeof r.compilacion?.ficha?.conManos !== 'boolean' ? 'esta compilación no dice si lleva manos'
+    : !CALIDAD.test(r.calidad) ? `no se puede comparar en «${r.calidad}»: tiene que ser una calidad fija`
+    : null;
 }
 
 /**
  * Lo que un archivo de resultados (`medir` o `primera`) aporta a la comparación. Una corrida que no terminó no cuenta, aunque lo que
  * alcanzó a medir se vea bien: un arranque interrumpido deja aperturas válidas a medias (CX-47). Tampoco cuenta si una sola de sus
- * aperturas no sirve: la mediana la escondería. `termicos` lleva el calor de cada una, no solo el de la primera.
+ * aperturas no sirve: la mediana la escondería. `termicos` lleva el calor de TODAS las del bloque, también en la fila que solo resume la
+ * primera o solo las demás: separadas, cada fila se veía pareja aunque entre las dos hubiera más grados de los que se admiten (R16).
  */
 export function corridasDe(r) {
-  const { etiqueta, apkSha256, ficha: de } = r.compilacion;
-  const base = { fecha: r.fecha, sesion: r.sesion ?? null, dispositivo: r.dispositivoSesion ?? null, etiqueta, apk: apkSha256 ?? null, fuente: de?.fuenteSha256 ?? null, conManos: de?.conManos ?? null };
+  const { etiqueta, apkSha256, ficha: de } = r.compilacion ?? {};
+  const texto = (v) => (typeof v === 'string' && v ? v : null);
+  const base = { fecha: r.fecha ?? null, sesion: texto(r.sesion), dispositivo: texto(r.dispositivoSesion), etiqueta: etiqueta ?? '¿?', apk: apkSha256 ?? null, fuente: de?.fuenteSha256 ?? null, conManos: de?.conManos ?? null };
   const calor = (t) => ({ bateriaC: t?.bateriaC ?? null, avisoTermico: t?.avisoTermico ?? null });
-  const corte = r.interrumpida ?? (r.termino === true ? null : 'la corrida no terminó');
-  if (r.muestras) {
-    const motivo = corte ?? r.recorrido?.motivo ?? r.manos?.motivo ?? (r.manos ? null : 'no se comprobaron las manos (herramienta anterior a M31)') ?? juzgarCalor(r.termicoAntes);
-    const t = r.total ?? {};
+  const calidad = String(r.calidad).replace(/30$/, '');
+  const [paseo, arranque] = [Array.isArray(r.muestras), Array.isArray(r.aperturas)];
+  if (paseo === arranque) return [{ ...base, que: 'No se sabe qué se midió', motivo: paseo ? 'trae un paseo y unos arranques a la vez' : 'no trae ni un paseo ni unos arranques', termicos: [], valores: {} }];
+  if (paseo) {
+    const motivo = juzgarArchivo(r) ?? juzgarPaseo(r, de?.conManos, calidad);
+    const fila = { ...base, que: `Paseo por ${r.lugar}, ${r.calidad}, ${r.minutosPedidos} min`, motivo, termicos: [calor(r.termicoAntes)] };
+    if (motivo) return [{ ...fila, valores: {} }];
+    // Con una sola muestra sin el dato, la mediana de las demás lo escondería.
+    const central = (k) => (r.muestras.every((m) => esNumero(m[k])) ? mediana(r.muestras.map((m) => m[k])) : null);
     const kilopixeles = mediana(r.muestras.map((m) => { const [w, h] = m.lienzo.split('x').map(Number); return Math.round((w * h) / 1000); }));
-    return [{ ...base, que: `Paseo por ${r.lugar}, ${r.calidad}, ${r.minutosPedidos} min`, motivo, termicos: [calor(r.termicoAntes)], valores: { fps: t.fps, msP50: t.msP50, msP95: t.msP95, msP99: t.msP99, 'pct>34ms': t['pct>34ms'], 'pct>50ms': t['pct>50ms'], 'pct>100ms': t['pct>100ms'], kilopixeles, memoriaMB: mediana(r.muestras.map((m) => m.totalMB)), graficosMB: mediana(r.muestras.map((m) => m.graficosMB)) } }];
+    return [{ ...fila, valores: { ...Object.fromEntries(['fps', 'msP50', 'msP95', 'msP99', 'pct>34ms', 'pct>50ms', 'pct>100ms'].map((k) => [k, r.total[k]])), kilopixeles, memoriaMB: central('totalMB'), graficosMB: central('graficosMB') } }];
   }
-  const motivo = corte ?? juzgarArranques(r);
-  return [['Primer arranque, recién instalada', r.aperturas.filter((a) => a.estreno)], ['Los arranques siguientes', r.aperturas.filter((a) => !a.estreno)]].flatMap(([que, cuales]) => {
-    if (!cuales.length) return [];
-    return [{ ...base, que: `${que}, ${r.calidad}`, motivo, termicos: cuales.map((a) => calor(a.termico)), valores: motivo ? {} : Object.fromEntries(TIEMPOS.map((k) => [k, mediana(cuales.map((a) => a[k]))])) }];
+  const motivo = juzgarArchivo(r) ?? juzgarArranques(r, de?.conManos, calidad);
+  const termicos = r.aperturas.map((a) => calor(a?.termico));
+  return [['Primer arranque, recién instalada', true], ['Los arranques siguientes', false]].map(([que, estreno]) => {
+    const cuales = motivo ? [] : r.aperturas.filter((a) => a.estreno === estreno);
+    return { ...base, que: `${que}, ${r.calidad}`, motivo, termicos, valores: motivo ? {} : Object.fromEntries(TIEMPOS.map((k) => [k, mediana(cuales.map((a) => a[k]))])) };
   });
 }
 
@@ -345,16 +415,20 @@ const unico = (van, k, vale, falta, varios) => (van.some((c) => !vale(c[k])) ? [
 /**
  * Sin manos contra con manos (CX-47). `corridas`: lo que da `corridasDe`; `que` junta lo que se mide igual (recorrido, calidad y lugar) y
  * cada tanda (`sesion`) se compara solo consigo misma. Hacen falta los dos APK del mismo código, en el mismo teléfono, con todas las
- * corridas válidas, sus datos completos, exactamente en el orden del plan (A-B-B-A: sin, con, con, sin) y cada apertura a temperatura
- * parecida: lo que no cuadre sale en `reparos`.
+ * corridas válidas, sus datos completos, dos bloques de cada uno exactamente en el orden del plan (A-B-B-A: sin, con, con, sin) y las doce
+ * aperturas (o los cuatro paseos) a no más de 2 °C entre sí: lo que no cuadre sale en `reparos`.
  * `inconcluyentes`: las métricas que no dicen nada, y por qué. `concluye`: no hay reparos y ninguna de las que deciden (MARGEN) está ahí.
  */
 export function comparar(corridas) {
   const grupos = [...new Map(corridas.map((c) => [JSON.stringify([c.que, c.sesion ?? null]), [c.que, c.sesion ?? null]])).values()];
   return grupos.map(([que, sesion]) => {
-    const todas = corridas.filter((c) => c.que === que && (c.sesion ?? null) === sesion).sort((a, b) => a.fecha.localeCompare(b.fecha));
-    const van = todas.filter((c) => !c.motivo);
-    const reparos = todas.filter((c) => c.motivo).map((c) => `no cuenta ${c.etiqueta} de ${c.fecha.slice(11, 16)}: ${c.motivo}`);
+    // Lo miro también aquí por si las corridas no vienen de `corridasDe`: un `conManos` que no sea sí o no aportaba una A al orden y se
+    // quedaba por fuera del promedio (R16).
+    const todas = corridas.filter((c) => c.que === que && (c.sesion ?? null) === sesion)
+      .map((c) => ({ ...c, motivo: c.motivo ?? (typeof c.conManos !== 'boolean' ? 'esta compilación no dice si lleva manos' : esFecha(c.fecha) ? null : 'no dice cuándo se hizo') }))
+      .sort((a, b) => String(a.fecha).localeCompare(String(b.fecha)));
+    const van = todas.filter((c) => c.motivo === null);
+    const reparos = todas.filter((c) => c.motivo !== null).map((c) => `no cuenta ${c.etiqueta} de ${String(c.fecha ?? '¿?').slice(11, 16) || '¿?'}: ${c.motivo}`);
     if (!sesion) reparos.push('no dicen de qué sesión son: solo se comparan las de una misma `tanda`');
     const sin = van.filter((c) => c.conManos === false);
     const con = van.filter((c) => c.conManos === true);
@@ -365,8 +439,9 @@ export function comparar(corridas) {
     else if (sin[0].apk === con[0].apk) reparos.push('las dos son el mismo APK');
     reparos.push(...unico(van, 'fuente', esHuella, 'falta la huella del código en alguna corrida', 'los dos APK no salen del mismo código'));
     const orden = van.map((c) => (c.conManos ? 'B' : 'A')).join('');
+    if (new Set(van.map((c) => c.fecha)).size < van.length) reparos.push('hay dos corridas con la misma hora: no se sabe cuál fue primero');
     if (orden !== ORDEN) reparos.push(`el orden fue ${orden}: el plan pide A-B-B-A, para que el calor quede repartido`);
-    // El calor de cada apertura, no el de la primera del bloque. Lo miro también aquí por si las corridas no vienen de `corridasDe`.
+    // El calor de todas las aperturas de la tanda (o de todos sus paseos), no el de la primera de cada bloque.
     const termicos = van.flatMap((c) => (c.termicos?.length ? c.termicos : [null]));
     const malos = [...new Set(termicos.map(juzgarCalor).filter(Boolean))];
     if (malos.length) reparos.push(...malos);

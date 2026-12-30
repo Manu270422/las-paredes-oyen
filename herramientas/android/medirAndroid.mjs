@@ -30,7 +30,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AL_PISO, LEER, LEER_SONDA, PASEO, PASEOS, SONDA, comparar, corridasDe, juzgarArranque, juzgarCalor, juzgarManos, juzgarRecorrido, mediana, resumir } from './sondas.mjs';
+import { AL_PISO, GRADOS, LEER, LEER_SONDA, PASEO, PASEOS, SONDA, comparar, corridasDe, juzgarArranque, juzgarCalor, juzgarManos, juzgarRecorrido, mediana, resumir } from './sondas.mjs';
 
 /** La app del jugador: solo la miro, para comprobar que nadie la tocó. */
 const NORMAL = 'com.elmundodemanu.lasparedesoyen';
@@ -39,12 +39,14 @@ const ACTIVIDAD = `${PAQUETE}/com.elmundodemanu.lasparedesoyen.MainActivity`;
 const PUERTO = 9333;
 const ADB = join(process.env.ANDROID_HOME ?? join(process.env.LOCALAPPDATA ?? '', 'Android', 'Sdk'), 'platform-tools', process.platform === 'win32' ? 'adb.exe' : 'adb');
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
+let serie = [];
+/** Me detengo. Si ya hay un teléfono elegido, cierro la app de prueba: abierta, lo seguiría calentando. */
 const parar = (m) => {
   console.error(`[medirAndroid] ${m}`);
+  if (serie.length) sh(`am force-stop ${PAQUETE}`);
   process.exit(1);
 };
 
-let serie = [];
 function adb(...args) {
   const r = spawnSync(ADB, [...serie, ...args], { encoding: 'utf8', maxBuffer: 1 << 26 });
   return (r.stdout ?? '') + (r.status === 0 ? '' : (r.stderr ?? ''));
@@ -413,31 +415,32 @@ async function medir(carpeta, calidad, minutos, lugar = '401') {
   return !r.interrumpida;
 }
 
-/** Las corridas de una carpeta, en lo que `comparar` entiende. Las que ni siquiera llegaron a decir qué APK eran se nombran y se dejan. */
-function leerCorridas(carpeta) {
-  const corridas = [];
-  for (const f of readdirSync(carpeta).filter((f) => /^(medir|arranque)-.*\.json$/.test(f) && !f.endsWith('-cuadros.json')).sort()) {
-    const r = JSON.parse(readFileSync(join(carpeta, f), 'utf8'));
-    if (!r.compilacion) {
-      console.log(`   ! ${f} no dice de qué compilación es: no cuenta`);
-      continue;
+/** Los resultados de una carpeta. Con uno dañado no se compara nada: no se sabe de qué bloque era. */
+function leerResultados(carpeta) {
+  return readdirSync(carpeta).filter((f) => /^(medir|arranque)-.*\.json$/.test(f) && !f.endsWith('-cuadros.json')).sort().map((f) => {
+    try {
+      return JSON.parse(readFileSync(join(carpeta, f), 'utf8'));
+    } catch {
+      return parar(`${f} está dañado o a medias: así no comparo esa carpeta.`);
     }
-    const suyas = corridasDe(r);
-    corridas.push(...suyas);
-    const conManos = suyas.every((c) => !c.motivo) ? (r.aperturas ?? []).filter((a) => a.manos) : [];
-    if (conManos.length) console.log(`   ${r.fecha.slice(11, 16)}: las manos cargan en ${mediana(conManos.map((a) => a.manos.cargaMs))} ms y se pintan ${mediana(conManos.map((a) => a.manos.trasElPrimerCuadroMs))} ms después del primer cuadro jugable`);
-  }
-  return corridas;
+  });
 }
 
 /** Sin manos contra con manos, en palabras. */
 function mostrarComparacion(carpeta) {
-  const resultado = comparar(leerCorridas(carpeta));
+  const archivos = leerResultados(carpeta);
+  const resultado = comparar(archivos.flatMap(corridasDe));
   for (const { que, sesion: s, orden: o, concluye, reparos, inconcluyentes, valores } of resultado) {
     console.log(`\n${que}   [${o}]${s ? `   tanda ${s}` : ''}${concluye ? '' : '   NO CONCLUYE'}`);
     for (const x of reparos) console.log(`   ! ${x}`);
     for (const [k, porque] of Object.entries(inconcluyentes)) console.log(`   ? «${k}» no concluye: ${porque}`);
     if (valores) console.table(valores);
+  }
+  // Lo que tardan las manos en cargar, solo de las tandas cuyos arranques concluyen.
+  const arranca = (r) => r.que.includes('arranque');
+  for (const r of archivos.filter((r) => r.aperturas && resultado.some((x) => x.sesion === r.sesion && arranca(x)) && resultado.every((x) => x.sesion !== r.sesion || !arranca(x) || x.concluye))) {
+    const manos = r.aperturas.flatMap((a) => a.manos ?? []);
+    if (manos.length) console.log(`   ${r.fecha.slice(11, 16)}: las manos cargan en ${mediana(manos.map((m) => m.cargaMs))} ms y se pintan ${mediana(manos.map((m) => m.trasElPrimerCuadroMs))} ms después del primer cuadro jugable`);
   }
   if (!resultado.length) console.log('No hay corridas en esa carpeta.');
   else writeFileSync(join(carpeta, 'comparacion.json'), JSON.stringify(resultado, null, 1) + '\n');
@@ -475,11 +478,13 @@ async function reposar(meta) {
   }
   const t = estadoTermico();
   console.log(`[medirAndroid] Descansó ${van().toFixed(1)} min: batería ${t.bateriaC} °C (al empezar, ${meta.bateriaC}), aviso ${t.avisoTermico}`);
+  return t;
 }
 
 /**
  * La comparación entera (CX-47): A-B-B-A, donde A no lleva las manos y B sí. En cada bloque, lo mismo y en el mismo orden: instalar de
- * cero, abrir el juego tres veces y pasear. Si algo se interrumpe (calor, cable), para ahí: lo hecho queda guardado.
+ * cero, abrir el juego tres veces y pasear. Si algo se interrumpe (calor, cable), para ahí: lo hecho queda guardado. Y si después de
+ * descansar sigue a más grados del primer bloque de los que se pueden comparar, también: seguir solo gastaría la batería (M35).
  */
 async function tanda(carpeta, sin, con, calidad, minutos, lugar) {
   for (const f of [sin, con]) if (!f || !existsSync(f)) parar(`No encuentro el APK ${f}`);
@@ -492,7 +497,15 @@ async function tanda(carpeta, sin, con, calidad, minutos, lugar) {
   const meta = estadoTermico();
   console.log(`[medirAndroid] Tanda A-B-B-A, ${calidad}, ${lugar}: ~${Math.round(4 * (Number(minutos) + 4) + 3 * 8)} min. La app normal: ${appNormal()}`);
   for (const [i, apk] of [sin, con, con, sin].entries()) {
-    if (i) await reposar(meta);
+    if (i) {
+      const t = await reposar(meta);
+      const salto = Math.abs(t.bateriaC - meta.bateriaC);
+      const malo = juzgarCalor(t) ?? (salto > GRADOS ? `está a ${salto.toFixed(1)} °C de como empezó, y para comparar son ${GRADOS} como mucho` : null);
+      if (malo && !process.env.LPO_AUNQUE_CALIENTE) {
+        console.error(`[medirAndroid] No sigo con el bloque ${i + 1}: ${malo}. Repite la tanda completa con el teléfono frío.`);
+        break;
+      }
+    }
     await desbloquear();
     console.log(`\n===== Bloque ${i + 1} de 4: ${'ABBA'[i]} =====`);
     instalar(apk, true);

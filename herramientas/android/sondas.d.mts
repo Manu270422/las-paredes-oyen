@@ -21,6 +21,9 @@ export declare function juzgarManos(lecturas: ReadonlyArray<Lectura | null>, con
 export interface Calor { bateriaC: number | null; avisoTermico: number | null }
 export interface Corrida { que: string; fecha: string; sesion: string | null; dispositivo: string | null; motivo: string | null; termicos: Calor[]; valores: Record<string, number | null | undefined> }
 export declare function juzgarCalor(t: unknown): string | null;
-export declare function juzgarApertura(a: unknown): string | null;
+export declare function juzgarApertura(a: unknown, conManos: boolean, calidad: string): string | null;
+export declare function juzgarRecorrido(muestras: readonly unknown[], atascos: readonly unknown[]): { valido: boolean; motivo: string | null };
+export declare function resumir(dts: readonly number[]): Record<string, number>;
+export declare const GRADOS: number;
 export declare function corridasDe(r: unknown): Corrida[];
 export declare function comparar(corridas: readonly unknown[]): Comparacion[];

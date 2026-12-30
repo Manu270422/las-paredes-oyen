@@ -50,8 +50,8 @@ node herramientas/android/medirAndroid.mjs medir     <carpeta> baja 5 piso2  # y
 `<carpeta>` es donde quedan los resultados (fuera del repositorio). Con varios dispositivos, elige con `LPO_SERIAL`; no
 escribas ese número en ningún documento.
 
-Para comparar **con y sin las manos**: `VITE_MANOS=1 LPO_ETIQUETA=M31-con-manos node herramientas/android/compilarPrueba.mjs` las
-pone siempre a la vista. Sin `VITE_MANOS`, el APK no lleva ni una línea de ellas. El plan: `docs/pruebas/plan-android-M31.md`.
+Para comparar **con y sin las manos**: `VITE_MANOS=1 LPO_ETIQUETA=M35-con-manos node herramientas/android/compilarPrueba.mjs` las
+pone siempre a la vista. Sin `VITE_MANOS`, el APK no lleva ni una línea de ellas. El plan: `docs/pruebas/plan-android-M35.md`.
 
 ## Qué necesita el PC
 
@@ -71,6 +71,9 @@ pone siempre a la vista. Sin `VITE_MANOS`, el APK no lleva ni una línea de ella
   reconoce por una huella que cambia en cada sesión, nunca por su número de serie. Las corridas de antes de M33 no traen esos datos.
 - **Si estaba frío, cada vez** (M34): cada apertura y cada paseo tienen que empezar por debajo de 34 °C y sin aviso térmico, el mismo límite con el
   que la herramienta acepta arrancar. Con `LPO_AUNQUE_CALIENTE=1` mide igual, pero lo que salga caliente no se compara.
+- **Si toda la tanda cuadra** (M35): las doce aperturas, a 2 °C como mucho entre todas, y los cuatro paseos igual; en cada bloque, la primera apertura
+  recién instalada y dos más; y cada paseo se vuelve a juzgar con sus muestras. En calidad `auto` no se compara: el juego podría elegir una distinta cada vez.
+  Si después de descansar el teléfono sigue a más de 2 °C de como empezó, la tanda para ahí: ya no podría concluir y solo gastaría batería.
 - **El arranque, por partes** (M31): hasta la pantalla inicial, del primer toque a poder jugar, y hasta el primer cuadro con manos, con el
   reloj de la página. Lo que mira dentro del juego está en `sondas.mjs` y se comprueba en `pruebas/recorridos/medicionAndroid.spec.ts`.
 - **FPS**: el tiempo entre dibujos del juego: promedio, percentiles y cuántos pasan de 34, 50 y 100 ms.
