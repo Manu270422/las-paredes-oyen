@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- El nombre de la app de medición (M19): se distingue de la de la Play Store en el cajón de aplicaciones. -->
+<resources>
+    <string name="app_name">Paredes PRUEBA</string>
+    <string name="title_activity_main">Paredes PRUEBA</string>
+</resources>

@@ -1,0 +1,33 @@
+// La app de medición (M19). Este guion se pasa a Gradle con `--init-script` (lo hace compilarPrueba.mjs) y solo cambia la
+// variante de depuración, sin tocar android/app/build.gradle, las dependencias ni la firma de publicación:
+// - otro identificador (.prueba): se instala AL LADO del juego de la Play Store, sin desinstalarlo ni tocar su partida;
+// - otro nombre en el celular («Paredes PRUEBA»);
+// - el juego compilado para medir (carpeta juegoPrueba) en lugar del que dejó `cap sync`;
+// - la compilación, en la carpeta temporal del PC: no escribe en el proyecto ni en node_modules.
+def raizCompilacion = System.getenv('LPO_COMPILACION')
+def raizHerramienta = System.getenv('LPO_HERRAMIENTA')
+if (!raizCompilacion || !raizHerramienta) throw new GradleException('Usa herramientas/android/compilarPrueba.mjs')
+
+allprojects { p ->
+    p.layout.buildDirectory = new File(raizCompilacion, 'gradle/' + (p == p.rootProject ? 'raiz' : p.name))
+    p.plugins.withId('com.android.application') {
+        p.android {
+            buildTypes {
+                debug {
+                    applicationIdSuffix '.prueba'
+                    versionNameSuffix '-prueba'
+                }
+            }
+            sourceSets {
+                // Sin la web que dejó `cap sync`: se mezclaría con la de medir y el APK llevaría dos juegos (CX-16).
+                main {
+                    assets.srcDirs = [new File(raizCompilacion, 'nativos')]
+                }
+                debug {
+                    assets.srcDirs = [new File(raizCompilacion, 'recursos')]
+                    res.srcDirs = [new File(raizHerramienta, 'res')]
+                }
+            }
+        }
+    }
+}

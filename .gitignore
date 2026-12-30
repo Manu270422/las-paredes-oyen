@@ -9,3 +9,10 @@ playwright-report/
 docs/PROMPT_SPRINT_3_ESCALAR_LAS_PAREDES_OYEN.md
 # Volcados de choque de Java (el demonio de Gradle de Android cuando se queda sin memoria)
 hs_err_pid*.log
+# Recursos de Poly Haven descargados por el creador (47 .blend.zip, 2,6 GB): fuera de Git y de los respaldos
+# del repositorio hasta que se decida cómo incorporarlos (convertidos y optimizados, no los originales).
+/Poly Haven/
+# Bancos de voces y efectos originales (M23) y las tomas sin comprimir: fuera de Git (el repositorio es público y
+# algunas voces no tienen licencia comercial). Lo que usa el juego está en public/voces y public/audio.
+/recursos-originales/
+/Las_paredes_oyen_*.zip

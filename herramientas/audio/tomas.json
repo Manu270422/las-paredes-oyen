@@ -1,0 +1,516 @@
+[
+ {
+  "id": "intro-01",
+  "partes": [
+   [
+    "En el Edificio Almendros todo se oía.",
+    0.55
+   ],
+   [
+    "Los platos del trescientos uno.",
+    0.35
+   ],
+   [
+    "El televisor del cuatrocientos uno.",
+    0.75
+   ],
+   [
+    "Los gritos del cuatrocientos dos.",
+    0,
+    {
+     "v": 0.78,
+     "g": 0.8
+    }
+   ]
+  ]
+ },
+ {
+  "id": "intro-02",
+  "partes": [
+   [
+    "Durante años, todos oyeron.",
+    0.5
+   ],
+   [
+    "Y todos subieron el volumen del televisor.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "intro-03",
+  "partes": [
+   [
+    "Lo que nadie dijo no se fue a ningún lado.",
+    0.6
+   ],
+   [
+    "Se quedó en las paredes.",
+    0,
+    {
+     "v": 0.78
+    }
+   ]
+  ]
+ },
+ {
+  "id": "intro-04",
+  "partes": [
+   [
+    "Escuchando.",
+    0.9,
+    {
+     "v": 0.78
+    }
+   ],
+   [
+    "Aprendiendo.",
+    0,
+    {
+     "v": 0.72,
+     "g": 0.85
+    }
+   ]
+  ]
+ },
+ {
+  "id": "intro-05",
+  "partes": [
+   [
+    "Hoy el edificio está vacío.",
+    0.4
+   ],
+   [
+    "Te contrataron para medir su silencio antes de la demolición.",
+    0,
+    {
+     "v": 0.92
+    }
+   ]
+  ]
+ },
+ {
+  "id": "intro-06",
+  "partes": [
+   [
+    "Pero algo vive dentro de los muros.",
+    0.55
+   ],
+   [
+    "No ve.",
+    0.45
+   ],
+   [
+    "Solo oye.",
+    0.55
+   ],
+   [
+    "Y aprende de todo lo que escucha.",
+    0,
+    {
+     "v": 0.8
+    }
+   ]
+  ]
+ },
+ {
+  "id": "p4-cinta-401",
+  "partes": [
+   [
+    "No le contestes.",
+    0,
+    {
+     "v": 0.7
+    }
+   ]
+  ]
+ },
+ {
+  "id": "p3-cinta-crecido",
+  "partes": [
+   [
+    "Ya casi estoy completo.",
+    0,
+    {
+     "v": 0.76
+    }
+   ]
+  ]
+ },
+ {
+  "id": "p1-citofono",
+  "partes": [
+   [
+    "Don Aurelio.",
+    0.4
+   ],
+   [
+    "Ábrame, que aquí adentro no se oye nada.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "radio-02",
+  "partes": [
+   [
+    "No encontraron a nadie.",
+    0.25
+   ],
+   [
+    "Del portero, don Aurelio, todavía no se sabe nada.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "radio-03",
+  "partes": [
+   [
+    "La demolición estaba programada para el lunes.",
+    0.5
+   ],
+   [
+    "Ya no hará falta.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "radio-04",
+  "partes": [
+   [
+    "¿Sigues ahí?",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "llamada-senora",
+  "partes": [
+   [
+    "¿Aló?",
+    1.3
+   ],
+   [
+    "¿Ya se fue?",
+    1.6,
+    {
+     "v": 0.8
+    }
+   ],
+   [
+    "No hable, que lo oye.",
+    0,
+    {
+     "v": 0.8,
+     "g": 0.85
+    }
+   ]
+  ]
+ },
+ {
+  "id": "llamada-obra",
+  "partes": [
+   [
+    "Ingeniero, ¿ya midió el cuatrocientos dos?",
+    1.6
+   ],
+   [
+    "No, no. Yo no lo he llamado.",
+    0.7
+   ],
+   [
+    "¿Quién lo llamó?",
+    0,
+    {
+     "v": 0.82,
+     "g": 0.85
+    }
+   ]
+  ]
+ },
+ {
+  "id": "andres-cuenta",
+  "partes": [
+   [
+    "Uno.",
+    0.5
+   ],
+   [
+    "Dos.",
+    0.5
+   ],
+   [
+    "Tres.",
+    3.2
+   ],
+   [
+    "Tú golpeas ahora.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "aurelio-citofono",
+  "partes": [
+   [
+    "Portería, a la orden.",
+    1.2
+   ],
+   [
+    "¿Aló?",
+    1.4
+   ],
+   [
+    "Lo oigo respirar, joven.",
+    0,
+    {
+     "v": 0.76
+    }
+   ]
+  ]
+ },
+ {
+  "id": "ines-mijo",
+  "partes": [
+   [
+    "Mijo, yo no me puedo meter en",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "gustavo-mi-voz",
+  "partes": [
+   [
+    "Esa fue mi voz.",
+    0.7
+   ],
+   [
+    "Pero yo no lo dije.",
+    0.6
+   ],
+   [
+    "Yo no lo dije.",
+    0,
+    {
+     "v": 0.8,
+     "g": 0.8
+    }
+   ]
+  ]
+ },
+ {
+  "id": "gustavo-nudillos",
+  "partes": [
+   [
+    "No es Rosalba.",
+    0.5
+   ],
+   [
+    "Ella golpea con los nudillos.",
+    0.9
+   ],
+   [
+    "Esto no tiene nudillos.",
+    0,
+    {
+     "v": 0.8
+    }
+   ]
+  ]
+ },
+ {
+  "id": "tel-no-cuelgue",
+  "partes": [
+   [
+    "No cuelgue.",
+    0.6
+   ],
+   [
+    "Si deja de escucharme, va a empezar a escucharla a ella.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "tel-alrededor",
+  "partes": [
+   [
+    "Escúcheme bien.",
+    0.5
+   ],
+   [
+    "Eso no vive dentro del edificio.",
+    0.8
+   ],
+   [
+    "El edificio vive alrededor de eso.",
+    0,
+    {
+     "v": 0.88
+    }
+   ]
+  ]
+ },
+ {
+  "id": "tel-mismas",
+  "partes": [
+   [
+    "El Almendros no fue el primer edificio.",
+    0.7
+   ],
+   [
+    "Encontramos otro.",
+    0.8
+   ],
+   [
+    "Tiene exactamente las mismas grabaciones.",
+    0,
+    {
+     "v": 0.9
+    }
+   ]
+  ]
+ },
+ {
+  "id": "aurelio-no-le-abri",
+  "partes": [
+   [
+    "No le abrí.",
+    0.7
+   ],
+   [
+    "Cerré la puerta con cadena, cerrojo y llave.",
+    0.4
+   ],
+   [
+    "Que nadie salga y que nadie entre.",
+    0.8
+   ],
+   [
+    "Yo me quedo aquí, contestando.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "rosalba-centro",
+  "partes": [
+   [
+    "Aprendí a caminar por el centro de la casa.",
+    0.5
+   ],
+   [
+    "Por el centro no me oye.",
+    0.4
+   ],
+   [
+    "Pegada a las paredes, sí.",
+    0.6
+   ],
+   [
+    "Las paredes le llevan todo.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "aurelio-senuelo",
+  "partes": [
+   [
+    "Truco de portero: cuando los muchachos se meten a jugar al vestíbulo, les timbro a los contadores.",
+    0.35
+   ],
+   [
+    "Van a ver qué suena, y me dejan la entrada en paz.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "sg-prueba",
+  "partes": [
+   [
+    "Prueba.",
+    0.55
+   ],
+   [
+    "Catorce de noviembre, once y veinte de la noche.",
+    0.5
+   ],
+   [
+    "Voy a golpear tres veces.",
+    0
+   ]
+  ]
+ },
+ {
+  "id": "sg-otro-lado",
+  "partes": [
+   [
+    "Del otro lado ya no hay clínica.",
+    0.7
+   ],
+   [
+    "Hay una sala.",
+    0.75
+   ],
+   [
+    "Se oye un televisor.",
+    0.95
+   ],
+   [
+    "Y alguien está oyendo esta cinta.",
+    0,
+    {
+     "v": 0.86,
+     "g": 0.8
+    }
+   ]
+  ]
+ },
+ {
+  "id": "sg-muro",
+  "partes": [
+   [
+    "Alguien está oyendo esta cinta.",
+    0,
+    {
+     "v": 0.8,
+     "r": 0.9
+    }
+   ]
+  ]
+ },
+ {
+  "id": "rosalba-mirilla",
+  "partes": [
+   [
+    "No mire por la mirilla.",
+    0.75
+   ],
+   [
+    "Por favor... no mire.",
+    0,
+    {
+     "v": 0.76,
+     "g": 0.85
+    }
+   ]
+  ]
+ },
+ {
+  "id": "rosalba-no-mirara",
+  "partes": [
+   [
+    "Le dije que no mirara.",
+    0,
+    {
+     "v": 0.74
+    }
+   ]
+  ]
+ }
+]
