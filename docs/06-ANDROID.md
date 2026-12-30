@@ -16,10 +16,34 @@
 | "Exportar registro" abre el menú Compartir | `src/plataforma/CompartirArchivo.ts` | Dentro de la app, descargar un archivo no hace nada; así el tester lo manda por WhatsApp |
 | Las llaves de firma nunca van a git | `android/.gitignore` | Quien tenga la llave puede publicar actualizaciones a nombre del juego |
 
+## Medir en un celular por cable (M19)
+
+Para probar sin publicar ni tocar la app instalada desde la Play Store hay herramientas propias en
+[`herramientas/android/`](../herramientas/android/LEEME.md): arman una copia aparte («Paredes PRUEBA», con otro
+identificador), la instalan por USB y miden carga, FPS, memoria, temperatura, táctil, audio, viajes y minimizar. Los pasos
+para preparar el teléfono están ahí. Los resultados de cada medición van en el informe del sprint correspondiente.
+
+**Antes de la próxima publicación hay que correr `npm run android`** (copia la web al proyecto). Hasta M21, `android/`
+no incluía los complementos de voz (`text-to-speech`) y de pantalla de arranque (`splash-screen`), aunque los dos
+ya están en `package.json`: los agrega `cap sync`, que corre dentro de `npm run android` y reescribe
+`android/app/capacitor.build.gradle` y `android/capacitor.settings.gradle`. En M19 se comprobó y se dejaron como estaban,
+porque ese cambio le corresponde al creador. La herramienta de prueba sí los incluye, en su copia.
+
+En M20 se verificó en una copia aislada del proyecto: `cap sync` encuentra los 5 complementos, solo cambia esos dos
+archivos y el APK de depuración compila. Son dos bloques `include`/`projectDir` en `capacitor.settings.gradle` y dos líneas
+`implementation` en `capacitor.build.gradle`. **El creador lo autorizó en M21 (D-047) y ya está en `android/`.**
+
+**La carga (M20)** se reparte en Web Workers y se mide por etapas (`carga:*`; la herramienta las anota). La medición no
+arranca con el teléfono caliente y se detiene sola ante un aviso térmico severo.
+
+**Lo siguiente que hay que medir** está en [`pruebas/plan-android-M31.md`](pruebas/plan-android-M31.md): el mismo juego sin manos y con manos,
+en orden A-B-B-A para que el calor no engañe. En el teléfono no se ha ejecutado; la herramienta se ensayó completa en un emulador.
+
 ## Compilar el APK de prueba
 
 Requisitos (en el PC prestado del 2026-10-09 ya estaban): Android Studio (trae su JDK 21) y el SDK de Android.
-El JDK del sistema puede ser más nuevo de lo que acepta Gradle: usar el de Android Studio.
+El JDK tiene que ser de la versión 17 a la 24 (Gradle 8.14 no acepta el 25). El que trae Android Studio cambia con cada
+actualización: en el portátil del creador ya es el 25 y no sirve; ahí se usa el 21 que Android Studio dejó en `~/.jdks`.
 
 ```bash
 npm run android          # compila el juego y lo copia a android/

@@ -341,7 +341,7 @@ con un solo código, con audio HRTF nativo e iteración instantánea. El detalle
 | Mirar | Ratón | Stick derecho | Arrastrar (mitad derecha) |
 | Correr | <kbd>Shift</kbd> | <kbd>L3</kbd> / <kbd>LT</kbd> | Joystick al borde |
 | Agacharse | <kbd>C</kbd> | <kbd>B</kbd> | Botón |
-| Interactuar | <kbd>E</kbd> / clic | <kbd>A</kbd> | Mano (aparece al apuntar) |
+| Interactuar, o golpear lo que hay enfrente | <kbd>E</kbd> / clic | <kbd>A</kbd> | Mano (aparece al apuntar) |
 | Linterna | <kbd>F</kbd> | <kbd>Y</kbd> | Botón |
 | Contener la respiración | <kbd>Q</kbd> (mantener) | <kbd>RB</kbd> | Pulmones (mantener) |
 | Escuchar con atención | Clic derecho / <kbd>Tab</kbd> | <kbd>LB</kbd> | Oreja (mantener) |
@@ -361,15 +361,31 @@ npm install
 npm run dev
 ```
 
-Abre `http://localhost:5173`. Para jugar en el celular, conéctalo a la misma red Wi-Fi y abre la dirección
-*Network* que muestra la terminal (por ejemplo `http://192.168.1.10:5173`).
+Abre `http://127.0.0.1:5173`. El servidor escucha solo en este equipo. `npm run dev`, `npm run preview` y las pruebas
+caminando arrancan Vite a través de un lanzador (`herramientas/lanzarVite.mjs`): modo fijo, sin argumentos extra (por
+eso `npm run dev -- --host …` se rechaza), la Vite de `node_modules/vite` comprobada, `vite.config.ts` explícito,
+`127.0.0.1` y un puerto fijo (5173, 4173 y 5174), que si está ocupado da error en vez de cambiar. Además,
+`vite.config.ts` detiene cualquier servidor cuya configuración efectiva no sea solo-local. No es un candado absoluto:
+quien ejecute Vite a mano con otra configuración puede saltárselo.
+
+**Jugar en el celular por la red Wi-Fi (`npm run dev:lan`) no está disponible por ahora** (decisión del creador D-012):
+desde B2 (2026-12-23, D-041) la Vite instalada es la 8.3.8, la aprobada (la 8.3.1 tenía un aviso crítico,
+[GHSA-p4f5-76q4-ffq7](https://github.com/advisories/GHSA-p4f5-76q4-ffq7), para un servidor abierto a la red), pero abrir
+la red exige dos condiciones independientes: una Vite aprobada por la política del proyecto (mínimo 8.3.8 y en la lista de
+aprobadas, D-020) **y** el permiso del creador, que hoy no está concedido. `npm run dev:lan` y `npm run preview:lan`
+evalúan las dos y hoy se niegan siempre (código 3), aunque la versión estuviera aprobada. No intentes abrir la red con
+un comando escrito a mano (`npx vite --config … --host`): cualquiera en esa red llegaría al servidor de desarrollo.
+Mientras tanto, para probar en el celular usa la versión publicada. `node herramientas/comprobarViteParaRed.mjs` solo
+diagnostica la versión (no autoriza nada).
 
 | Comando | Qué hace |
 |---|---|
-| `npm run dev` | Servidor de desarrollo con recarga instantánea |
+| `npm run dev` | Servidor de desarrollo con recarga instantánea (solo en este equipo, `127.0.0.1`) |
+| `npm run dev:lan` | Lo mismo, abierto a la red local (para el celular). **No disponible por ahora** (D-012): se niega siempre; exigiría una Vite aprobada y el permiso del creador |
 | `npm run typecheck` | Revisa los tipos sin compilar |
 | `npm run build` | Revisa los tipos y genera la versión final en `dist/` |
-| `npm run preview` | Sirve la versión final para probarla |
+| `npm run preview` | Sirve la versión final para probarla (solo en este equipo) |
+| `npm run preview:lan` | Lo mismo, abierto a la red local. **No disponible por ahora** (D-012): se niega siempre; exigiría una Vite aprobada y el permiso del creador |
 | `npm test` | Todas las pruebas: tipos de las pruebas, lógica pura y los recorridos en el juego real |
 
 La versión final es un sitio estático con rutas relativas: `dist/` se puede publicar en cualquier dominio o subcarpeta.
@@ -379,6 +395,10 @@ La versión pública está **publicada en Vercel** (que ejecuta `npm run build`)
 ### Pruebas
 
 Todo vive en `pruebas/`. Ni `npm run build` ni el despliegue en Vercel las cargan ni las ejecutan.
+
+> **Estado real (2026-12-23):** en el portátil de desarrollo, `npm run test:unit` no recoge ninguna prueba (un problema
+> del entorno, abierto e investigándose: CL-04). Mientras tanto, `npm test` se detiene en ese paso y los recorridos se
+> lanzan con `npm run test:e2e`.
 
 | Comando | Qué prueba | Tiempo |
 |---|---|---|

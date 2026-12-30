@@ -1,0 +1,188 @@
+{
+ "fecha": "2026-12-25T07:14:35.180Z",
+ "compilacion": {
+  "etiqueta": "m19",
+  "apkSha256": "a3464bd924033cd0a24f7426747fef12fe9f11624e68fbc004c55621929321e2",
+  "guion": "index-CFnAm8dH.js",
+  "ficha": {
+   "etiqueta": "m19",
+   "nota": "M19 final (R12), modo medicion",
+   "base": "83864b6",
+   "conCambiosSinCommit": true,
+   "webSha256": "52c124c69a9349d3d4fcb25f0711829861c56f0d7c3d19756d7581b48ea96322"
+  }
+ },
+ "carga": {
+  "ventanaMs": 2763,
+  "paginaHastaInicioMs": 19323,
+  "desdeElToqueMs": 21774,
+  "etapas": {}
+ },
+ "termicoAntes": {
+  "bateriaC": 35.2,
+  "bateriaPct": 78,
+  "enchufado": true,
+  "cargaMicroAh": 2814000,
+  "avisoTermico": 1,
+  "pielC": 38,
+  "cpuC": 52.1,
+  "gpuC": 52.1
+ },
+ "lienzo": "867x390",
+ "eco": {
+  "medianaMs": 35.4,
+  "maximoMs": 87.7
+ },
+ "viajes": [
+  {
+   "hacia": "piso3",
+   "llego": true,
+   "ms": 2423,
+   "peorCuadroMs": 516,
+   "largos": [
+    [
+     565,
+     516
+    ],
+    [
+     2313,
+     100
+    ]
+   ],
+   "enlaceMs": 172,
+   "programas": 3,
+   "geometrias": 217,
+   "texturas": 50
+  },
+  {
+   "hacia": "piso4",
+   "llego": true,
+   "ms": 2469,
+   "peorCuadroMs": 733,
+   "largos": [
+    [
+     554,
+     733
+    ],
+    [
+     1354,
+     117
+    ],
+    [
+     1470,
+     83
+    ],
+    [
+     1753,
+     67
+    ],
+    [
+     1820,
+     117
+    ],
+    [
+     1936,
+     83
+    ],
+    [
+     2020,
+     83
+    ],
+    [
+     2519,
+     183
+    ],
+    [
+     2769,
+     67
+    ],
+    [
+     3218,
+     117
+    ],
+    [
+     3435,
+     83
+    ]
+   ],
+   "enlaceMs": 273,
+   "programas": 12,
+   "geometrias": 272,
+   "texturas": 90
+  },
+  {
+   "hacia": "piso3",
+   "llego": true,
+   "ms": 2269,
+   "peorCuadroMs": 416,
+   "largos": [
+    [
+     565,
+     416
+    ]
+   ],
+   "enlaceMs": 135,
+   "programas": 3,
+   "geometrias": 217,
+   "texturas": 50
+  },
+  {
+   "hacia": "piso4",
+   "llego": true,
+   "ms": 2441,
+   "peorCuadroMs": 866,
+   "largos": [
+    [
+     561,
+     866
+    ],
+    [
+     1510,
+     117
+    ],
+    [
+     1627,
+     133
+    ],
+    [
+     1760,
+     67
+    ],
+    [
+     2127,
+     67
+    ],
+    [
+     2543,
+     150
+    ],
+    [
+     2792,
+     67
+    ],
+    [
+     3275,
+     67
+    ],
+    [
+     3575,
+     100
+    ]
+   ],
+   "enlaceMs": 381,
+   "programas": 12,
+   "geometrias": 272,
+   "texturas": 88
+  }
+ ],
+ "termicoDespues": {
+  "bateriaC": 35.9,
+  "bateriaPct": 78,
+  "enchufado": true,
+  "cargaMicroAh": 2812000,
+  "avisoTermico": 2,
+  "pielC": 43,
+  "cpuC": 64.5,
+  "gpuC": 64.5
+ }
+}

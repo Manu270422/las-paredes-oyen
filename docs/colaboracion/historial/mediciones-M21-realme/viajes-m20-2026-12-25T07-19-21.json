@@ -1,0 +1,195 @@
+{
+ "fecha": "2026-12-25T07:19:21.550Z",
+ "compilacion": {
+  "etiqueta": "m20",
+  "apkSha256": "5c3883d8e35af81917501da13dbdc6e68aee15c69344753f826834e34d36547b",
+  "guion": "index-Ci2LoQqQ.js",
+  "ficha": {
+   "etiqueta": "m20",
+   "nota": "M20 final (R13), modo medicion",
+   "base": "83864b6",
+   "conCambiosSinCommit": true,
+   "webSha256": "cf7be193826e27bbe5ac7ea9f9b7fecbb68985863fe3d29c5551d6e4e709afe5"
+  }
+ },
+ "carga": {
+  "ventanaMs": 2443,
+  "paginaHastaInicioMs": 14978,
+  "desdeElToqueMs": 16975,
+  "etapas": {
+   "arranque": 2485,
+   "total": 12973,
+   "sonidos": 5306,
+   "texturas": 4240,
+   "mundo": 812,
+   "sombreadores": 125
+  }
+ },
+ "termicoAntes": {
+  "bateriaC": 36.2,
+  "bateriaPct": 78,
+  "enchufado": true,
+  "cargaMicroAh": 2838000,
+  "avisoTermico": 1,
+  "pielC": 39,
+  "cpuC": 51.8,
+  "gpuC": 51.8
+ },
+ "lienzo": "867x390",
+ "eco": {
+  "medianaMs": 0.2,
+  "maximoMs": 0.7
+ },
+ "viajes": [
+  {
+   "hacia": "piso3",
+   "llego": true,
+   "ms": 2309,
+   "peorCuadroMs": 333,
+   "largos": [
+    [
+     547,
+     333
+    ],
+    [
+     897,
+     83
+    ],
+    [
+     997,
+     67
+    ],
+    [
+     1097,
+     133
+    ]
+   ],
+   "enlaceMs": 171,
+   "programas": 3,
+   "geometrias": 217,
+   "texturas": 50
+  },
+  {
+   "hacia": "piso4",
+   "llego": true,
+   "ms": 2297,
+   "peorCuadroMs": 266,
+   "largos": [
+    [
+     568,
+     266
+    ],
+    [
+     884,
+     150
+    ],
+    [
+     1034,
+     183
+    ],
+    [
+     1284,
+     117
+    ],
+    [
+     1400,
+     100
+    ],
+    [
+     1600,
+     67
+    ],
+    [
+     2566,
+     83
+    ],
+    [
+     3015,
+     83
+    ]
+   ],
+   "enlaceMs": 177,
+   "programas": 12,
+   "geometrias": 276,
+   "texturas": 90
+  },
+  {
+   "hacia": "piso3",
+   "llego": true,
+   "ms": 2227,
+   "peorCuadroMs": 183,
+   "largos": [
+    [
+     553,
+     183
+    ],
+    [
+     769,
+     67
+    ],
+    [
+     936,
+     117
+    ]
+   ],
+   "enlaceMs": 161,
+   "programas": 3,
+   "geometrias": 217,
+   "texturas": 50
+  },
+  {
+   "hacia": "piso4",
+   "llego": true,
+   "ms": 2247,
+   "peorCuadroMs": 216,
+   "largos": [
+    [
+     566,
+     216
+    ],
+    [
+     849,
+     133
+    ],
+    [
+     982,
+     200
+    ],
+    [
+     1232,
+     117
+    ],
+    [
+     1349,
+     83
+    ],
+    [
+     1482,
+     67
+    ],
+    [
+     2497,
+     83
+    ],
+    [
+     3163,
+     100
+    ]
+   ],
+   "enlaceMs": 175,
+   "programas": 12,
+   "geometrias": 276,
+   "texturas": 90
+  }
+ ],
+ "termicoDespues": {
+  "bateriaC": 36.7,
+  "bateriaPct": 78,
+  "enchufado": true,
+  "cargaMicroAh": 2838000,
+  "avisoTermico": 2,
+  "pielC": 43,
+  "cpuC": 62.5,
+  "gpuC": 62.5
+ }
+}
