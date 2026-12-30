@@ -16,3 +16,30 @@ hs_err_pid*.log
 # algunas voces no tienen licencia comercial). Lo que usa el juego está en public/voces y public/audio.
 /recursos-originales/
 /Las_paredes_oyen_*.zip
+
+# Claves, llaves de firma y datos de cada computador (M34, prevención: hoy no hay ninguno en el repositorio, que es público).
+# Esto solo evita agregarlos sin querer: si algo así ya se subió alguna vez, ignorarlo no lo borra, y hay que cambiar esa clave.
+# Las plantillas sin datos de verdad sí se versionan: .env.example, keystore.properties.example y parecidas.
+.env
+.env.*
+*.env
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.p8
+*.pem
+*.key
+*.pepk
+keystore.properties
+key.properties
+signing.properties
+credentials.json
+*service-account*.json
+*client_secret*.json
+google-services.json
+.netrc
+.vercel/
+!*.example
+!*.sample
+!*.template
