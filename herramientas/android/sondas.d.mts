@@ -18,6 +18,9 @@ export declare const AL_PISO: string;
 export declare const PASEOS: Readonly<Record<string, unknown>>;
 export declare function juzgarArranque(l: unknown, conManos: boolean | undefined): Arranque;
 export declare function juzgarManos(lecturas: ReadonlyArray<Lectura | null>, conManos: boolean | undefined, calidad: string): Juicio;
-export interface Corrida { que: string; fecha: string; sesion: string | null; dispositivo: string | null; motivo: string | null; valores: Record<string, number | null | undefined> }
+export interface Calor { bateriaC: number | null; avisoTermico: number | null }
+export interface Corrida { que: string; fecha: string; sesion: string | null; dispositivo: string | null; motivo: string | null; termicos: Calor[]; valores: Record<string, number | null | undefined> }
+export declare function juzgarCalor(t: unknown): string | null;
+export declare function juzgarApertura(a: unknown): string | null;
 export declare function corridasDe(r: unknown): Corrida[];
 export declare function comparar(corridas: readonly unknown[]): Comparacion[];

@@ -69,6 +69,8 @@ pone siempre a la vista. Sin `VITE_MANOS`, el APK no lleva ni una línea de ella
   mezclan los dos modelos, la corrida no vale.
 - **Si se puede comparar** (M33): `comparar` solo mira corridas terminadas de una misma `tanda`, que comparten sesión y teléfono. El teléfono se
   reconoce por una huella que cambia en cada sesión, nunca por su número de serie. Las corridas de antes de M33 no traen esos datos.
+- **Si estaba frío, cada vez** (M34): cada apertura y cada paseo tienen que empezar por debajo de 34 °C y sin aviso térmico, el mismo límite con el
+  que la herramienta acepta arrancar. Con `LPO_AUNQUE_CALIENTE=1` mide igual, pero lo que salga caliente no se compara.
 - **El arranque, por partes** (M31): hasta la pantalla inicial, del primer toque a poder jugar, y hasta el primer cuadro con manos, con el
   reloj de la página. Lo que mira dentro del juego está en `sondas.mjs` y se comprueba en `pruebas/recorridos/medicionAndroid.spec.ts`.
 - **FPS**: el tiempo entre dibujos del juego: promedio, percentiles y cuántos pasan de 34, 50 y 100 ms.

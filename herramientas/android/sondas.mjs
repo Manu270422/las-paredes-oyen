@@ -274,6 +274,8 @@ export const mediana = (v) => {
 const GRADOS = 2;
 /** Lo que hace falta poder ver para decidir (los criterios del plan): si el mismo APK varía más que esto, las corridas no alcanzan. */
 const MARGEN = { fps: 2, 'pct>50ms': 1, hastaInicioMs: 500, deMaquinaMs: 500 };
+/** El único orden que vale, el del plan: sin manos, con, con, sin. */
+const ORDEN = 'ABBA';
 /** El juego baja su resolución cuando va justo: a distinto tamaño, los FPS ya no hablan de lo mismo. */
 const TAMANO = 0.05;
 const promedio = (v) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -281,26 +283,59 @@ const a1 = (v) => Math.round(v * 10) / 10;
 const esNumero = (v) => typeof v === 'number' && Number.isFinite(v);
 const esHuella = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 
+/** Lo que se le pide al teléfono para empezar (medirAndroid.mjs no arranca desde aquí) y para comparar: sin aviso térmico y por debajo de esto. */
+const CALIENTE = { bateriaC: 34, avisoTermico: 1 };
+/** Los tiempos de cada apertura que entran en la mediana. */
+const TIEMPOS = ['desdeElIconoMs', 'hastaInicioMs', 'gestoAMenuMs', 'empezarAJugableMs', 'deMaquinaMs'];
+
+/** Por qué no sirve una temperatura al empezar, o null. Un dato que falta no es un teléfono frío (CX-47). */
+export function juzgarCalor(t) {
+  const { bateriaC, avisoTermico } = t ?? {};
+  return !esNumero(bateriaC) ? 'falta la temperatura al empezar'
+    : bateriaC <= 0 || bateriaC > 70 ? `la temperatura no es posible (${bateriaC} °C)`
+    : !esNumero(avisoTermico) ? 'falta el aviso térmico al empezar'
+    : !Number.isInteger(avisoTermico) || avisoTermico < 0 || avisoTermico > 6 ? `el aviso térmico no es posible (${avisoTermico})`
+    : avisoTermico >= CALIENTE.avisoTermico ? `empezó con aviso térmico ${avisoTermico}`
+    : bateriaC >= CALIENTE.bateriaC ? `empezó caliente (${bateriaC} °C; tiene que ser menos de ${CALIENTE.bateriaC})`
+    : null;
+}
+
+/** Por qué no sirve UNA apertura, o null: su propio veredicto, cada uno de sus tiempos y su calor. */
+export function juzgarApertura(a) {
+  if (a.valido !== true) return a.motivo ?? 'no se comprobó';
+  if (typeof a.estreno !== 'boolean') return 'no dice si era la primera desde que se instaló';
+  const sin = TIEMPOS.filter((k) => !esNumero(a[k]) || a[k] < 0);
+  return sin.length ? `falta medir ${sin.join(', ')}` : juzgarCalor(a.termico);
+}
+
+/** Por qué no sirven los arranques de un archivo, o null. Se miran todas, una por una, antes de sacar ninguna mediana (CX-47). */
+function juzgarArranques(r) {
+  const { vecesPedidas: pedidas, aperturas } = r;
+  if (!Number.isInteger(pedidas)) return 'no dice cuántas aperturas se pidieron';
+  if (aperturas.length !== pedidas) return `se pidieron ${pedidas} aperturas y hay ${aperturas.length}`;
+  return aperturas.flatMap((a, i) => { const m = juzgarApertura(a); return m ? [`apertura ${i + 1}: ${m}`] : []; }).join('; ') || null;
+}
+
 /**
  * Lo que un archivo de resultados (`medir` o `primera`) aporta a la comparación. Una corrida que no terminó no cuenta, aunque lo que
- * alcanzó a medir se vea bien: un arranque interrumpido deja aperturas válidas a medias (CX-47).
+ * alcanzó a medir se vea bien: un arranque interrumpido deja aperturas válidas a medias (CX-47). Tampoco cuenta si una sola de sus
+ * aperturas no sirve: la mediana la escondería. `termicos` lleva el calor de cada una, no solo el de la primera.
  */
 export function corridasDe(r) {
   const { etiqueta, apkSha256, ficha: de } = r.compilacion;
   const base = { fecha: r.fecha, sesion: r.sesion ?? null, dispositivo: r.dispositivoSesion ?? null, etiqueta, apk: apkSha256 ?? null, fuente: de?.fuenteSha256 ?? null, conManos: de?.conManos ?? null };
-  const calor = (t) => ({ bateriaC: t?.bateriaC ?? null, aviso: t?.avisoTermico ?? null });
+  const calor = (t) => ({ bateriaC: t?.bateriaC ?? null, avisoTermico: t?.avisoTermico ?? null });
   const corte = r.interrumpida ?? (r.termino === true ? null : 'la corrida no terminó');
   if (r.muestras) {
-    const motivo = corte ?? r.recorrido?.motivo ?? r.manos?.motivo ?? (r.manos ? null : 'no se comprobaron las manos (herramienta anterior a M31)');
+    const motivo = corte ?? r.recorrido?.motivo ?? r.manos?.motivo ?? (r.manos ? null : 'no se comprobaron las manos (herramienta anterior a M31)') ?? juzgarCalor(r.termicoAntes);
     const t = r.total ?? {};
     const kilopixeles = mediana(r.muestras.map((m) => { const [w, h] = m.lienzo.split('x').map(Number); return Math.round((w * h) / 1000); }));
-    return [{ ...base, que: `Paseo por ${r.lugar}, ${r.calidad}, ${r.minutosPedidos} min`, motivo, ...calor(r.termicoAntes), valores: { fps: t.fps, msP50: t.msP50, msP95: t.msP95, msP99: t.msP99, 'pct>34ms': t['pct>34ms'], 'pct>50ms': t['pct>50ms'], 'pct>100ms': t['pct>100ms'], kilopixeles, memoriaMB: mediana(r.muestras.map((m) => m.totalMB)), graficosMB: mediana(r.muestras.map((m) => m.graficosMB)) } }];
+    return [{ ...base, que: `Paseo por ${r.lugar}, ${r.calidad}, ${r.minutosPedidos} min`, motivo, termicos: [calor(r.termicoAntes)], valores: { fps: t.fps, msP50: t.msP50, msP95: t.msP95, msP99: t.msP99, 'pct>34ms': t['pct>34ms'], 'pct>50ms': t['pct>50ms'], 'pct>100ms': t['pct>100ms'], kilopixeles, memoriaMB: mediana(r.muestras.map((m) => m.totalMB)), graficosMB: mediana(r.muestras.map((m) => m.graficosMB)) } }];
   }
+  const motivo = corte ?? juzgarArranques(r);
   return [['Primer arranque, recién instalada', r.aperturas.filter((a) => a.estreno)], ['Los arranques siguientes', r.aperturas.filter((a) => !a.estreno)]].flatMap(([que, cuales]) => {
     if (!cuales.length) return [];
-    const m = (k) => mediana(cuales.filter((a) => a.valido).map((a) => a[k]));
-    const motivo = corte ?? cuales.find((a) => !a.valido)?.motivo ?? null;
-    return [{ ...base, que: `${que}, ${r.calidad}`, motivo, ...calor(cuales[0].termico), valores: { desdeElIconoMs: m('desdeElIconoMs'), hastaInicioMs: m('hastaInicioMs'), gestoAMenuMs: m('gestoAMenuMs'), empezarAJugableMs: m('empezarAJugableMs'), deMaquinaMs: m('deMaquinaMs') } }];
+    return [{ ...base, que: `${que}, ${r.calidad}`, motivo, termicos: cuales.map((a) => calor(a.termico)), valores: motivo ? {} : Object.fromEntries(TIEMPOS.map((k) => [k, mediana(cuales.map((a) => a[k]))])) }];
   });
 }
 
@@ -310,7 +345,8 @@ const unico = (van, k, vale, falta, varios) => (van.some((c) => !vale(c[k])) ? [
 /**
  * Sin manos contra con manos (CX-47). `corridas`: lo que da `corridasDe`; `que` junta lo que se mide igual (recorrido, calidad y lugar) y
  * cada tanda (`sesion`) se compara solo consigo misma. Hacen falta los dos APK del mismo código, en el mismo teléfono, con todas las
- * corridas válidas, sus datos completos, en orden A-B-B-A y a temperatura parecida: lo que no cuadre sale en `reparos`.
+ * corridas válidas, sus datos completos, exactamente en el orden del plan (A-B-B-A: sin, con, con, sin) y cada apertura a temperatura
+ * parecida: lo que no cuadre sale en `reparos`.
  * `inconcluyentes`: las métricas que no dicen nada, y por qué. `concluye`: no hay reparos y ninguna de las que deciden (MARGEN) está ahí.
  */
 export function comparar(corridas) {
@@ -329,17 +365,17 @@ export function comparar(corridas) {
     else if (sin[0].apk === con[0].apk) reparos.push('las dos son el mismo APK');
     reparos.push(...unico(van, 'fuente', esHuella, 'falta la huella del código en alguna corrida', 'los dos APK no salen del mismo código'));
     const orden = van.map((c) => (c.conManos ? 'B' : 'A')).join('');
-    const lugar = (letra) => promedio([...orden].flatMap((x, i) => (x === letra ? [i] : [])));
-    if (sin.length !== con.length || sin.length < 2 || lugar('A') !== lugar('B')) reparos.push(`el orden fue ${orden}: el calor no queda repartido (hace falta A-B-B-A)`);
-    const grados = van.map((c) => c.bateriaC);
-    if (!grados.every(esNumero)) reparos.push('falta la temperatura al empezar en alguna corrida');
+    if (orden !== ORDEN) reparos.push(`el orden fue ${orden}: el plan pide A-B-B-A, para que el calor quede repartido`);
+    // El calor de cada apertura, no el de la primera del bloque. Lo miro también aquí por si las corridas no vienen de `corridasDe`.
+    const termicos = van.flatMap((c) => (c.termicos?.length ? c.termicos : [null]));
+    const malos = [...new Set(termicos.map(juzgarCalor).filter(Boolean))];
+    if (malos.length) reparos.push(...malos);
     else {
-      const salto = a1(Math.max(...grados) - Math.min(...grados));
-      if (salto > GRADOS) reparos.push(`empezaron con ${salto} °C de diferencia (máximo ${GRADOS})`);
+      const grados = termicos.map((t) => t.bateriaC);
+      const salto = Math.max(...grados) - Math.min(...grados);
+      if (salto > GRADOS + 1e-9) reparos.push(`empezaron con ${a1(salto)} °C de diferencia (máximo ${GRADOS})`);
     }
-    const avisos = [...new Set(van.map((c) => c.aviso))];
-    if (!avisos.every(esNumero)) reparos.push('falta el aviso térmico al empezar en alguna corrida');
-    else if (avisos.length > 1) reparos.push(`unas empezaron con aviso térmico ${Math.min(...avisos)} y otras con ${Math.max(...avisos)}: Android no les da lo mismo`);
+    if (new Set(van.map((c) => c.termicos?.length)).size > 1) reparos.push('unas corridas tienen más aperturas que otras');
     const inconcluyentes = {};
     const valores = Object.fromEntries([...new Set(van.flatMap((c) => Object.keys(c.valores)))].map((k) => {
       const [a, b] = [sin, con].map((g) => g.map((c) => c.valores[k]));

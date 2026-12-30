@@ -14,7 +14,7 @@
 //   node herramientas/android/medirAndroid.mjs medir <carpeta> baja30 5    lo mismo, con el límite de 30 cuadros (M20)
 //
 // Cuida el teléfono (M20): no empieza si ya está caliente y se detiene sola, cerrando la app, ante un aviso térmico
-// «severo». Con LPO_AUNQUE_CALIENTE=1 empieza igual, pero la parada automática no se puede quitar.
+// «severo». Con LPO_AUNQUE_CALIENTE=1 empieza igual, pero la parada automática no se puede quitar y lo medido así no se compara.
 //
 // Cada resultado dice de qué compilación es (M21, CX-16): la huella del APK instalado, leída del teléfono, y la
 // identidad que lleva dentro. Los archivos llevan fecha y hora: ninguno pisa a otro, tampoco los interrumpidos.
@@ -30,7 +30,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AL_PISO, LEER, LEER_SONDA, PASEO, PASEOS, SONDA, comparar, corridasDe, juzgarArranque, juzgarManos, juzgarRecorrido, mediana, resumir } from './sondas.mjs';
+import { AL_PISO, LEER, LEER_SONDA, PASEO, PASEOS, SONDA, comparar, corridasDe, juzgarArranque, juzgarCalor, juzgarManos, juzgarRecorrido, mediana, resumir } from './sondas.mjs';
 
 /** La app del jugador: solo la miro, para comprobar que nadie la tocó. */
 const NORMAL = 'com.elmundodemanu.lasparedesoyen';
@@ -62,14 +62,13 @@ function elegirDispositivo() {
   serie = ['-s', elegido[0]];
 }
 
-/** Aviso térmico de Android desde el que no empiezo (1 = leve ya es tibio) y desde el que paro (3 = severo). */
-const AVISO_CALIENTE = 1;
+/** Aviso térmico de Android desde el que paro (3 = severo). Desde cuál no empiezo lo dice `juzgarCalor`, lo mismo que al comparar. */
 const AVISO_PARAR = 3;
-const BATERIA_CALIENTE = 34;
 function exigirFrio() {
   const t = estadoTermico();
-  if ((t.avisoTermico >= AVISO_CALIENTE || t.bateriaC >= BATERIA_CALIENTE) && !process.env.LPO_AUNQUE_CALIENTE)
-    parar(`El celular ya está caliente (batería ${t.bateriaC} °C, aviso ${t.avisoTermico}). Déjalo reposar apagado o sin usar unos 20 minutos.`);
+  const malo = juzgarCalor(t);
+  if (malo && !process.env.LPO_AUNQUE_CALIENTE)
+    parar(`Así no empiezo: ${malo} (batería ${t.bateriaC} °C, aviso ${t.avisoTermico}). Si está caliente, déjalo reposar apagado o sin usar unos 20 minutos.`);
 }
 
 /** Temperatura (°C), batería y el aviso térmico de Android (0 normal … 3 severo). Con el cable puesto, SIEMPRE carga. */
@@ -423,8 +422,9 @@ function leerCorridas(carpeta) {
       console.log(`   ! ${f} no dice de qué compilación es: no cuenta`);
       continue;
     }
-    corridas.push(...corridasDe(r));
-    const conManos = (r.aperturas ?? []).filter((a) => a.valido && a.manos);
+    const suyas = corridasDe(r);
+    corridas.push(...suyas);
+    const conManos = suyas.every((c) => !c.motivo) ? (r.aperturas ?? []).filter((a) => a.manos) : [];
     if (conManos.length) console.log(`   ${r.fecha.slice(11, 16)}: las manos cargan en ${mediana(conManos.map((a) => a.manos.cargaMs))} ms y se pintan ${mediana(conManos.map((a) => a.manos.trasElPrimerCuadroMs))} ms después del primer cuadro jugable`);
   }
   return corridas;

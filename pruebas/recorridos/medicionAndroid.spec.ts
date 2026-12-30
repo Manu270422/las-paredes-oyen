@@ -3,6 +3,7 @@
 // lo que vigilo es que cada tiempo sea lo que dice ser, que se sepa qué manos se pintaron, y que una corrida sin las que tocan NO valga.
 // Los controles de Codex R14 (M33) están aquí tal como él los corrió: el modelo que cambia a mitad de camino, el 94,96 % que se
 // redondeaba a 95, la diferencia más chica que lo que varía el mismo APK, los datos que faltan y los arranques interrumpidos.
+// Los de R15 (M34) también: una sola apertura de doce sin temperatura, caliente o con aviso térmico, y el orden del plan al revés.
 import { expect, test, type Page } from '@playwright/test';
 import * as S from '../../herramientas/android/sondas.mjs';
 
@@ -138,8 +139,9 @@ test('las manos que tocaban, en el 95 % de los cuadros: sin redondear y sin cont
 
 test('sin manos contra con manos: solo concluye con A-B-B-A, el mismo código, un APK de cada uno y temperaturas parecidas', () => {
   const H = (letra: string) => letra.repeat(64);
+  const calor = (bateriaC: unknown, avisoTermico: unknown = 0) => [{ bateriaC, avisoTermico }];
   const corrida = (conManos: boolean, minuto: number, fps: number, otros: object = {}) => ({
-    que: 'Paseo', fecha: `2026-12-30T10:${String(minuto).padStart(2, '0')}:00Z`, sesion: 's1', dispositivo: 'd1', etiqueta: conManos ? 'con' : 'sin', apk: H(conManos ? 'b' : 'a'), fuente: H('f'), conManos, motivo: null, bateriaC: 33, aviso: 0, valores: { fps }, ...otros,
+    que: 'Paseo', fecha: `2026-12-30T10:${String(minuto).padStart(2, '0')}:00Z`, sesion: 's1', dispositivo: 'd1', etiqueta: conManos ? 'con' : 'sin', apk: H(conManos ? 'b' : 'a'), fuente: H('f'), conManos, motivo: null, termicos: calor(32), valores: { fps }, ...otros,
   });
   const una = (c: unknown[]) => S.comparar(c)[0];
   const buenas = [corrida(false, 0, 40), corrida(true, 10, 38), corrida(true, 20, 37.6), corrida(false, 30, 39.8)];
@@ -162,12 +164,17 @@ test('sin manos contra con manos: solo concluye con A-B-B-A, el mismo código, u
   const reparo = (c: unknown[]) => una(c).reparos.join(' | ');
   expect(reparo([corrida(false, 0, 40), corrida(false, 10, 40), corrida(true, 20, 38), corrida(true, 30, 38)])).toMatch(/el orden fue AABB/);
   expect(reparo(buenas.slice(0, 2))).toMatch(/el orden fue AB:/);
+  // Al revés también reparte el calor, pero no es lo que dice el plan (CX-47, R15).
+  expect(una([corrida(true, 0, 38), corrida(false, 10, 40), corrida(false, 20, 39.8), corrida(true, 30, 37.6)])).toMatchObject({ orden: 'BAAB', concluye: false, reparos: [expect.stringContaining('A-B-B-A') as unknown as string] });
   expect(reparo([buenas[0], corrida(true, 10, 38, { apk: H('c') }), ...buenas.slice(2)])).toMatch(/más de una compilación/);
   expect(reparo([buenas[0], corrida(true, 10, 38, { fuente: H('e') }), ...buenas.slice(2)])).toMatch(/no salen del mismo código/);
   // Los datos que faltan se piden, aunque falten en todas por igual.
   for (const [falta, dice] of [
     [{ fuente: null }, /falta la huella del código/], [{ apk: null }, /falta la huella del APK/], [{ apk: H('a') }, /son el mismo APK/],
-    [{ bateriaC: null }, /falta la temperatura/], [{ bateriaC: undefined }, /falta la temperatura/], [{ aviso: null }, /falta el aviso térmico/],
+    [{ termicos: calor(null) }, /falta la temperatura/], [{ termicos: calor(undefined) }, /falta la temperatura/], [{ termicos: calor(NaN) }, /falta la temperatura/],
+    [{ termicos: calor(0) }, /no es posible/], [{ termicos: calor(320) }, /no es posible/], [{ termicos: calor(34) }, /empezó caliente/],
+    [{ termicos: calor(32, null) }, /falta el aviso térmico/], [{ termicos: calor(32, 0.5) }, /no es posible/], [{ termicos: calor(32, 1) }, /empezó con aviso térmico 1/],
+    [{ termicos: undefined }, /falta la temperatura/], [{ termicos: [] }, /falta la temperatura/],
     [{ dispositivo: null }, /no dicen en qué teléfono/], [{ sesion: null }, /no dicen de qué sesión/],
   ] as const) {
     const r = una(buenas.map((c) => ({ ...c, ...falta })));
@@ -178,8 +185,9 @@ test('sin manos contra con manos: solo concluye con A-B-B-A, el mismo código, u
   // Dos tandas en la misma carpeta: cada una consigo misma. Media de una y media de otra no hacen una.
   expect(S.comparar([...buenas, ...buenas.map((c) => ({ ...c, sesion: 's2' }))]).map((r) => [r.sesion, r.orden, r.concluye])).toEqual([['s1', 'ABBA', true], ['s2', 'ABBA', true]]);
   expect(S.comparar(buenas.map((c, i) => ({ ...c, sesion: i < 2 ? 's1' : 's2' }))).map((r) => r.concluye)).toEqual([false, false]);
-  expect(reparo([...buenas.slice(0, 3), corrida(false, 30, 39.8, { bateriaC: 35.5 })])).toMatch(/2.5 °C de diferencia/);
-  expect(reparo([...buenas.slice(0, 3), corrida(false, 30, 39.8, { aviso: 1 })])).toMatch(/aviso térmico/);
+  expect(reparo([...buenas.slice(0, 3), corrida(false, 30, 39.8, { termicos: calor(29.5) })])).toMatch(/2.5 °C de diferencia/);
+  expect(una([...buenas.slice(0, 3), corrida(false, 30, 39.8, { termicos: calor(30) })]).concluye, 'dos grados justos, sí').toBe(true);
+  expect(reparo([...buenas.slice(0, 3), corrida(false, 30, 39.8, { termicos: calor(32, 1) })])).toMatch(/aviso térmico/);
   const rota = una([buenas[0], corrida(true, 10, 60, { motivo: 'no están las manos' }), ...buenas.slice(2)]);
   expect(rota.valores!.fps!.conManos, 'la que no vale no entra en la media').toBe(37.6);
   expect(rota.reparos.join()).toMatch(/no cuenta con de 10:10: no están las manos/);
@@ -188,7 +196,7 @@ test('sin manos contra con manos: solo concluye con A-B-B-A, el mismo código, u
 
 test('un arranque interrumpido no cuenta, aunque las aperturas que alcanzó a hacer estén bien', () => {
   const apertura = (estreno: boolean) => ({ estreno, valido: true, motivo: null, desdeElIconoMs: 9000, hastaInicioMs: 7000, gestoAMenuMs: 100, empezarAJugableMs: 900, deMaquinaMs: 1000, manos: null, termico: { bateriaC: 30, avisoTermico: 0 } });
-  const r = { fecha: '2026-12-30T10:00:00Z', sesion: 's1', dispositivoSesion: 'd1', calidad: 'baja', termino: true, compilacion: { etiqueta: 'sin', apkSha256: 'a'.repeat(64), ficha: { fuenteSha256: 'f'.repeat(64), conManos: false } }, aperturas: [apertura(true), apertura(false), apertura(false)] };
+  const r = { fecha: '2026-12-30T10:00:00Z', sesion: 's1', dispositivoSesion: 'd1', calidad: 'baja', vecesPedidas: 3, termino: true, compilacion: { etiqueta: 'sin', apkSha256: 'a'.repeat(64), ficha: { fuenteSha256: 'f'.repeat(64), conManos: false } }, aperturas: [apertura(true), apertura(false), apertura(false)] };
   const motivos = (x: object) => S.corridasDe({ ...r, ...x }).map((c) => c.motivo);
   expect(S.corridasDe(r)).toMatchObject([
     { que: 'Primer arranque, recién instalada, baja', sesion: 's1', dispositivo: 'd1', motivo: null, valores: { deMaquinaMs: 1000 } },
@@ -198,6 +206,60 @@ test('un arranque interrumpido no cuenta, aunque las aperturas que alcanzó a ha
   // Cerraron la ventana del PC: nadie alcanzó a escribir que se interrumpió.
   expect(motivos({ termino: undefined })).toEqual(['la corrida no terminó', 'la corrida no terminó']);
   const paseo = { ...r, aperturas: undefined, lugar: 'piso1', minutosPedidos: 5, muestras: [{ lienzo: '600x300', totalMB: 500, graficosMB: 90 }], total: { fps: 40 }, recorrido: { motivo: null }, manos: { motivo: null }, termicoAntes: { bateriaC: 30, avisoTermico: 0 } };
-  expect(S.corridasDe(paseo)).toMatchObject([{ motivo: null, bateriaC: 30, valores: { fps: 40, kilopixeles: 180, memoriaMB: 500 } }]);
+  expect(S.corridasDe(paseo)).toMatchObject([{ motivo: null, termicos: [{ bateriaC: 30, avisoTermico: 0 }], valores: { fps: 40, kilopixeles: 180, memoriaMB: 500 } }]);
   expect(S.corridasDe({ ...paseo, termino: undefined })[0].motivo).toBe('la corrida no terminó');
+  expect(S.corridasDe({ ...paseo, termicoAntes: { bateriaC: null, avisoTermico: 0 } })[0].motivo).toBe('falta la temperatura al empezar');
+});
+
+test('cada apertura se mira por separado, antes de la mediana: una mala entre doce basta para no concluir (CX-47, R15)', () => {
+  const H = (letra: string) => letra.repeat(64);
+  type Apertura = Record<string, unknown>;
+  const apertura = (estreno: boolean): Apertura => ({ estreno, valido: true, motivo: null, desdeElIconoMs: 9000, hastaInicioMs: 7000, gestoAMenuMs: 100, empezarAJugableMs: 900, deMaquinaMs: 1000, termico: { bateriaC: 27, avisoTermico: 0 } });
+  // Los cuatro archivos que escribe una tanda, tal como los deja la herramienta.
+  const tanda = (orden = 'ABBA') => [...orden].map((x, i) => ({
+    fecha: `2026-12-30T10:${i}0:00Z`, sesion: 's1', dispositivoSesion: 'd1', calidad: 'baja', vecesPedidas: 3, termino: true,
+    compilacion: { etiqueta: x === 'B' ? 'con' : 'sin', apkSha256: H(x.toLowerCase()), ficha: { fuenteSha256: H('f'), conManos: x === 'B' } }, aperturas: [apertura(true), apertura(false), apertura(false)],
+  }));
+  const comparar = (archivos: unknown[]) => S.comparar(archivos.flatMap((a) => S.corridasDe(a)));
+  const siguientes = (archivos: unknown[]) => comparar(archivos).find((r) => r.que === 'Los arranques siguientes, baja')!;
+  expect(comparar(tanda()).map((r) => [r.que, r.orden, r.concluye, r.reparos])).toEqual([['Primer arranque, recién instalada, baja', 'ABBA', true, []], ['Los arranques siguientes, baja', 'ABBA', true, []]]);
+
+  // Cambia solo la tercera apertura del primer B: la mediana y la primera del grupo siguen igual de bien.
+  const tercera = (cambio: Apertura) => {
+    const t = tanda();
+    Object.assign(t[1].aperturas[2], cambio);
+    return t;
+  };
+  for (const [cambio, dice] of [
+    // Los tres de Codex.
+    [{ termico: { bateriaC: null, avisoTermico: 0 } }, 'apertura 3: falta la temperatura al empezar'],
+    [{ termico: { bateriaC: 35, avisoTermico: 0 } }, 'apertura 3: empezó caliente (35 °C'],
+    [{ termico: { bateriaC: 27, avisoTermico: 2 } }, 'apertura 3: empezó con aviso térmico 2'],
+    // Y lo demás que trae cada una.
+    [{ termico: undefined }, 'apertura 3: falta la temperatura al empezar'],
+    [{ termico: { bateriaC: 27, avisoTermico: null } }, 'apertura 3: falta el aviso térmico al empezar'],
+    [{ deMaquinaMs: null }, 'apertura 3: falta medir deMaquinaMs'],
+    [{ hastaInicioMs: NaN, gestoAMenuMs: -5 }, 'apertura 3: falta medir hastaInicioMs, gestoAMenuMs'],
+    [{ valido: false, motivo: 'no están las manos' }, 'apertura 3: no están las manos'],
+    [{ valido: undefined }, 'apertura 3: no se comprobó'],
+    [{ estreno: undefined }, 'apertura 3: no dice si era la primera'],
+  ] as const) {
+    const r = siguientes(tercera(cambio));
+    expect(r.concluye, dice).toBe(false);
+    expect(r.reparos.join(' | ')).toContain(dice);
+    expect(S.corridasDe(tercera(cambio)[1]).every((c) => c.motivo && Object.keys(c.valores).length === 0), 'ni siquiera saca la mediana').toBe(true);
+  }
+  // Fresca y sin aviso, pero a tres grados de las demás: también es la tercera, no la primera del grupo.
+  expect(siguientes(tercera({ termico: { bateriaC: 30, avisoTermico: 0 } }))).toMatchObject({ concluye: false, orden: 'ABBA', reparos: ['empezaron con 3 °C de diferencia (máximo 2)'] });
+
+  // La cantidad: falta una, no se sabe cuántas eran, o un bloque pidió otras.
+  const sinUna = tanda();
+  sinUna[1].aperturas.pop();
+  expect(siguientes(sinUna).reparos.join()).toContain('se pidieron 3 aperturas y hay 2');
+  expect(siguientes(tanda().map((a) => ({ ...a, vecesPedidas: undefined })))).toMatchObject({ concluye: false, valores: null });
+  const conOtra = tanda();
+  conOtra[1].aperturas.push(apertura(false));
+  conOtra[1].vecesPedidas = 4;
+  expect(siguientes(conOtra)).toMatchObject({ concluye: false, reparos: ['unas corridas tienen más aperturas que otras'] });
+  expect(siguientes(tanda('BAAB'))).toMatchObject({ orden: 'BAAB', concluye: false });
 });
