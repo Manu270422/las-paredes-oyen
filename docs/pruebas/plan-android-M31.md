@@ -5,7 +5,7 @@
 > que Codex encontró en R13). La sesión sin cable y los criterios del juego solo siguen en el [plan de M29](plan-android-M29.md).
 
 > **Suspendido (D-060, D-061).** Y estos APK ya son viejos: no traen la calle de M32 ni la corrección de las manos de M33. Si se retoma, primero
-> hay que compilar otros dos. La herramienta de M33 ya no acepta las corridas hechas antes.
+> hay que compilar otros dos. La herramienta de M34 ya no acepta las corridas hechas antes.
 
 ## Los dos APK
 
@@ -52,6 +52,10 @@ Las sesiones pueden ir en días distintos: cada `tanda` se compara solo consigo 
 En los paseos, además de los cuadros por segundo, la memoria y la temperatura, cuenta en cuántos cuadros se dibujaron las manos y cuál de
 los dos modelos fue. **Sin el modelo que toca en el 95 % de los cuadros, la corrida no vale**; tampoco si se mezclan los dos. Si faltan desde el principio, ni empieza.
 
+**El calor se mira en cada apertura y en cada paseo** (M34), no solo en la primera. Todos tienen que empezar por debajo de 34 °C, sin aviso térmico y
+con 2 °C de diferencia como mucho. Una sola apertura sin temperatura, caliente o a medias basta para no concluir. Por eso conviene empezar bien frío: si
+la primera arranca a 33 °C, las siguientes se pasan.
+
 ## Con qué decidimos
 
 Primero, **el juego solo** (columna «sin manos»): 30 cuadros por segundo o más en Baja, y menos del 3 % de cuadros por encima de 50 ms.
@@ -63,7 +67,7 @@ Primero, **el juego solo** (columna «sin manos»): 30 cuadros por segundo o má
 | Arranque | Medio segundo más, como mucho | Más que eso |
 | Memoria | Misma tendencia | Crece vuelta tras vuelta |
 
-`comparar <carpeta>` lo resume y **dice «NO CONCLUYE»** si el orden, la temperatura (2 °C), la sesión, el teléfono, el código o alguna corrida no cuadran o faltan, si las
+`comparar <carpeta>` lo resume y **dice «NO CONCLUYE»** si el orden no es A-B-B-A, si la sesión, el teléfono, el código o alguna corrida no cuadran o faltan, si las
 manos cambian menos de lo que varía el mismo APK, o si el juego bajó la resolución más en unas corridas que en otras (5 %). Son
 metas que propongo, no umbrales comprobados; de consumo de batería no se saca conclusión, y un teléfono no habla por los demás.
 Aunque pasen, **las manos entran a producción cuando el creador las pruebe y las apruebe**.

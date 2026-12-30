@@ -1013,7 +1013,8 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
 - **Medir con honestidad** (`herramientas/android/`, CX-47): `sondas.mjs` separa la pantalla inicial, del primer toque al primer cuadro
   jugable, y la carga de las manos y su primer dibujo; una corrida sin el modelo que toca no vale, y `comparar` dice «NO CONCLUYE» en vez de
   dar un número dudoso. Desde M33 cuenta los cuadros por modelo dibujado (si se mezclan, no vale), no redondea antes de exigir el 95 %, y solo
-  compara corridas terminadas, de la misma sesión y del mismo teléfono.
+  compara corridas terminadas, de la misma sesión y del mismo teléfono. Desde M34 revisa **cada apertura por separado antes de la mediana** (cuántas
+  son, sus tiempos, su temperatura y su aviso térmico: `juzgarApertura` y `juzgarCalor`) y solo acepta el orden del plan, A-B-B-A.
 - **Solo en F8:**
   - *La mano va con lo que mueve* (`Manos.seguir`): lee dónde está la hoja o el cajón y va con él mientras lo alcance. No lo empuja ni lo
     espera: con las manos apagadas, la puerta gira igual.
