@@ -3,7 +3,8 @@
 //    hace lo de siempre, y al quitarlas también;
 // 2) la calle se arma y se dibuja en Baja y en Media sin errores, con pocos dibujos, y sin calle a la vista no se dibuja nada de ella;
 // 3) en el derrumbe el polvo tapa también el cielo (con el color de la niebla: no queda un hueco), el relieve cae con la fachada, la
-//    luz de la puerta se va, y al recargar todo vuelve a su sitio.
+//    luz de la puerta se va, y al recargar todo vuelve a su sitio;
+// 4) las luces de los cerros se pintan en las tres calidades (CX-49, M34).
 import { expect, test, type Page } from '@playwright/test';
 import { abrir, panel, puestas, type Interno } from './ayudasManos';
 
@@ -188,5 +189,59 @@ for (const calidad of ['baja', 'media'] as const) {
     const cerrada = await mirar(page, [20.8, 15, 20.8, 1.5, 25], 5);
     expect(cerrada.visible, 'con la puerta cerrada no hay calle').toBe(false);
     expect(cerrada.dibujos).toBeGreaterThan(0);
+  });
+}
+
+/**
+ * La calle hacia los cerros, dibujada con el sombreador del cielo tal como está y con el que devuelva cada `cambio` (buscar → poner), en
+ * el mismo cuadro y con el reloj parado: lo que cambie entre dos es solo eso. De cada uno, contra el de siempre: cuántos píxeles
+ * cambian (más de 3 niveles de 255) y cuánto el que más.
+ */
+const cerros = (page: Page, cambios: Record<string, [string, string]>) => page.evaluate((cambios) => {
+  const J = window.__juego as unknown as Interno & { dibujar(a: number, b: number): void };
+  const { ctx } = J;
+  J.bucle.detener();
+  const material = (ctx.escena.getObjectByName('cielo-exterior') as unknown as { material: { fragmentShader: string; needsUpdate: boolean } }).material;
+  const gl = (ctx.renderizador as unknown as { webgl: { getContext(): WebGL2RenderingContext } }).webgl.getContext();
+  const deSiempre = material.fragmentShader;
+  const pintar = (fragmento: string) => {
+    material.fragmentShader = fragmento;
+    material.needsUpdate = true;
+    for (let k = 0; k < 2; k++) J.dibujar(0, 0);
+    const px = new Uint8Array(gl.drawingBufferWidth * gl.drawingBufferHeight * 4);
+    gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    return px;
+  };
+  const base = pintar(deSiempre);
+  const contra = (otro: Uint8Array) => {
+    let cambian = 0, maximo = 0;
+    for (let i = 0; i < base.length; i += 4) {
+      const d = Math.max(Math.abs(base[i] - otro[i]), Math.abs(base[i + 1] - otro[i + 1]), Math.abs(base[i + 2] - otro[i + 2]));
+      if (d > 3) cambian++;
+      maximo = Math.max(maximo, d);
+    }
+    return { cambian, maximo };
+  };
+  const r: Record<string, { cambian: number; maximo: number }> = { otraVez: contra(pintar(deSiempre)) };
+  for (const [nombre, [busco, pongo]] of Object.entries(cambios)) {
+    if (!deSiempre.includes(busco)) throw new Error(`el cielo ya no dice «${busco}»`);
+    r[nombre] = contra(pintar(deSiempre.replace(busco, pongo)));
+  }
+  pintar(deSiempre);
+  return r;
+}, cambios);
+
+for (const calidad of ['baja', 'media', 'alta'] as const) {
+  test(`las luces de los cerros, en ${calidad}: puntos sueltos que se ven`, async ({ page }, info) => {
+    test.setTimeout(150_000);
+    await calle(page, calidad);
+    await mirar(page, [13, 27, 60, 9, 27], 5);
+    const r = await cerros(page, { sinLuces: ['* punto *', '* 0.0 *'] });
+    await page.screenshot({ path: info.outputPath(`cerros-${calidad}.png`) });
+    expect(r.otraVez, 'el mismo cuadro dos veces es el mismo').toEqual({ cambian: 0, maximo: 0 });
+    // Medido en M34: 77, 260 y 306 píxeles, y el que más, de 168 a 181 niveles.
+    expect(r.sinLuces.maximo, 'se notan').toBeGreaterThan(100);
+    expect(r.sinLuces.cambian, 'hay luces').toBeGreaterThan(40);
+    expect(r.sinLuces.cambian, 'y son puntos, no una mancha').toBeLessThan(1500);
   });
 }

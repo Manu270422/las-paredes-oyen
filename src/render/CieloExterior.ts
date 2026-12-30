@@ -77,7 +77,8 @@ const FRAGMENTO = /* glsl */ `
       vec2 cual = floor(celda);
       float suerte = azar(cual);
       vec2 aqui = fract(celda) - 0.5 - (vec2(azar(cual + 3.1), azar(cual + 7.7)) - 0.5) * 0.5;
-      float punto = smoothstep(0.3, 0.05, length(aqui)) * step(0.86 + alto * 0.9, suerte);
+      // Los bordes de smoothstep, de menor a mayor: al revés, GLSL no dice qué sale y cada celular puede pintar otra cosa (CX-49).
+      float punto = (1.0 - smoothstep(0.05, 0.3, length(aqui))) * step(0.86 + alto * 0.9, suerte);
       color += mix(vec3(1.0, 0.5, 0.16), vec3(0.9, 0.85, 0.7), step(0.985, suerte)) * punto * deAtras * smoothstep(-0.005, 0.02, alto) * 0.5;
     }
     // Debajo del horizonte, el color de la niebla (lo tapa la calle, pero por si asoma).
