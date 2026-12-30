@@ -1133,3 +1133,19 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
 - **No autorizado:** commits, push, merge, reset, stash, ramas, instalaciones, firma, publicar ni subir la versión de Android. Tampoco otra etapa larga
   de estabilización ni contenido masivo.
 - **Estado:** ver `CLAUDE-REPORT.md` R26. CX-45 y CX-47, corregidos y abiertos hasta que los revise Codex.
+
+### D-062
+
+- **Fecha:** 2026-12-30 · **Referencia:** M34, «Cierre técnico y preparación definitiva del respaldo remoto», con Codex R15 y ChatGPT
+- **Decidido:**
+  - **Cerrar CX-45,** tras la verificación independiente de Codex. CX-46 y la recuperación gráfica siguen cerrados.
+  - **CX-48 se conserva registrado y CX-16 sigue suspendido.** Las manos, la botella y el escondite, fuera de producción.
+  - Se trabaja solo desde `C:`. No se modifica ni se elimina nada de `D:`.
+- **Autorizado:** CX-47 (mirar cada apertura antes de la mediana, rechazar temperaturas y avisos que no sirvan, los tres casos de Codex R15 y el orden
+  A-B-B-A); CX-49 (los límites de `smoothstep` **en `CieloExterior.ts`**, con la expresión de Codex); reforzar `.gitignore`; completar
+  [07-RECUPERACION](../07-RECUPERACION.md); revisar qué implica hacer privado el repositorio, **sin cambiar nada remoto**; y dejar listos los comandos.
+- **Restricciones:** sin tocar la narrativa, la dificultad ni las colisiones. Pruebas focalizadas, tipos y compilación. Sin batería completa, Vitest, B8,
+  mediciones restringidas ni Realme. Sin commits, push, merge, reset, stash, ramas, instalaciones, firma, publicación ni versión de Android. «No quiero
+  otra etapa general de estabilización.»
+- **Pendiente de él:** si las capturas y los documentos internos siguen públicos, o si el repositorio pasa a privado.
+- **Estado:** ver `CLAUDE-REPORT.md` R27. El mensaje daba por hacer los cinco commits de M33; el creador ya los había subido ese día (`bbe15ee`).
