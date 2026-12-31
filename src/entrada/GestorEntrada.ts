@@ -26,7 +26,7 @@ export class GestorEntrada {
   ) {
     this.modoActual = esTactil ? 'tactil' : 'teclado';
     this.teclado = new TecladoRaton(lienzo, () => this.fijarModo('teclado'));
-    this.tactil = new ControlesTactiles(() => this.fijarModo('tactil'));
+    this.tactil = new ControlesTactiles(() => this.fijarModo('tactil'), () => this.vibrar(0.2, 8));
     contenedorUI.appendChild(this.tactil.elemento);
 
     // Si el jugador toca la pantalla en cualquier momento, paso a modo táctil.

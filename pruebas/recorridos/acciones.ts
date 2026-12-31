@@ -82,3 +82,22 @@ export async function volverAlJuego(page: Page): Promise<void> {
   await page.locator('.pausa').getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.waitForFunction(() => window.__juego?.estado === 'jugando');
 }
+
+/**
+ * ¿Lo que muestra el selector se ve de verdad, o lo tapa otra capa (el fundido negro, por ejemplo)? toBeVisible no lo
+ * mira: solo revisa que el elemento exista y tenga tamaño. Devuelvo 'visible' o qué lo tapa.
+ */
+export async function queSeVe(page: Page, selector: string): Promise<string> {
+  return page.evaluate((sel) => {
+    const el = document.querySelector(sel);
+    if (!el) return 'no existe';
+    // elementFromPoint salta lo que tiene pointer-events: none (el fundido, la intro): lo activo un instante.
+    const estilo = document.createElement('style');
+    estilo.textContent = '* { pointer-events: auto !important; }';
+    document.head.appendChild(estilo);
+    const r = el.getBoundingClientRect();
+    const arriba = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    estilo.remove();
+    return arriba && el.contains(arriba) ? 'visible' : `tapado por ${arriba?.className || arriba?.tagName}`;
+  }, selector);
+}

@@ -5,9 +5,11 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --host",
+    "dev": "node herramientas/lanzarVite.mjs dev",
+    "dev:lan": "node herramientas/lanzarVite.mjs dev:lan",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview --host",
+    "preview": "node herramientas/lanzarVite.mjs preview",
+    "preview:lan": "node herramientas/lanzarVite.mjs preview:lan",
     "typecheck": "tsc --noEmit",
     "test": "npm run typecheck:tests && npm run test:unit && npm run test:e2e",
     "test:rapido": "npm run typecheck && npm run typecheck:tests && npm run test:unit",
@@ -27,6 +29,7 @@
   "author": "",
   "license": "UNLICENSED",
   "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.5.3",
     "@capacitor/filesystem": "^8.1.4",
@@ -42,7 +45,7 @@
     "@types/node": "^24.19.0",
     "@types/three": "^0.186.0",
     "typescript": "^7.0.2",
-    "vite": "^8.3.1",
+    "vite": "8.3.8",
     "vitest": "^5.0.2"
   }
 }

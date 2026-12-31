@@ -10,7 +10,9 @@ El creador puede cambiar de computador y no debería tener que explicar nuevamen
 
 Antes de comenzar a trabajar, identifica las prioridades, las restricciones y las decisiones anteriores que sean relevantes para la tarea solicitada.
 
-**Al terminar una sesión de trabajo, actualiza la bitácora** en `docs/05-ESTADO-DEL-PROYECTO.md` y los demás documentos que hayan quedado desactualizados. Registra los cambios realizados, las pruebas ejecutadas, sus resultados, los problemas encontrados y los próximos pasos. No marques como completada una tarea que no hayas verificado.
+**Colaboración con Codex y ChatGPT.** El protocolo está en [`docs/colaboracion/README.md`](docs/colaboracion/README.md); su tabla «Qué lee y qué escribe cada uno» es la única respuesta para cada herramienta. Las reglas de este archivo (Git, autoría, pruebas, idioma, arquitectura) valen para todas las herramientas; [`AGENTS.md`](AGENTS.md) remite a él. **Este párrafo y el siguiente son solo para Claude Code** (Codex sigue `AGENTS.md`; ChatGPT no escribe en el repositorio): antes de cada intervención, lee también [`docs/colaboracion/DECISIONS.md`](docs/colaboracion/DECISIONS.md) (las decisiones y autorizaciones del creador) y la última revisión de `docs/colaboracion/CODEX-REPORT.md`; al terminar, actualiza solo `docs/colaboracion/CLAUDE-REPORT.md` (y `CHATGPT-REVIEW.md` cuando el creador lo pida). No escribas en el informe de Codex. Una recomendación de una IA no es una autorización del creador.
+
+**Claude Code: al terminar una sesión de trabajo, actualiza la bitácora** en `docs/05-ESTADO-DEL-PROYECTO.md` y los demás documentos que hayan quedado desactualizados, **dentro del alcance que el creador autorizó para esa intervención** (si la autorización es exclusiva y no incluye la bitácora, no la toques y déjalo anotado en tu informe). Registra los cambios realizados, las pruebas ejecutadas, sus resultados, los problemas encontrados y los próximos pasos. No marques como completada una tarea que no hayas verificado. Codex no actualiza la bitácora salvo autorización expresa del creador para esa intervención.
 
 ## 2. Comunicación y forma de trabajo
 
@@ -26,11 +28,13 @@ Antes de comenzar a trabajar, identifica las prioridades, las restricciones y la
 
 El repositorio local del proyecto se encuentra en:
 
-`D:\JuegoDeTerror`
+`C:\ElMundoDeManu_GameStudio\Proyectos\LasParedesOyen` (desde el 2026-12-29, D-058)
+
+La copia anterior, `D:\JuegoDeTerror`, está en una memoria USB con errores de lectura y se conserva sin tocar: no se edita, no se repara y no se borra.
 
 Cuando sea necesario resolver restricciones de `safe.directory` en Git, utiliza el formato correspondiente a este repositorio:
 
-`git -c safe.directory=D:/JuegoDeTerror ...`
+`git -c safe.directory=C:/ElMundoDeManu_GameStudio/Proyectos/LasParedesOyen ...`
 
 Antes de ejecutar operaciones importantes, comprueba la rama activa, el estado del directorio de trabajo y las referencias remotas pertinentes.
 
@@ -76,6 +80,14 @@ npm test
 ```
 
 Su duración puede rondar los 27 minutos e incluye recorridos caminando por el juego real.
+
+**Estado real (2026-12-23, hallazgo CL-04, abierto).** En el portátil del creador (cuando el repo estaba en la USB `D:`; en `C:` no se ha vuelto a probar), Vitest no
+recoge ninguna prueba: los 54 archivos fallan al cargar («reading 'config'», «current suite», «runner») con
+`npm run test:rapido`, con `npm run test:unit -- --no-file-parallelism` y con `node node_modules/vitest/vitest.mjs`
+directo. Mientras siga así, ese fallo no dice nada del código y las unitarias no validan nada. `npm test` se detiene en
+ellas, así que los recorridos se lanzan con `npm run test:e2e`. Lo que sí verifica hoy: `npm run typecheck`,
+`npm run typecheck:tests`, `npm run build` y los recorridos de Playwright. La última suite unitaria completa que pasó
+fue la de B1.1 (2026-12-23 de madrugada). Detalle en `docs/colaboracion/CLAUDE-REPORT.md`.
 
 - Ejecuta las pruebas adecuadas al alcance del cambio.
 - Después de modificar sistemas críticos, revisa los resultados de las pruebas y de la compilación.

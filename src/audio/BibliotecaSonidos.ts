@@ -20,11 +20,18 @@
 // - "ganancia": multiplico las muestras al cargar (para igualar niveles).
 import type { IdSonido } from './TiposAudio';
 import { RECETAS_SONIDO } from './sintesis/RecetasSonidos';
-import { cederHilo } from '../utilidades/Esperar';
+import { RECETAS_CALLE } from './sintesis/RecetasCalle';
+import { RECETAS_EDIFICIO } from './sintesis/RecetasEdificio';
+import { taller } from '../taller/Taller';
+import { hacerTrabajo, type Bloque } from '../taller/Trabajos';
+import { conLimite } from '../utilidades/Esperar';
+import { azarDecorado } from '../utilidades/Aleatorio';
 
 const RUTA_MANIFIESTO = 'audio/manifiesto.json';
 /** Si el manifiesto no responde en este tiempo, sigo solo con síntesis (no bloqueo la carga). */
 const ESPERA_MANIFIESTO_MS = 4000;
+/** Una grabación que no llega o no se decodifica en este tiempo se queda con la síntesis. */
+const ESPERA_GRABACION_MS = 12_000;
 
 interface EntradaManifiesto {
   archivos: string[];
@@ -43,6 +50,9 @@ export class BibliotecaSonidos {
   private readonly buffers = new Map<IdSonido, AudioBuffer[]>();
   private readonly ultimaVariante = new Map<IdSonido, number>();
   readonly origen = new Map<IdSonido, OrigenSonido>();
+  /** Los que todavía se están sintetizando de fondo (la calle: solo suenan al final del juego). */
+  private readonly aplazados = new Set<IdSonido>();
+  private contexto: BaseAudioContext | null = null;
 
   async generar(contexto: BaseAudioContext, alProgreso: (p: number) => void): Promise<void> {
     // Pido el manifiesto en paralelo con la síntesis: la red no espera a la CPU.
@@ -52,23 +62,50 @@ export class BibliotecaSonidos {
     alProgreso(1);
   }
 
+  /**
+   * Los sintetiza el taller, varios a la vez. Los de la calle y los del edificio (los más largos) no hacen falta
+   * para empezar: van de fondo, y si alguno hiciera falta antes, se sintetiza al pedirlo.
+   */
   private async sintetizar(contexto: BaseAudioContext, alProgreso: (p: number) => void): Promise<void> {
+    this.contexto = contexto;
     const tasa = contexto.sampleRate;
-    const ids = Object.keys(RECETAS_SONIDO) as IdSonido[];
-    for (let i = 0; i < ids.length; i++) {
-      const receta = RECETAS_SONIDO[ids[i]];
-      const variantes: AudioBuffer[] = [];
-      for (let v = 0; v < receta.variantes; v++) {
-        const muestras = receta.generar(tasa, v);
-        const buffer = contexto.createBuffer(1, muestras.length, tasa);
-        buffer.copyToChannel(muestras as Float32Array<ArrayBuffer>, 0);
-        variantes.push(buffer);
-      }
-      this.buffers.set(ids[i], variantes);
-      this.origen.set(ids[i], 'sintesis');
-      alProgreso((i + 1) / ids.length);
-      if (i % 4 === 3) await cederHilo();
+    const todos = Object.keys(RECETAS_SONIDO) as IdSonido[];
+    const ids = taller.disponible ? todos.filter((id) => !(id in RECETAS_CALLE) && !(id in RECETAS_EDIFICIO)) : todos;
+    let listos = 0;
+    await Promise.all(
+      ids.map(async (id) => {
+        this.guardarSintesis(id, await taller.pedir({ tipo: 'sonido', id, tasa }));
+        alProgreso(++listos / ids.length);
+      }),
+    );
+    for (const id of todos) {
+      if (this.buffers.has(id)) continue;
+      this.aplazados.add(id);
+      taller.pedir({ tipo: 'sonido', id, tasa }, true).then(
+        (bloques) => {
+          if (this.aplazados.delete(id)) this.guardarSintesis(id, bloques);
+        },
+        (causa) => console.warn(`[audio] No pude sintetizar "${id}" de fondo.`, causa),
+      );
     }
+  }
+
+  private guardarSintesis(id: IdSonido, bloques: Bloque[]): void {
+    const contexto = this.contexto;
+    if (!contexto) return;
+    const variantes = bloques.map((b) => {
+      const buffer = contexto.createBuffer(1, b.ancho, contexto.sampleRate);
+      buffer.copyToChannel(b.datos as Float32Array<ArrayBuffer>, 0);
+      return buffer;
+    });
+    this.buffers.set(id, variantes);
+    this.origen.set(id, 'sintesis');
+  }
+
+  /** Uno que todavía iba de fondo y ya hace falta: lo sintetizo ahora (y el de fondo, cuando llegue, se descarta). */
+  private apurar(id: IdSonido): void {
+    if (!this.contexto || !this.aplazados.delete(id)) return;
+    this.guardarSintesis(id, hacerTrabajo({ tipo: 'sonido', id, tasa: this.contexto.sampleRate }));
   }
 
   private async leerManifiesto(): Promise<Manifiesto | null> {
@@ -102,9 +139,11 @@ export class BibliotecaSonidos {
       alProgreso((i + 1) / entradas.length);
       if (validos.length === 0) continue;
       if (entrada.mezcla === 'sumar') {
+        this.apurar(id);
         this.buffers.set(id, [...(this.buffers.get(id) ?? []), ...validos]);
         this.origen.set(id, 'mixto');
       } else {
+        this.aplazados.delete(id);
         this.buffers.set(id, validos);
         this.origen.set(id, 'grabacion');
       }
@@ -114,9 +153,14 @@ export class BibliotecaSonidos {
 
   private async decodificar(contexto: BaseAudioContext, ruta: string, ganancia: number): Promise<AudioBuffer | null> {
     try {
-      const respuesta = await fetch(ruta);
-      if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
-      const buffer = await contexto.decodeAudioData(await respuesta.arrayBuffer());
+      const buffer = await conLimite(
+        (async () => {
+          const respuesta = await fetch(ruta);
+          if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
+          return contexto.decodeAudioData(await respuesta.arrayBuffer());
+        })(),
+        ESPERA_GRABACION_MS,
+      );
       if (ganancia !== 1) {
         for (let c = 0; c < buffer.numberOfChannels; c++) {
           const datos = buffer.getChannelData(c);
@@ -130,13 +174,14 @@ export class BibliotecaSonidos {
     }
   }
 
-  /** Devuelvo una variante al azar, pero nunca la misma dos veces seguidas. */
-  obtener(id: IdSonido): AudioBuffer | null {
+  /** Devuelvo una variante al azar, pero nunca la misma dos veces seguidas. "decorativo": con el azar que no toca las reglas. */
+  obtener(id: IdSonido, decorativo = false): AudioBuffer | null {
+    this.apurar(id);
     const lista = this.buffers.get(id);
     if (!lista || lista.length === 0) return null;
     if (lista.length === 1) return lista[0];
     const anterior = this.ultimaVariante.get(id) ?? -1;
-    let indice = Math.floor(Math.random() * lista.length);
+    let indice = Math.floor((decorativo ? azarDecorado() : Math.random()) * lista.length);
     if (indice === anterior) indice = (indice + 1) % lista.length;
     this.ultimaVariante.set(id, indice);
     return lista[indice];

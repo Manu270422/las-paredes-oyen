@@ -6,7 +6,7 @@
   justify-content: center;
   align-items: center;
   background: rgba(0, 0, 0, 0.82);
-  z-index: 20;
+  z-index: 33;
 }
 
 .lector__hoja {
@@ -94,6 +94,22 @@
   font-size: var(--texto-s);
   font-variant-numeric: tabular-nums;
   opacity: 0.7;
+}
+
+.lector__centro {
+  display: flex;
+  align-items: center;
+  gap: var(--espacio-s);
+}
+
+.lector__escuchar {
+  font-size: var(--texto-s);
+  text-decoration: underline;
+  text-underline-offset: 0.3em;
+}
+
+.lector__escuchar[hidden] {
+  display: none;
 }
 
 .lector__navegacion .boton {

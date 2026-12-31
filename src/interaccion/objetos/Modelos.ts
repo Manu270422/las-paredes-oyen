@@ -5,6 +5,7 @@
 import {
   BoxGeometry,
   CylinderGeometry,
+  DoubleSide,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -196,6 +197,22 @@ export function modeloExaminable(modelo: DefExaminable['modelo']): { grupo: Grou
       parado.rotation.x = -0.12;
       g.add(parado);
       return { grupo: g, mirada: new Vector3(0, 0.04, 0) };
+    }
+    case 'manilla': {
+      // Una manilla de hospital, de plástico, cerrada alrededor de algo delgado y ladeada con él.
+      const aro = new Group();
+      const plastico = mat('manilla', 0xd6d3c6, 0.45);
+      const tinta = mat('tintaManilla', 0x2b3d66, 0.7);
+      plastico.side = DoubleSide;
+      const banda = (radio: number, alto: number, material: MeshStandardMaterial, y: number, desde = 0, largo = Math.PI * 2): Mesh => {
+        const m = new Mesh(new CylinderGeometry(radio, radio, alto, 28, 1, true, desde, largo), material);
+        m.position.y = y;
+        return m;
+      };
+      aro.add(banda(0.029, 0.0165, plastico, 0), banda(0.0293, 0.0022, tinta, 0.0034, 1.7, 2.5), banda(0.0293, 0.0022, tinta, -0.001, 1.7, 1.7), caja(0.01, 0.0185, 0.004, plastico, 0, 0, 0.03));
+      aro.rotation.z = 0.686;
+      g.add(aro);
+      return { grupo: g, mirada: new Vector3(0, 0, 0) };
     }
     case 'ninguno':
       // Se mira algo que ya está en el cuarto (un mueble): solo pongo la zona de toque.

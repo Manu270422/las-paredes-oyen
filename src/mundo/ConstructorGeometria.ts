@@ -26,8 +26,55 @@ const MATERIAL_PISO: Record<AcabadoPiso, IdMaterial> = {
   concreto: 'pisoConcreto',
 };
 
-/** Acumulo vértices de un material antes de crear su malla. */
-class Acumulador {
+/** Los cuartos `antiguo` (M17): los acabados con texturas reales; lo que no tiene versión vieja queda igual. */
+const MATERIAL_PARED_ANTIGUO: Partial<Record<AcabadoPared, IdMaterial>> = {
+  papel: 'paredPapelViejo',
+  azulejo: 'paredAzulejoRoto',
+  // Detrás de los colchones (M27, Colchones.ts) sigue el papel que había.
+  acolchado: 'paredPapelViejo',
+};
+const MATERIAL_PISO_ANTIGUO: Partial<Record<AcabadoPiso, IdMaterial>> = { granito: 'pisoBaldosa', azulejo: 'paredAzulejoRoto' };
+/** Los de un cuarto `antiguo` con `tono` (M19, M24). Solo cambia cómo se ve: suenan igual. */
+const MATERIAL_PARED_TONO: Record<NonNullable<DefHabitacion['tono']>, Partial<Record<AcabadoPared, IdMaterial>>> = {
+  frio: { papel: 'paredPapelFrio', pintura: 'paredPinturaVieja' },
+  humo: { papel: 'paredPapelHumo', pintura: 'paredPinturaVieja' },
+  menta: { papel: 'paredPapelMenta', pintura: 'paredPinturaVieja' },
+  rosa: { papel: 'paredPapelRosa', pintura: 'paredPapelRosa' },
+  salvia: { papel: 'paredPapelSalvia', pintura: 'paredPinturaVieja' },
+  ocre: { papel: 'paredPapelTabaco', pintura: 'paredPinturaOcre' },
+};
+const MATERIAL_PISO_TONO: Record<NonNullable<DefHabitacion['tono']>, Partial<Record<AcabadoPiso, IdMaterial>>> = {
+  frio: { parque: 'pisoParqueViejo' },
+  humo: { parque: 'pisoParqueViejo' },
+  menta: { parque: 'pisoParqueViejo', azulejo: 'pisoBaldosa' },
+  rosa: { parque: 'pisoParqueViejo', azulejo: 'pisoBaldosa' },
+  salvia: { parque: 'pisoParqueViejo' },
+  ocre: { parque: 'pisoParqueViejo' },
+};
+
+/**
+ * Un tramo de muro de un cuarto `antiguo`, tal como lo levanté (en metros): de ahí salen las tiras de desgaste de los
+ * bordes y los rincones (ver Desgaste.ts). `nx`, `nz`: hacia dónde mira (hacia el cuarto).
+ */
+export interface TramoMuro {
+  readonly x0: number;
+  readonly z0: number;
+  readonly x1: number;
+  readonly z1: number;
+  readonly y0: number;
+  readonly y1: number;
+  readonly nx: number;
+  readonly nz: number;
+}
+
+/** Un número entre 0 y 1 fijo para cada plano de muro: corre la textura para que dos paredes no muestren lo mismo. */
+function azarDelPlano(plano: number, nx: number, nz: number, semilla: number): number {
+  const v = Math.sin(plano * 12.9898 + nx * 78.233 + nz * 37.719 + semilla * 4.1414) * 43758.5453;
+  return v - Math.floor(v);
+}
+
+/** Acumulo vértices de un material antes de crear su malla. (También lo usa lo de afuera: ModeloExterior.) */
+export class Acumulador {
   readonly posiciones: number[] = [];
   readonly normales: number[] = [];
   readonly uvs: number[] = [];
@@ -69,6 +116,8 @@ export const MEDIO_GROSOR_VANO_CABINA = 0.03;
 export interface ResultadoGeometria {
   grupo: Group;
   cajasEstaticas: CajaColision[];
+  /** Los tramos de muro de los cuartos `antiguo` (para el desgaste). */
+  tramosAntiguos: TramoMuro[];
 }
 
 type BuscarHabitacion = (gx: number, gy: number) => DefHabitacion | null;
@@ -91,6 +140,7 @@ export function construirGeometria(
   const relleno = (C - CONFIG.anchoVano) / 2;
   const acumuladores = new Map<IdMaterial, Acumulador>();
   const cajasEstaticas: CajaColision[] = [];
+  const tramosAntiguos: TramoMuro[] = [];
 
   const acumulador = (id: IdMaterial): Acumulador => {
     let a = acumuladores.get(id);
@@ -112,8 +162,11 @@ export function construirGeometria(
     return null;
   };
 
-  const materialPared = (h: DefHabitacion | null): IdMaterial => (h ? MATERIAL_PARED[h.pared] : 'paredPintura');
-  const materialPiso = (h: DefHabitacion | null): IdMaterial => (h ? MATERIAL_PISO[h.piso] : 'pisoConcreto');
+  const materialPared = (h: DefHabitacion | null): IdMaterial =>
+    h ? ((h.antiguo ? ((h.tono ? MATERIAL_PARED_TONO[h.tono][h.pared] : undefined) ?? MATERIAL_PARED_ANTIGUO[h.pared]) : undefined) ?? MATERIAL_PARED[h.pared]) : 'paredPintura';
+  const materialPiso = (h: DefHabitacion | null): IdMaterial =>
+    h ? ((h.antiguo ? ((h.tono ? MATERIAL_PISO_TONO[h.tono][h.piso] : undefined) ?? MATERIAL_PISO_ANTIGUO[h.piso]) : undefined) ?? MATERIAL_PISO[h.piso]) : 'pisoConcreto';
+  const materialTecho = (h: DefHabitacion | null): IdMaterial => (h?.antiguo ? 'techoViejo' : 'techo');
   const llevaGuardaescoba = (h: DefHabitacion | null) => !h || h.pared === 'papel' || h.pared === 'pintura';
 
   /**
@@ -122,13 +175,23 @@ export function construirGeometria(
    */
   const muro = (id: IdMaterial, p0: Vector3, p1: Vector3, y0: number, y1: number, normal: Vector3, guardaescoba: boolean) => {
     const escala = materiales.escala(id);
+    // Con una textura real (M17), cada plano de muro muestra otra parte de ella: corro u y v según el plano.
+    let du = 0;
+    let dv = 0;
+    if (materiales.fotoDe(id)) {
+      const plano = normal.x !== 0 ? p0.x : p0.z;
+      du = azarDelPlano(plano, normal.x, normal.z, 1);
+      dv = azarDelPlano(plano, normal.x, normal.z, 2);
+    }
     // La coordenada u avanza a lo largo del muro; v es la altura (así el zócalo queda siempre a la misma altura).
-    const u0 = (p0.x + p0.z) / escala;
-    const u1 = (p1.x + p1.z) / escala;
+    const u0 = (p0.x + p0.z) / escala + du;
+    const u1 = (p1.x + p1.z) / escala + du;
+    const v0 = y0 / escala + dv;
+    const v1 = y1 / escala + dv;
     acumulador(id).cuadro(
       [new Vector3(p0.x, y0, p0.z), new Vector3(p1.x, y0, p1.z), new Vector3(p1.x, y1, p1.z), new Vector3(p0.x, y1, p0.z)],
       normal,
-      [u0, y0 / escala, u1, y0 / escala, u1, y1 / escala, u0, y1 / escala],
+      [u0, v0, u1, v0, u1, v1, u0, v1],
     );
     if (guardaescoba && y0 === 0) {
       // Guardaescoba: una franja de madera oscura de 9 cm, separada 1.2 cm del muro.
@@ -155,46 +218,42 @@ export function construirGeometria(
   };
 
   /**
-   * Marco de ~6 cm alrededor del vano, SOLO VISUAL (no agrega colisiones): dos jambas y un cabezal pegados
-   * a la cara del muro, por fuera del hueco (el vano sigue midiendo 95 cm). Va 1.6 cm delante del muro
-   * para tapar el final del guardaescoba, como en un marco de verdad. Hace que la hoja y el muro se lean
-   * como una sola pieza.
+   * El marco del vano, SOLO VISUAL (no agrega colisiones; el vano sigue midiendo 95 cm). Desde M18 es una moldura de
+   * verdad, de tres cuerpos: el tapajuntas (6 cm, 1.6 cm de salida), un cordón más saliente por fuera, y arriba una
+   * cornisa; abajo, un taco donde muere el guardaescoba. Son cajas sin su cara de atrás: nada flota ni deja luz.
    */
   const ANCHO_MARCO = 0.06;
   const SALIDA_MARCO = 0.016;
+  const CORDON = 0.024;
+  const SALIDA_CORDON = 0.027;
   const marco = (centro: Vector3, normal: Vector3) => {
     const mitad = CONFIG.anchoVano / 2;
     const lado = new Vector3(normal.z, 0, -normal.x);
-    const punto = (t: number) => centro.clone().addScaledVector(lado, t).addScaledVector(normal, SALIDA_MARCO);
-    const tira = (t0: number, t1: number, y0: number, y1: number) => muro('madera', punto(t0), punto(t1), y0, y1, normal, false);
-    tira(-mitad - ANCHO_MARCO, -mitad, 0, HP + ANCHO_MARCO);
-    tira(mitad, mitad + ANCHO_MARCO, 0, HP + ANCHO_MARCO);
-    tira(-mitad, mitad, HP, HP + ANCHO_MARCO);
-
-    // Las tiras NO flotan: las cierro con sus cantos (1.6 cm de fondo) para que, vistas desde abajo o
-    // de lado, el marco sea una moldura con grosor y no un plano suelto que deja un escalón contra el dintel.
-    const punto3 = (t: number, y: number, fondo: number) => centro.clone().addScaledVector(lado, t).addScaledVector(normal, fondo).setY(y);
-    const canto = (t: number, y0: number, y1: number, haciaMas: boolean) =>
-      acumulador('madera').cuadro(
-        [punto3(t, y0, 0), punto3(t, y0, SALIDA_MARCO), punto3(t, y1, SALIDA_MARCO), punto3(t, y1, 0)],
-        lado.clone().multiplyScalar(haciaMas ? 1 : -1),
-        [0, 0, 0.1, 0, 0.1, 0.1, 0, 0.1],
-      );
-    const tapa = (t0: number, t1: number, y: number, haciaArriba: boolean) =>
-      acumulador('madera').cuadro(
-        [punto3(t0, y, 0), punto3(t1, y, 0), punto3(t1, y, SALIDA_MARCO), punto3(t0, y, SALIDA_MARCO)],
-        new Vector3(0, haciaArriba ? 1 : -1, 0),
-        [0, 0, 0.1, 0, 0.1, 0.1, 0, 0.1],
-      );
+    const acc = acumulador('madera');
+    const p = (t: number, y: number, fondo: number) => centro.clone().addScaledVector(lado, t).addScaledVector(normal, fondo).setY(y);
+    /** Un listón entre t0..t1 (a lo ancho) y0..y1 (a lo alto), que sale `f` del muro. La veta va a lo largo. */
+    const liston = (t0: number, t1: number, y0: number, y1: number, f: number) => {
+      const vertical = y1 - y0 > t1 - t0;
+      const uv = (t: number, y: number) => (vertical ? [t + centro.x + centro.z, y] : [y, t + centro.x + centro.z]);
+      acc.cuadro([p(t0, y0, f), p(t1, y0, f), p(t1, y1, f), p(t0, y1, f)], normal, [...uv(t0, y0), ...uv(t1, y0), ...uv(t1, y1), ...uv(t0, y1)]);
+      for (const [t, s] of [[t0, -1], [t1, 1]] as const)
+        acc.cuadro([p(t, y0, 0), p(t, y0, f), p(t, y1, f), p(t, y1, 0)], lado.clone().multiplyScalar(s), [0, y0, f, y0, f, y1, 0, y1]);
+      for (const [y, s] of [[y0, -1], [y1, 1]] as const) {
+        if (y === 0) continue;
+        acc.cuadro([p(t0, y, 0), p(t1, y, 0), p(t1, y, f), p(t0, y, f)], new Vector3(0, s, 0), [0, t0, 0, t1, f, t1, f, t0]);
+      }
+    };
+    const fuera = mitad + ANCHO_MARCO;
     const tope = HP + ANCHO_MARCO;
-    canto(-mitad - ANCHO_MARCO, 0, tope, false); // canto exterior de la jamba izquierda
-    canto(-mitad, 0, HP, true); // canto interior de la jamba izquierda (hacia el vano)
-    canto(mitad, 0, HP, false); // canto interior de la jamba derecha
-    canto(mitad + ANCHO_MARCO, 0, tope, true); // canto exterior de la jamba derecha
-    tapa(-mitad - ANCHO_MARCO, -mitad, tope, true); // arriba de cada jamba y del cabezal
-    tapa(mitad, mitad + ANCHO_MARCO, tope, true);
-    tapa(-mitad, mitad, tope, true);
-    tapa(-mitad, mitad, HP, false); // la cara de abajo del cabezal, que se ve desde el vano
+    for (const s of [-1, 1]) {
+      const liga = (a: number, b: number, y0: number, y1: number, f: number) => liston(Math.min(s * a, s * b), Math.max(s * a, s * b), y0, y1, f);
+      liga(mitad, fuera, 0, tope, SALIDA_MARCO);
+      liga(fuera, fuera + CORDON, 0, tope + CORDON, SALIDA_CORDON);
+      liga(mitad, fuera + CORDON + 0.004, 0, 0.13, SALIDA_CORDON + 0.005);
+    }
+    liston(-mitad, mitad, HP, tope, SALIDA_MARCO);
+    liston(-fuera, fuera, tope, tope + CORDON, SALIDA_CORDON);
+    liston(-fuera - CORDON - 0.015, fuera + CORDON + 0.015, tope + CORDON, tope + CORDON + 0.02, SALIDA_CORDON + 0.018);
   };
 
   for (let gy = 0; gy < rejilla.alto; gy++) {
@@ -209,7 +268,7 @@ export function construirGeometria(
 
       suelo(materialPiso(habitacion), x0, z0, x1, z1, 0, true);
       // En las puertas el "techo" es la cara inferior del dintel.
-      suelo('techo', x0, z0, x1, z1, esPuerta ? HP : H, false);
+      suelo(esPuerta ? 'techo' : materialTecho(habitacion), x0, z0, x1, z1, esPuerta ? HP : H, false);
 
       if (esPuerta) {
         construirVano(gx, gy, x0, x1, z0, z1);
@@ -218,6 +277,11 @@ export function construirGeometria(
 
       const idPared = materialPared(habitacion);
       const guarda = llevaGuardaescoba(habitacion);
+      // Un muro de este cuarto: lo levanto y, si el cuarto es antiguo, anoto el tramo para su desgaste.
+      const muroCuarto = (p0: Vector3, p1: Vector3, y0: number, y1: number, n: Vector3, g: boolean) => {
+        muro(idPared, p0, p1, y0, y1, n, g);
+        if (habitacion?.antiguo) tramosAntiguos.push({ x0: p0.x, z0: p0.z, x1: p1.x, z1: p1.z, y0, y1, nx: n.x, nz: n.z });
+      };
       const esCabina = rejilla.esCabina(gx, gy);
       // Cada lado: si el vecino es muro, levanto el muro; si es puerta, levanto el dintel sobre ella. Entre una
       // cabina de ascensor y el pasillo, el muro tiene el vano de sus puertas (sin grosor: van en el mismo plano),
@@ -233,10 +297,10 @@ export function construirGeometria(
         const ny = gy + lado.dy;
         const bocaCabina = esCabina !== rejilla.esCabina(nx, ny) && rejilla.esTransitable(nx, ny);
         if (bocaCabina && esCabina) cajasEstaticas.push(...jambasCabina(lado.p0, lado.p1));
-        if (rejilla.esMuro(nx, ny)) muro(idPared, lado.p0, lado.p1, 0, H, lado.n, guarda);
+        if (rejilla.esMuro(nx, ny)) muroCuarto(lado.p0, lado.p1, 0, H, lado.n, guarda);
         else if (rejilla.esPuerta(nx, ny) || bocaCabina) {
           // Sobre la puerta: el muro del dintel, de 2.1 m hasta el techo.
-          muro(idPared, lado.p0, lado.p1, HP, H, lado.n, false);
+          muroCuarto(lado.p0, lado.p1, HP, H, lado.n, false);
           // Y a los lados del vano: la cara de las jambas que da a esta habitación.
           const haciaX = lado.dx !== 0;
           const a = lado.p0;
@@ -244,13 +308,13 @@ export function construirGeometria(
           if (haciaX) {
             const zMin = Math.min(a.z, b.z);
             const zMax = Math.max(a.z, b.z);
-            muro(idPared, new Vector3(a.x, 0, zMin), new Vector3(a.x, 0, zMin + relleno), 0, HP, lado.n, guarda);
-            muro(idPared, new Vector3(a.x, 0, zMax - relleno), new Vector3(a.x, 0, zMax), 0, HP, lado.n, guarda);
+            muroCuarto(new Vector3(a.x, 0, zMin), new Vector3(a.x, 0, zMin + relleno), 0, HP, lado.n, guarda);
+            muroCuarto(new Vector3(a.x, 0, zMax - relleno), new Vector3(a.x, 0, zMax), 0, HP, lado.n, guarda);
           } else {
             const xMin = Math.min(a.x, b.x);
             const xMax = Math.max(a.x, b.x);
-            muro(idPared, new Vector3(xMin, 0, a.z), new Vector3(xMin + relleno, 0, a.z), 0, HP, lado.n, guarda);
-            muro(idPared, new Vector3(xMax - relleno, 0, a.z), new Vector3(xMax, 0, a.z), 0, HP, lado.n, guarda);
+            muroCuarto(new Vector3(xMin, 0, a.z), new Vector3(xMin + relleno, 0, a.z), 0, HP, lado.n, guarda);
+            muroCuarto(new Vector3(xMax - relleno, 0, a.z), new Vector3(xMax, 0, a.z), 0, HP, lado.n, guarda);
           }
         }
       }
@@ -309,5 +373,5 @@ export function construirGeometria(
     malla.updateMatrix();
     grupo.add(malla);
   }
-  return { grupo, cajasEstaticas };
+  return { grupo, cajasEstaticas, tramosAntiguos };
 }

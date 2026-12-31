@@ -5,8 +5,10 @@
 // El archivo esperado se grabó con el código de la etiqueta (ver docs/propuestas/T4-dificultad.md):
 //   1. git archive gate1-congelado | tar -x -C <carpeta>   (solo lee el repositorio)
 //   2. en esa carpeta: node_modules enlazado (junction) al del proyecto, y Vite en el puerto 5175 con una config que
-//      importe el vite.config de la etiqueta y le ponga su propio cacheDir (para no pisar la caché del proyecto)
-//   3. GRABAR_DIRECTOR_DESDE=http://localhost:5175 npx playwright test --config pruebas/playwright.config.ts directorNormal
+//      importe el vite.config de la etiqueta y le ponga su propio cacheDir (para no pisar la caché del proyecto).
+//      Arrancarlo SIEMPRE con `--host 127.0.0.1`: el vite.config de la etiqueta dice `host: true` (toda la red) y la
+//      Vite instalada puede ser vulnerable (hallazgo CL-05; decisión del creador D-012)
+//   3. GRABAR_DIRECTOR_DESDE=http://127.0.0.1:5175 npx playwright test --config pruebas/playwright.config.ts directorNormal
 // Sin esa variable, la prueba corre contra el juego de hoy y compara.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';

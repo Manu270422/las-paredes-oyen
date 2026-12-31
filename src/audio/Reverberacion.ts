@@ -1,98 +1,97 @@
 // Aquí simulo la acústica de cada espacio con convolución. Genero respuestas
 // al impulso por código: un baño de azulejo suena brillante y resonante, la
 // escalera tiene eco largo, el cuarto de servicio suena metálico.
-// Al cambiar de habitación hago un fundido cruzado entre dos convolvers
-// para que el cambio nunca se note como un corte.
+// Al cambiar de habitación hago un fundido cruzado entre dos convolvers para que el cambio nunca se note como un corte.
+//
+// Cada espacio tiene SU convolver, listo desde la carga (M20): poner el búfer de un convolver calcula sus transformadas
+// en el hilo principal, y hacerlo al cruzar una puerta congelaba el fotograma (hasta 50 ms; más en el teléfono). Ahora
+// cruzar solo mueve ganancias. A los que no suenan no les llega señal: el navegador deja de procesarlos.
 import type { TipoReverb } from '../mundo/datos/TiposMapa';
+import { cederHilo } from '../utilidades/Esperar';
+import { taller } from '../taller/Taller';
+import { calcularImpulso, PRESETS_REVERB } from './sintesis/Impulsos';
 
-interface PresetReverb {
-  duracion: number;
-  /** 0 = brillante, 1 = muy apagado (absorción de muebles y telas). */
-  amortiguacion: number;
-  /** Nivel de la señal reverberada. */
-  mezcla: number;
-  metalico?: boolean;
-}
+/** Lo que tarda el eco en pasar de un cuarto a otro (s): lo que se tarda en cruzar una puerta. */
+const CRUZA = 0.7;
 
-const PRESETS: Record<TipoReverb, PresetReverb> = {
-  pasillo: { duracion: 1.8, amortiguacion: 0.5, mezcla: 0.42 },
-  sala: { duracion: 1.1, amortiguacion: 0.65, mezcla: 0.3 },
-  habitacion: { duracion: 0.6, amortiguacion: 0.75, mezcla: 0.22 },
-  bano: { duracion: 1.4, amortiguacion: 0.2, mezcla: 0.48 },
-  escalera: { duracion: 3.4, amortiguacion: 0.45, mezcla: 0.55 },
-  ducto: { duracion: 2.3, amortiguacion: 0.3, mezcla: 0.5, metalico: true },
-  // Colchones en las paredes: casi no hay eco. Mis pasos suenan secos, pegados, como dentro de una almohada.
-  acolchado: { duracion: 0.22, amortiguacion: 0.95, mezcla: 0.04 },
-};
-
-function crearImpulso(contexto: BaseAudioContext, preset: PresetReverb): AudioBuffer {
-  const tasa = contexto.sampleRate;
-  const largo = Math.floor(preset.duracion * tasa);
-  const buffer = contexto.createBuffer(2, largo, tasa);
-  const predelay = Math.floor(0.012 * tasa);
-  // Primeras reflexiones: rebotes discretos en las paredes cercanas.
-  const reflexiones = Array.from({ length: 6 }, () => ({ i: Math.floor((0.008 + Math.random() * 0.04) * tasa), a: 0.3 + Math.random() * 0.4 }));
-  for (let canal = 0; canal < 2; canal++) {
-    const datos = buffer.getChannelData(canal);
-    let filtrado = 0;
-    for (let i = 0; i < largo; i++) {
-      const t = i / tasa;
-      if (i < predelay) continue;
-      const caida = Math.exp((-6.9 * t) / preset.duracion);
-      // Con el tiempo la cola pierde agudos: filtro cada vez más cerrado.
-      const coef = Math.min(0.97, preset.amortiguacion * 0.6 + (t / preset.duracion) * 0.5 * preset.amortiguacion);
-      filtrado = (1 - coef) * (Math.random() * 2 - 1) + coef * filtrado;
-      datos[i] = filtrado * caida;
-    }
-    for (const r of reflexiones) {
-      const i = r.i + (canal === 0 ? 0 : Math.floor(Math.random() * 60));
-      if (i < largo) datos[i] += r.a * (Math.random() < 0.5 ? -1 : 1);
-    }
-    if (preset.metalico) {
-      // Filtro peine: resonancias cortas que suenan a lámina y tubería.
-      const retardo = Math.floor(0.0047 * tasa);
-      for (let i = retardo; i < largo; i++) datos[i] += datos[i - retardo] * 0.55;
-    }
-  }
-  return buffer;
+/** Un espacio listo para sonar: su convolver (con el impulso ya puesto) y su ganancia. */
+interface Sala {
+  readonly convolver: ConvolverNode;
+  readonly salida: GainNode;
+  /** ¿Le llega señal? */
+  conectada: boolean;
+  /** Cuando termine de apagarse, le corto la señal. */
+  corte: number | null;
 }
 
 export class Reverberacion {
   readonly entrada: GainNode;
-  private readonly salidas: GainNode[];
-  private readonly convolvers: ConvolverNode[];
-  private readonly impulsos = new Map<TipoReverb, AudioBuffer>();
-  private activo = 0;
-  private presetActual: TipoReverb | null = null;
+  private readonly salas = new Map<TipoReverb, Sala>();
+  private actual: TipoReverb | null = null;
 
-  constructor(private readonly contexto: AudioContext, destino: AudioNode) {
+  constructor(private readonly contexto: AudioContext, private readonly destino: AudioNode) {
     this.entrada = contexto.createGain();
-    this.convolvers = [contexto.createConvolver(), contexto.createConvolver()];
-    this.salidas = [contexto.createGain(), contexto.createGain()];
-    for (let i = 0; i < 2; i++) {
-      this.entrada.connect(this.convolvers[i]);
-      this.convolvers[i].connect(this.salidas[i]);
-      this.salidas[i].connect(destino);
-      this.salidas[i].gain.value = 0;
-    }
-    for (const [tipo, preset] of Object.entries(PRESETS) as [TipoReverb, PresetReverb][]) {
-      this.impulsos.set(tipo, crearImpulso(contexto, preset));
+  }
+
+  /** Dejo listos todos los espacios durante la carga, de a uno (así la pantalla de carga sigue viva). */
+  async preparar(): Promise<void> {
+    const tasa = this.contexto.sampleRate;
+    const pedidos = (Object.keys(PRESETS_REVERB) as TipoReverb[]).map(async (tipo) => ({ tipo, bloques: await taller.pedir({ tipo: 'impulso', espacio: tipo, tasa }) }));
+    for (const pedido of pedidos) {
+      const { tipo, bloques } = await pedido;
+      if (this.salas.has(tipo)) continue;
+      this.crearSala(tipo, bloques.map((b) => b.datos as Float32Array<ArrayBuffer>));
+      await cederHilo();
     }
   }
 
-  fijar(tipo: TipoReverb, transicion = 1.2): void {
-    if (tipo === this.presetActual) return;
-    this.presetActual = tipo;
-    const siguiente = 1 - this.activo;
+  /** La sala de este espacio (si todavía no se preparó, ahora). */
+  private sala(tipo: TipoReverb): Sala {
+    return this.salas.get(tipo) ?? this.crearSala(tipo, calcularImpulso(tipo, this.contexto.sampleRate));
+  }
+
+  private crearSala(tipo: TipoReverb, canales: Float32Array<ArrayBuffer>[]): Sala {
+    const impulso = this.contexto.createBuffer(canales.length, canales[0].length, this.contexto.sampleRate);
+    canales.forEach((datos, i) => impulso.copyToChannel(datos, i));
+    const convolver = this.contexto.createConvolver();
+    convolver.buffer = impulso;
+    const salida = this.contexto.createGain();
+    salida.gain.value = 0;
+    convolver.connect(salida);
+    salida.connect(this.destino);
+    const sala: Sala = { convolver, salida, conectada: false, corte: null };
+    this.salas.set(tipo, sala);
+    return sala;
+  }
+
+  fijar(tipo: TipoReverb, transicion = CRUZA): void {
+    if (tipo === this.actual) return;
+    const anterior = this.actual === null ? null : this.sala(this.actual);
+    this.actual = tipo;
+    const sala = this.sala(tipo);
+    if (sala.corte !== null) {
+      window.clearTimeout(sala.corte);
+      sala.corte = null;
+    }
+    if (!sala.conectada) {
+      this.entrada.connect(sala.convolver);
+      sala.conectada = true;
+    }
+    this.fundir(sala, PRESETS_REVERB[tipo].mezcla, transicion);
+    if (!anterior) return;
+    this.fundir(anterior, 0, transicion);
+    anterior.corte = window.setTimeout(() => {
+      anterior.corte = null;
+      this.entrada.disconnect(anterior.convolver);
+      anterior.conectada = false;
+    }, transicion * 1000 + 200);
+  }
+
+  private fundir(sala: Sala, nivel: number, transicion: number): void {
     const ahora = this.contexto.currentTime;
-    this.convolvers[siguiente].buffer = this.impulsos.get(tipo) ?? null;
-    const mezcla = PRESETS[tipo].mezcla;
-    this.salidas[siguiente].gain.cancelScheduledValues(ahora);
-    this.salidas[siguiente].gain.setValueAtTime(this.salidas[siguiente].gain.value, ahora);
-    this.salidas[siguiente].gain.linearRampToValueAtTime(mezcla, ahora + transicion);
-    this.salidas[this.activo].gain.cancelScheduledValues(ahora);
-    this.salidas[this.activo].gain.setValueAtTime(this.salidas[this.activo].gain.value, ahora);
-    this.salidas[this.activo].gain.linearRampToValueAtTime(0, ahora + transicion);
-    this.activo = siguiente;
+    const ganancia = sala.salida.gain;
+    ganancia.cancelScheduledValues(ahora);
+    ganancia.setValueAtTime(ganancia.value, ahora);
+    ganancia.linearRampToValueAtTime(nivel, ahora + transicion);
   }
 }

@@ -2,6 +2,7 @@
 // cumple una función técnica: el navegador exige un toque o tecla para
 // activar el audio y la pantalla completa. Este es ese primer gesto.
 import { ICONOS } from '../Iconos';
+import { cerrarCarga } from '../../nucleo/EtapasCarga';
 import { Pantalla } from './Pantalla';
 
 export class PantallaInicio extends Pantalla {
@@ -17,6 +18,7 @@ export class PantallaInicio extends Pantalla {
   }
 
   protected override alMostrar(): void {
+    cerrarCarga();
     const carga = document.getElementById('pantalla-carga');
     if (!carga) return;
 

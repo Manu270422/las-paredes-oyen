@@ -108,6 +108,17 @@
   pointer-events: none;
 }
 
+/* Golpear lo que tengo enfrente: está ahí para quien lo busque, sin llamar la atención. */
+.tactil__boton--tenue:not(.tactil__boton--activo) {
+  opacity: 0.4;
+}
+
+/* Solo puedo mirar (un momento de la historia): los botones que no harían nada se apartan. */
+[data-solo-mirar] :is(.tactil__boton--interactuar, .tactil__boton--agacharse, .tactil__boton--senuelo) {
+  opacity: 0;
+  pointer-events: none;
+}
+
 /* Posiciones en arco (anclado abajo a la derecha, respetando el notch). */
 .tactil__boton--aguantar {
   right: var(--seguro-der);

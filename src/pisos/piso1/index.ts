@@ -1,12 +1,14 @@
 // Piso 1 del Edificio Almendros (P1-guion): la planta baja, el piso de don Aurelio, el portero. Se llega en la
 // cabina, desde el 2 (después de que se detuvo entre pisos con ella encima). Al abrirse las puertas, el ascensor se
 // queda sin corriente y la escalera está tapada: de aquí solo se sale por la puerta principal, con sus tres
-// cerraduras. Es el último piso: al salir, "Sobreviviste".
+// cerraduras. Es el último piso: sales a la calle (C4) y, en el farol de enfrente, "Sobreviviste".
 import type { PaquetePiso } from '../TiposPiso';
+import { INGLES_PISO_1 } from './ingles';
 import { DOCUMENTOS } from './documentos';
 import { EXAMINABLES } from './examinables';
-import { GuionPiso1, PUERTA_ABIERTA, SIN_CORRIENTE } from './guion';
+import { A_SALVO, GuionPiso1, PUERTA_ABIERTA, SIN_CORRIENTE } from './guion';
 import { MAPA_PISO_1 } from './mapa';
+import { TURNO } from './turno';
 
 /** Lo que pide el ascensor del 1 para funcionar: nunca se cumple (se quedó sin corriente al llegar). */
 const CORRIENTE = 'corriente:ascensor';
@@ -15,6 +17,7 @@ const SIN_CORRIENTE_TEXTO = 'Ningún botón se enciende. El ascensor se quedó s
 export const PISO_1: PaquetePiso = {
   id: 'piso1',
   nombre: 'Piso 1',
+  ingles: INGLES_PISO_1,
   mapa: MAPA_PISO_1,
   // 'llegar' se cumple en silencio al llegar, así que el primero que se lee es 'averiguar'.
   objetivos: [
@@ -22,6 +25,7 @@ export const PISO_1: PaquetePiso = {
     { id: 'averiguar', texto: 'Averigua qué pasó con el portero: la portería está al fondo del vestíbulo', bandera: 'leyo:minuta_aurelio' },
     { id: 'llaves', texto: 'Busca las llaves de la puerta: don Aurelio vivía detrás de la portería', bandera: 'objeto:llaves_aurelio' },
     { id: 'salir', texto: 'Abre la puerta principal: la cadena, el cerrojo y la llave. Cada una hace ruido', bandera: PUERTA_ABIERTA },
+    { id: 'alejarse', texto: 'Sal a la calle y aléjate del edificio: hasta el farol de enfrente', bandera: A_SALVO },
   ],
   documentos: DOCUMENTOS,
   examinables: EXAMINABLES,
@@ -50,10 +54,12 @@ export const PISO_1: PaquetePiso = {
   // Tomar las llaves guarda ANTES de la puerta, en el vestíbulo (decisión del creador: punto de control antes de la
   // puerta en Normal; en Pesadilla no hay puntos de control). Las cerraduras abiertas no guardan: morir las cierra.
   puntoInicial: 'pasillo',
-  puntosControl: { 'llego:piso1': 'pasillo', 'leyo:minuta_aurelio': 'porteria', 'objeto:llaves_aurelio': 'vestibulo' },
+  puntosControl: { 'llego:piso1': 'pasillo', 'leyo:minuta_aurelio': 'porteria', 'objeto:llaves_aurelio': 'vestibulo', [TURNO.entrega]: 'porteria' },
   puntosControlMayores: ['leyo:minuta_aurelio', 'objeto:llaves_aurelio'],
   // Al abrirse las puertas de la cabina, su tubo revienta (lo marca el guion).
-  luzPorBandera: { [SIN_CORRIENTE]: { lamparas: { luzAscensor: 'rota' } } },
+  // Relevado el portero (M28), su lámpara deja de titilar.
+  // Con la puerta abierta, la calle: su farol se prende (antes no se dibuja nada de afuera).
+  luzPorBandera: { [SIN_CORRIENTE]: { lamparas: { luzAscensor: 'rota' } }, [PUERTA_ABIERTA]: { lamparas: { poste: 'encendida' } }, [TURNO.entrega]: { lamparas: { lamparaPorteria: 'encendida' } } },
   rotulos: [{ texto: '1', x: 2.45, y: 8, altura: 1.6, rot: 0, alto: 0.45 }],
   // Lo que quedó de don Aurelio (tanda 4): las llamadas que contó junto al citófono, lo que escribió junto a la puerta
   // que cerró ("Que nadie salga y que nadie entre", su minuta) y, en su cuarto, lo que alguien no alcanzó a limpiar,

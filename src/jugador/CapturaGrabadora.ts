@@ -54,6 +54,10 @@ const DESCRIPCION: Partial<Record<IdSonido, string>> = {
   puerta_cerrar: 'Una puerta se cierra',
   portazo: 'Un portazo',
   estatica: 'Estática de radio',
+  estatica_tv: 'Estática de televisor',
+  campanada: 'Una campanada de reloj',
+  timbre_telefono: 'Un teléfono que suena',
+  puno_muro: 'Golpes en la pared',
 };
 
 interface Huella {

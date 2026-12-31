@@ -2,7 +2,7 @@
 // Movimiento, mirada, agacharse, correr, escuchar y el RUIDO que hago.
 // Cada paso emite un ruido cuya intensidad depende de cómo me muevo,
 // del piso que piso y de si voy pegado a una pared (la regla central).
-import { PerspectiveCamera, Vector3 } from 'three';
+import { PerspectiveCamera, Vector3, type Object3D } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { EstadoEntrada } from '../entrada/AccionesEntrada';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
@@ -14,6 +14,7 @@ import { amortiguar, GRADOS, limitar, normalizarAngulo } from '../utilidades/Mat
 import { EfectosCamara } from './EfectosCamara';
 import { Respiracion } from './Respiracion';
 import { Corazon } from './Corazon';
+import type { Refugio } from './Refugio';
 
 const FACTOR_SUPERFICIE: Record<AcabadoPiso, number> = { granito: 1, parque: 1.1, azulejo: 1.15, concreto: 1 };
 
@@ -38,15 +39,23 @@ export class Jugador {
   /** Segundos que llevo sin moverme. */
   tiempoQuieto = 0;
   superficie: AcabadoPiso = 'concreto';
+  /** Donde estoy metido, si me escondí (ver Refugio). */
+  refugio: Refugio | null = null;
   private agotado = false;
   private vx = 0;
   private vz = 0;
   private rapidezReal = 0;
   private alturaOjos: number = CONFIG.alturaOjos;
-  private distanciaRecorrida = 0;
-  private pasosDados = 0;
+  /**
+   * Mis pasos, con decimales: cada entero es una pisada y el punto más bajo del balanceo. La cuenta va en pasos y no en
+   * metros porque la zancada cambia al correr o agacharme: al dividir los metros de TODA la partida entre la zancada de
+   * ahora, correr después de caminar un rato quedaba mudo (para mí y para ella) hasta recuperar la diferencia.
+   */
+  private marcha = 0;
   private inclinacion = 0;
   private sustoFov = 0;
+  /** Lo que abarcaban mis ojos antes de mirar por otra cosa (null: miro con los míos). */
+  private campoMio: number | null = null;
   /** La altura del suelo que sigue la cámara: suavizada, para sentir cada escalón sin saltos. */
   private sueloVista = 0;
 
@@ -67,6 +76,11 @@ export class Jugador {
 
   /** Coloco al jugador en un punto (en celdas) mirando hacia un ángulo (grados). */
   teletransportar(x: number, y: number, anguloGrados: number): void {
+    this.agachado = false;
+    this.dejarRefugio();
+    // Aparezco de pie, no levantándome: al cargar, el refugio ya se soltó antes, conmigo agachado (CX-25).
+    this.alturaOjos = CONFIG.alturaOjos;
+    this.inclinacion = 0;
     this.posicion.set(x * CONFIG.celda, 0, y * CONFIG.celda);
     this.pie = 'piso';
     this.sueloVista = 0;
@@ -74,7 +88,6 @@ export class Jugador {
     this.pitch = 0;
     this.vx = 0;
     this.vz = 0;
-    this.agachado = false;
     this.estamina = 1;
     this.estres = 0;
     this.tiempoQuieto = 0;
@@ -87,11 +100,29 @@ export class Jugador {
    * pie, el piso cambia por debajo y yo sigo caminando como si nada.
    */
   colocarEnEscalera(x: number, y: number, z: number, yaw: number, pitch: number, pie: TramoPie): void {
+    this.dejarRefugio();
     this.posicion.set(x, y, z);
     this.sueloVista = y;
     this.pie = pie;
     this.yaw = yaw;
     this.pitch = pitch;
+  }
+
+  /** Desde dónde oigo: mis ojos, salvo que un refugio diga otra cosa. */
+  get oidos(): Object3D {
+    return this.refugio?.oidos ?? this.camara;
+  }
+
+  /** Salgo del refugio sin transición: todo queda como antes de entrar. */
+  dejarRefugio(): void {
+    if (!this.refugio) return;
+    this.refugio.soltar();
+    this.refugio = null;
+    if (this.campoMio !== null) this.abarcar(this.campoMio);
+    this.campoMio = null;
+    // Ahí adentro mis ojos iban a ras de piso: si no, reaparecía mirando desde abajo y la cámara subía sola (CX-25).
+    this.alturaOjos = this.agachado ? CONFIG.alturaOjosAgachado : CONFIG.alturaOjos;
+    this.inclinacion = 0;
   }
 
   get rapidez(): number {
@@ -112,6 +143,10 @@ export class Jugador {
   actualizar(dt: number, entrada: EstadoEntrada, ctx: ContextoJuego, controlesActivos: boolean): void {
     const ajustes = ctx.ajustes.valores;
     const e = controlesActivos ? entrada : null;
+    if (this.refugio) {
+      this.actualizarEnRefugio(dt, e, this.refugio, ctx);
+      return;
+    }
 
     // --- Mirada ---
     if (e) {
@@ -169,27 +204,21 @@ export class Jugador {
     // --- Pasos sincronizados con el balanceo de la cabeza ---
     const longitud = CONFIG.longitudPaso * (this.corriendo ? 1.3 : this.agachado ? 0.75 : 1);
     if (this.rapidezReal > 0.12) {
-      this.distanciaRecorrida += this.rapidezReal * dt;
+      const antes = Math.floor(this.marcha);
+      this.marcha += (this.rapidezReal * dt) / longitud;
       this.tiempoQuieto = 0;
-      const pasos = Math.floor(this.distanciaRecorrida / longitud);
-      if (pasos > this.pasosDados) {
-        this.pasosDados = pasos;
-        this.darPaso(ctx);
-      }
+      if (Math.floor(this.marcha) > antes) this.darPaso(ctx);
     } else {
       this.tiempoQuieto += dt;
     }
 
     // --- Estado interno ---
     const esfuerzo = this.agotado ? 0.9 : this.corriendo ? 0.6 : 0;
-    this.estres = Math.max(0, this.estres - dt * 0.035);
-    this.respiracion.actualizar(dt, e?.aguantar ?? false, esfuerzo, this.estres, ctx, this.posicion.x, this.posicion.z);
-    this.corazon.actualizar(dt, this.estres, ctx);
-    this.efectos.actualizar(dt, ajustes.reducirDestellos);
+    this.vivir(dt, e, esfuerzo, ctx);
 
     // --- Cámara ---
     this.alturaOjos = amortiguar(this.alturaOjos, this.agachado ? CONFIG.alturaOjosAgachado : CONFIG.alturaOjos, 8, dt);
-    const fase = (this.distanciaRecorrida / longitud) * Math.PI;
+    const fase = this.marcha * Math.PI;
     const amplitud = (this.corriendo ? 0.055 : this.agachado ? 0.018 : 0.03) * Math.min(1, this.rapidezReal / 1.5) * (ajustes.movimientoCabeza ? 1 : 0.2);
     const bobY = (Math.abs(Math.sin(fase)) - 0.5) * amplitud;
     const bobX = Math.sin(fase) * amplitud * 0.6;
@@ -202,13 +231,54 @@ export class Jugador {
     );
     this.camara.rotation.set(this.pitch + this.efectos.giroX, this.yaw + this.efectos.giroY, this.inclinacion + this.efectos.giroZ);
 
+    this.enfocar(dt, ctx);
+  }
+
+  /** Metido en un refugio: no camino, pero el miedo, el aire y el corazón son los de siempre. */
+  private actualizarEnRefugio(dt: number, e: EstadoEntrada | null, refugio: Refugio, ctx: ContextoJuego): void {
+    this.escuchando = e?.escuchar ?? false;
+    this.nivelEscucha = amortiguar(this.nivelEscucha, this.escuchando ? 1 : 0, 6, dt);
+    this.corriendo = false;
+    this.vx = 0;
+    this.vz = 0;
+    this.estamina = Math.min(1, this.estamina + dt / (CONFIG.duracionEstamina * 1.4));
+    const antesX = this.posicion.x;
+    const antesZ = this.posicion.z;
+    const vista = refugio.actualizar(dt, e, this, ctx);
+    // Entrar y salir es moverse: si ella está cerca, me siente igual que si caminara.
+    this.rapidezReal = Math.hypot(this.posicion.x - antesX, this.posicion.z - antesZ) / Math.max(dt, 1e-4);
+    this.tiempoQuieto = this.rapidezReal > 0.12 ? 0 : this.tiempoQuieto + dt;
+    this.vivir(dt, e, this.agotado ? 0.9 : 0, ctx);
+    if (this.agotado && this.estamina > 0.4) this.agotado = false;
+    this.inclinacion = vista.giro;
+    this.sueloVista = this.posicion.y;
+    this.alturaOjos = vista.y - this.posicion.y;
+    this.camara.position.set(vista.x + this.efectos.desplazamiento.x, vista.y + this.efectos.desplazamiento.y, vista.z);
+    this.camara.rotation.set(this.pitch + this.efectos.giroX, this.yaw + this.efectos.giroY, vista.giro + this.efectos.giroZ);
+    if (vista.campo === undefined) return this.enfocar(dt, ctx);
+    this.campoMio ??= this.camara.fov;
+    this.abarcar(vista.campo);
+  }
+
+  /** El miedo que baja solo, la respiración, el corazón y las sacudidas. */
+  private vivir(dt: number, e: EstadoEntrada | null, esfuerzo: number, ctx: ContextoJuego): void {
+    this.estres = Math.max(0, this.estres - dt * 0.035);
+    this.respiracion.actualizar(dt, e?.aguantar ?? false, esfuerzo, this.estres, ctx, this.posicion.x, this.posicion.z);
+    this.corazon.actualizar(dt, this.estres, ctx);
+    this.efectos.actualizar(dt, ctx.ajustes.valores.reducirDestellos);
+  }
+
+  /** El campo de visión: correr lo abre; escuchar y un susto lo cierran. */
+  private enfocar(dt: number, ctx: ContextoJuego): void {
     this.sustoFov = Math.max(0, this.sustoFov - dt * 2.5);
-    const fovObjetivo = ajustes.campoVision + (this.corriendo ? 4 : 0) - this.nivelEscucha * 6 - this.sustoFov * 8;
-    const fov = amortiguar(this.camara.fov, fovObjetivo, 5, dt);
-    if (Math.abs(fov - this.camara.fov) > 0.01) {
-      this.camara.fov = fov;
-      this.camara.updateProjectionMatrix();
-    }
+    const fovObjetivo = ctx.ajustes.valores.campoVision + (this.corriendo ? 4 : 0) - this.nivelEscucha * 6 - this.sustoFov * 8;
+    this.abarcar(amortiguar(this.camara.fov, fovObjetivo, 5, dt));
+  }
+
+  private abarcar(fov: number): void {
+    if (Math.abs(fov - this.camara.fov) <= 0.01) return;
+    this.camara.fov = fov;
+    this.camara.updateProjectionMatrix();
   }
 
   private darPaso(ctx: ContextoJuego): void {
@@ -218,7 +288,7 @@ export class Jugador {
     const base = this.agachado ? r.pasoAgachado : this.corriendo ? r.pasoCorriendo : r.pasoCaminando;
     // La regla central: pegado a la pared, el edificio lleva mi sonido.
     const pegado = ctx.nivel.rejilla.distanciaAPared(this.posicion.x, this.posicion.z) < r.distanciaPared;
-    const intensidad = base * FACTOR_SUPERFICIE[this.superficie] * (pegado ? r.multiplicadorPared : 1);
+    const intensidad = base * FACTOR_SUPERFICIE[this.superficie] * (habitacion?.ruidoPasos ?? 1) * (pegado ? r.multiplicadorPared : 1);
     const volumen = this.agachado ? 0.22 : this.corriendo ? 0.75 : 0.45;
     ctx.audio.reproducir(`paso_${this.superficie}` as IdSonido, { bus: 'voz', volumen, variacion: 0.07, reverb: 0.35 });
     const causa = this.corriendo ? 'carrera' : 'paso';

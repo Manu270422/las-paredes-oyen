@@ -15,6 +15,22 @@ export interface Documento {
   paginas: string[];
   /** Lo que dice el indicador al mirarlo ("Leer el cuaderno"). Sin él, el de su tipo ("Leer", "Leer el diario"). */
   accion?: string;
+  /** Ya está dibujado en un mueble (un libro abierto sobre un escritorio): aquí solo va dónde mirarlo. */
+  dibujado?: boolean;
+  /** Lo que se sigue escribiendo solo, según lo que va pasando (M26; narrativa/Renglones.ts). */
+  renglones?: readonly Renglon[];
+}
+
+/** Un renglón que aparece al final de una página (contada desde 0) cuando pasó `si`, mientras no haya pasado `sin`. */
+export interface Renglon {
+  readonly pagina: number;
+  readonly si?: string;
+  readonly sin?: string;
+  readonly texto: string;
+  /** Va al final, en el orden en que está escrito. Los demás, en el orden en que ocurrieron. */
+  readonly alFinal?: boolean;
+  /** No se corre: va en el sitio en que está escrito aquí, antes que los demás (un renglón que cambia). */
+  readonly fijo?: boolean;
 }
 
 /** Un objetivo se completa con una bandera de progreso. */

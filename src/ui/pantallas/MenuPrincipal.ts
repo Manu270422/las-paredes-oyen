@@ -13,6 +13,8 @@ export interface AccionesMenuPrincipal {
   nuevaPartida(): void;
   ajustes(): void;
   creditos(): void;
+  /** Ver otra vez la introducción de cine. */
+  introduccion(): void;
   /** El piso que se juega: su nombre y la dificultad más alta en que se terminó (null si nunca). */
   piso(): { nombre: string; completado: IdDificultad | null };
 }
@@ -57,6 +59,7 @@ export class MenuPrincipal extends Pantalla {
     this.opciones.append(
       crearBoton('Nueva partida', () => this.acciones.nuevaPartida(), { clase: this.acciones.hayPartida() ? '' : 'boton--principal' }),
       crearBoton('Ajustes', () => this.acciones.ajustes()),
+      crearBoton('Ver la introducción', () => this.acciones.introduccion()),
       crearBoton('Créditos', () => this.acciones.creditos()),
     );
   }

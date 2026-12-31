@@ -4,6 +4,7 @@
 import { Raycaster, Vector2, Vector3, type Object3D } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
+import { Golpear } from './Golpear';
 import type { Interactuable } from './Interactuable';
 
 const CENTRO = new Vector2(0, 0);
@@ -12,6 +13,8 @@ const CONO_ASISTENCIA = 0.2;
 
 export class SistemaInteraccion {
   enfocado: Interactuable | null = null;
+  /** Cuando no hay nada que usar: golpear lo que tengo enfrente. */
+  private readonly golpear = new Golpear();
   private readonly rayo = new Raycaster();
   private readonly temporal = new Vector3();
   private readonly adelante = new Vector3();
@@ -54,6 +57,13 @@ export class SistemaInteraccion {
   }
 
   actualizar(ctx: ContextoJuego, quiereInteractuar: boolean): void {
+    // En un refugio solo hay una cosa que hacer, y no depende de a dónde mire: salir.
+    const refugio = ctx.jugador.refugio;
+    if (refugio) {
+      this.enfocado = refugio.accion;
+      if (quiereInteractuar && refugio.accion) refugio.accion.interactuar(ctx);
+      return;
+    }
     const candidatos = ctx.nivel.interactuables.filter((i) => i.activo && (i.enfocable?.(ctx) ?? true));
     const objetos = candidatos.map((i) => i.objeto);
     this.rayo.setFromCamera(CENTRO, ctx.camara);
@@ -62,7 +72,8 @@ export class SistemaInteraccion {
     const impactos = this.rayo.intersectObjects(objetos, true);
     for (const impacto of impactos) {
       const dueno = this.buscarDueno(impacto.object);
-      if (dueno && dueno.activo && this.visibleSinMuros(ctx, impacto.point, dueno)) {
+      // Lo que cuelga de otra cosa (la mirilla, de su puerta) también se golpea al apuntarle a ella: si ahora no se puede usar, no cuenta.
+      if (dueno && candidatos.includes(dueno) && this.visibleSinMuros(ctx, impacto.point, dueno)) {
         elegido = dueno;
         break;
       }
@@ -85,6 +96,11 @@ export class SistemaInteraccion {
         }
       }
     }
+
+    // Nada que usar, o con el oído pegado a una puerta cerrada: la mano golpea.
+    const celda = elegido?.celdaPropia;
+    const aLaPuerta = celda !== undefined && ctx.jugador.escuchando && ctx.nivel.consultaPuertaCerrada(celda.gx, celda.gy);
+    if ((!elegido || aLaPuerta) && this.golpear.disponible(ctx, candidatos)) elegido = this.golpear;
 
     this.enfocado = elegido;
     if (quiereInteractuar && elegido) elegido.interactuar(ctx);

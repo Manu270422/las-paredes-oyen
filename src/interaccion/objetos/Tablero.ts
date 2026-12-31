@@ -5,6 +5,7 @@ import { Group, type MeshStandardMaterial } from 'three';
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { DefInteractuable } from '../../mundo/datos/TiposMapa';
+import { nuevoGesto } from '../Gesto';
 import { crearZonaToque, vincular, type Interactuable } from '../Interactuable';
 import { modeloTablero } from './Modelos';
 import { GRADOS } from '../../utilidades/Matematicas';
@@ -45,7 +46,7 @@ export class Tablero implements Interactuable {
     this.fijarEncendido(true);
     const p = this.objeto.position;
     ctx.audio.reproducir('tablero', { posicion: { x: p.x, y: p.y, z: p.z }, volumen: 0.9 });
-    ctx.bus.emit('ruido', { x: p.x, z: p.z, intensidad: 0.5, origen: 'entorno', causa: 'tablero' });
+    ctx.bus.emit('ruido', { x: p.x, z: p.z, intensidad: 0.5, origen: 'entorno', causa: 'tablero', mano: nuevoGesto() });
     ctx.progreso.marcar(this.bandera);
   }
 

@@ -14,3 +14,12 @@ export function lienzosGuardados(clave: string, pintar: () => HTMLCanvasElement[
   }
   return lienzos;
 }
+
+export function hayLienzos(clave: string): boolean {
+  return guardados.has(clave);
+}
+
+/** Guardo unos lienzos que pintó un obrero. Si mientras tanto alguien los pintó aquí, se quedan los de aquí. */
+export function guardarLienzos(clave: string, lienzos: HTMLCanvasElement[]): void {
+  if (!guardados.has(clave)) guardados.set(clave, lienzos);
+}

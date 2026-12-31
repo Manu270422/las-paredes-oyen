@@ -4,12 +4,14 @@
 //    jugador pero no encima. Una vez por cerradura. Con cualquier otro ruido, todo sigue como antes.
 // 2) "El timbre la ocupa": tras un timbre del citófono, un ruido más débil no la saca de ahí durante un rato (lo más
 //    fuerte, sí); el botón del jugador no la ocupa.
+// Y una del edificio entero (M25): cuando se calla después de algo, ella también, si no ha oído nada.
 import { describe, expect, it } from 'vitest';
 import { CONFIG } from '../../src/config/ConfiguracionJuego';
 import { Memoria, OCUPADA_POR_TIMBRE, SACA_DEL_TIMBRE } from '../../src/ia/Memoria';
 import { DISTANCIA_SALIDA_PUERTA, EstadoParedes, LLEGADA_PUERTA } from '../../src/ia/estados/EstadoParedes';
 import type { Entidad } from '../../src/ia/Entidad';
 import type { Ruido } from '../../src/nucleo/Eventos';
+import { Ritmo } from '../../src/director/Ritmo';
 import { crearContextoFalso } from './contextoFalso';
 
 /** Una entidad mínima: solo lo que usa el estado de las paredes, anotando lo que hace. */
@@ -54,6 +56,7 @@ function entidadFalsa(x: number, z: number) {
       e.fisica = true;
       e.posicion.x = mx;
       e.posicion.z = mz;
+      return true;
     },
     cambiarEstado(nombre: string) {
       hechos.estados.push(nombre);
@@ -67,10 +70,13 @@ function entidadFalsa(x: number, z: number) {
 
 /** El escenario: el jugador frente a la puerta (en z = 18) y ella lejos, en los muros (a 16 m). */
 function armar(opciones: { director?: boolean } = {}) {
+  const ritmo = new Ritmo();
+  const grabadora = { midiendo: null as string | null };
   const falso = crearContextoFalso({
-    grabadora: { midiendo: null },
+    grabadora,
     nivel: { consultaAislamiento: () => false, acolchadoEn: () => false },
     director: {
+      ritmo,
       permiteAcercarse: false,
       permitePresencia: true,
       permiteManifestacion: opciones.director ?? false,
@@ -91,7 +97,7 @@ function armar(opciones: { director?: boolean } = {}) {
       estado.actualizar(entidad, falso.ctx, 0.05);
     }
   };
-  return { falso, e, hechos, estado, oir, correr, relevantes };
+  return { falso, e, hechos, estado, oir, correr, relevantes, ritmo, grabadora };
 }
 
 const cerradura = (intensidad = 0.45): Ruido => ({ x: 20.8, z: 18.17, intensidad, origen: 'jugador', causa: 'cerradura' });
@@ -141,6 +147,54 @@ describe('La puerta la llama', () => {
     expect(m.e.fisica).toBe(false);
     expect(Math.max(...m.hechos.velocidades)).toBeLessThanOrEqual(CONFIG.entidad.velocidadParedes);
     expect(m.hechos.sonidos.some((s) => s.id === 'friccion_muro')).toBe(false);
+  });
+});
+
+describe('Cuando el edificio se calla, ella escucha', () => {
+  /** Cerca del jugador (a 6 m), con el edificio callado durante `segundos`. */
+  function callada(segundos: number) {
+    const m = armar();
+    m.e.posicion.z = 10.8;
+    m.ritmo.silencio = segundos;
+    return m;
+  }
+  const paso: Ruido = { x: 20.8, z: 16.8, intensidad: 0.38, origen: 'jugador', causa: 'paso' };
+
+  it('sin haber oído nada: ni se mueve ni rasca hasta que el silencio termina', () => {
+    const m = callada(40);
+    m.correr(40);
+    expect(m.hechos.velocidades, 'no se desliza (moverse callada sería engañar)').toEqual([]);
+    expect(m.hechos.sonidos).toEqual([]);
+    m.ritmo.silencio = 0;
+    m.correr(20);
+    expect(m.hechos.velocidades.length, 'después, como siempre').toBeGreaterThan(0);
+    expect(m.hechos.sonidos.length).toBeGreaterThan(0);
+  });
+
+  it('el silencio no protege: un ruido mío la trae igual, y rasca', () => {
+    const m = callada(60);
+    m.correr(5);
+    m.oir(paso, 0.3);
+    m.correr(20);
+    expect(m.hechos.velocidades.length).toBeGreaterThan(0);
+    expect(Math.hypot(m.e.posicion.x - paso.x, m.e.posicion.z - paso.z), 'llegó a donde sonó').toBeLessThan(0.5);
+    expect(m.hechos.sonidos.length, 'y se la oye').toBeGreaterThan(0);
+  });
+
+  it('una medición también lo rompe', () => {
+    const m = callada(60);
+    m.grabadora.midiendo = '401';
+    m.correr(3);
+    expect(m.hechos.velocidades.length).toBeGreaterThan(0);
+    expect(m.hechos.sonidos.some((s) => s.id === 'rasguno')).toBe(true);
+  });
+
+  it('si el director quiere presión, sale: el silencio no es una tregua', () => {
+    const m = callada(60);
+    m.e.solicitudAcecho = true;
+    m.correr(0.2);
+    expect(m.e.fisica).toBe(true);
+    expect(m.hechos.estados).toEqual(['acechando']);
   });
 });
 

@@ -19,7 +19,7 @@ export interface Recuerdo {
   fuerza: number;
   /** Qué fue, si se sabe (la puerta principal la llama: 'cerradura'). */
   causa?: CausaRuido | null;
-  /** Fue el timbre del citófono (no el botón del jugador): la ocupa un rato. */
+  /** Fue un timbre (el del citófono o el teléfono, no el botón del jugador) o un televisor a todo volumen: la ocupa un rato. */
   timbre?: boolean;
 }
 
@@ -48,7 +48,7 @@ export class Memoria {
    */
   registrarRuido(x: number, z: number, fuerza: number, tiempo: number, delJugador: Ruido | null, ruido?: Pick<Ruido, 'origen' | 'causa'>): boolean {
     const causa = ruido?.causa ?? delJugador?.causa ?? null;
-    const timbre = ruido !== undefined && ruido.origen !== 'jugador' && ruido.causa === 'citofono';
+    const timbre = ruido !== undefined && ruido.origen !== 'jugador' && (ruido.causa === 'citofono' || ruido.causa === 'telefono' || ruido.causa === 'televisor');
     const actual = this.ultimoRuido;
     const ocupada =
       actual?.timbre === true && !timbre && tiempo - actual.tiempo < OCUPADA_POR_TIMBRE && fuerza < Math.max(actual.fuerza, SACA_DEL_TIMBRE);

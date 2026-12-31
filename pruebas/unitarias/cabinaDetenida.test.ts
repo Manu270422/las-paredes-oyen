@@ -133,6 +133,7 @@ function armarEscena(banderas: string[] = []) {
     },
     manifestar() {
       this.pedidos.push('manifestar');
+      return true;
     },
     caerDesde(a: number) {
       this.pedidos.push(`caer:${a.toFixed(2)}`);

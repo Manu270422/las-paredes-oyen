@@ -22,6 +22,8 @@ export interface VistaCitofono {
 const PANEL = { ancho: 0.22, grosor: 0.03, fila: 0.1, cabecera: 0.085, pie: 0.03 } as const;
 /** El ancho de la tira de papel con los nombres (m). */
 const ANCHO_TIRA = 0.125;
+/** Alto / ancho de cada renglón de la tira (también lo usa quien la pinta por adelantado: PrecalentarPiso). */
+export const PROPORCION_RENGLON = PANEL.fila / ANCHO_TIRA;
 
 export class ModeloCitofono implements VistaCitofono {
   readonly grupo = new Group();
@@ -56,7 +58,7 @@ export class ModeloCitofono implements VistaCitofono {
     this.grupo.add(ledOcupado);
 
     // La tira de papel con los nombres, a la izquierda de los botones.
-    const papel = new MeshStandardMaterial({ map: texturaEtiquetasCitofono(rotulos, PANEL.fila / ANCHO_TIRA), roughness: 0.92 });
+    const papel = new MeshStandardMaterial({ map: texturaEtiquetasCitofono(rotulos, PROPORCION_RENGLON), roughness: 0.92 });
     const tira = new Mesh(new PlaneGeometry(ANCHO_TIRA, PANEL.fila * filas), papel);
     tira.position.set(-0.04, arriba - PANEL.cabecera - (PANEL.fila * filas) / 2, frente + 0.0015);
     this.grupo.add(tira);

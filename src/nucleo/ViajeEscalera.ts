@@ -29,6 +29,8 @@ const VIAJE = { fundido: 0.5, cambio: 0.55, llegada: 1.5, aparecer: 1.2 };
 const PARPADEO = { fundido: 0.12, cambio: 0.15, llegada: 0.05, aparecer: 0.3 };
 /** En ascensor no hay negro: la cabina es la misma en los dos pisos y el cambio pasa con las puertas cerradas. */
 const EN_CABINA = { fundido: 0, cambio: 0, llegada: 0, aparecer: 0 };
+/** Lo más que espero (ms) a que el piso nuevo termine de dibujarse por tandas; después, lo pido entero de una vez. */
+const ESPERA_ESTRENO = 6000;
 /** Cuánto más dura el negro con la tarjeta de un piso completado, y desde cuándo se puede adelantar (segundos). */
 const RESUMEN = { extra: 3.5, adelantarDesde: 0.8 };
 
@@ -147,14 +149,30 @@ export class ViajeEscalera {
       ctx.audio.fijarSilencioAmbiente(1);
       ctx.ambiente.olvidarFuentes();
       ctx.progreso.cambiarPiso(desde, destino);
-      this.salida.armarPiso(destino);
-      this.llegarA(llegada, ctx);
-      colocar?.();
+      // Armo el piso, me pongo en mi sitio y, desde ahí, el piso se dibuja por tandas: lo cercano primero.
+      ctx.renderizador.estrenarPiso(
+        () => {
+          this.salida.armarPiso(destino);
+          this.llegarA(llegada, ctx);
+          colocar?.();
+        },
+        () => ctx.nivel.grupo,
+        ctx.camara,
+      );
       ctx.bus.emit('piso-cambiado', { desde, hacia: destino.id, por: modo });
       if (modo === 'fundido') pasosEscalera(ctx, 4);
       if (resumen) ctx.bus.emit('tarjeta', { ...resumen, estilo: 'capitulo' });
+      const limite = performance.now() + ESPERA_ESTRENO;
       const llegar = () => {
         this.tarjeta = null;
+        // No vuelve la imagen (ni el control) hasta que el piso entero salió en un dibujo sin errores (CX-19). Si se
+        // acabó el plazo no lo doy por bueno: dejo las tandas y el próximo dibujo lo muestra todo. Con la app oculta no
+        // hay fotogramas, y el viaje termina al volver; si dibujar falla, lo atiende el rescate del bucle (CX-18).
+        if (ctx.renderizador.estrenando) {
+          if (performance.now() >= limite) ctx.renderizador.apurarEstreno();
+          window.setTimeout(llegar, 16);
+          return;
+        }
         this.salida.fundir(false, t.aparecer);
         this.salida.llegar();
       };

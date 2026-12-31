@@ -63,7 +63,12 @@ para una persona es "muy difícil pero justo".
 **Enlace de prueba**
 - El enlace de los probadores es **`https://almendros.elmundodemanu.com/?telemetria=1`**: el mismo juego, con la
   telemetría local encendida en ese dispositivo (queda encendida aunque después entren sin el `?telemetria=1`).
-  En una red local sirve igual: `http://192.168.1.10:5173/?telemetria=1`.
+  **Por red local (`npm run dev:lan`, `http://192.168.1.10:5173/?telemetria=1`): no disponible por ahora** (decisión
+  del creador D-012). La Vite 8.3.1 tenía un aviso de seguridad crítico para un servidor abierto a la red (desde B2,
+  2026-12-23, está la 8.3.8), y abrir la red exige dos condiciones independientes: una Vite aprobada (mínimo 8.3.8, D-020) y el permiso del
+  creador, hoy no concedido. `npm run dev:lan` evalúa las dos y hoy se niega siempre, aunque la versión estuviera
+  aprobada (D-033). `npm run dev` escucha solo en el propio equipo desde el 2026-12-22. Para las sesiones, usar el
+  enlace publicado.
 - Alternativa: Ajustes → **Pruebas** → "Registrar sesiones de prueba".
 - Empezar con **Nueva partida** (no "Continuar").
 - **Ronda 2:** el enlace es el preview de `sprint-4` en Vercel con `?telemetria=1`

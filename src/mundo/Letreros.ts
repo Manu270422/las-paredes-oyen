@@ -5,6 +5,8 @@ import { BoxGeometry, Mesh, MeshStandardMaterial, PlaneGeometry } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { DefPlaca, DefRotulo } from '../pisos/TiposPiso';
 import { texturaPlaca, texturaRotulo } from '../render/texturas/TexturasLetreros';
+import { clavePlaca, claveRotulo } from '../render/texturas/PintorLetreros';
+import type { Trabajo } from '../taller/Trabajos';
 import { GRADOS } from '../utilidades/Matematicas';
 import type { Puerta } from './Puerta';
 
@@ -52,14 +54,14 @@ export function colgarPlaca(def: DefPlaca, puerta: Puerta): Mesh {
   return placa;
 }
 
-/** Pinto por adelantado los dibujos de las placas y rótulos de un piso al que todavía no llego (quedan guardados). */
-export function precalentarLetreros(placas: readonly DefPlaca[], rotulos: readonly DefRotulo[]): void {
-  for (const p of placas) {
-    const t = texturaPlaca(p.texto, PLACA.alto / PLACA.ancho, PLACA.cifras / PLACA.alto);
-    t.color.dispose();
-    t.material.dispose();
-  }
-  for (const r of rotulos) texturaRotulo(r.texto, FRACCION_ROTULO).dispose();
+/** Los dibujos de las placas y los rótulos de un piso, como trabajos con su clave (ver PrecalentarPiso). */
+export function trabajosLetreros(placas: readonly DefPlaca[], rotulos: readonly DefRotulo[]): [string, Trabajo][] {
+  const proporcion = PLACA.alto / PLACA.ancho;
+  const fraccion = PLACA.cifras / PLACA.alto;
+  return [
+    ...placas.map((p): [string, Trabajo] => [clavePlaca(p.texto, proporcion, fraccion), { tipo: 'placa', texto: p.texto, proporcion, fraccion }]),
+    ...rotulos.map((r): [string, Trabajo] => [claveRotulo(r.texto, FRACCION_ROTULO), { tipo: 'rotulo', texto: r.texto, fraccion: FRACCION_ROTULO }]),
+  ];
 }
 
 /** Pinto un rótulo sobre la cara de un muro. Se llama "rotulo:<texto>". */

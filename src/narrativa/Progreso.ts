@@ -7,7 +7,8 @@
 // inventario no: lo que llevo en el bolsillo baja y sube conmigo.
 import type { BusEventos } from '../nucleo/BusEventos';
 import type { MapaEventos } from '../nucleo/Eventos';
-import type { Objetivo } from './TiposNarrativa';
+import { escribir } from './Renglones';
+import type { Documento, Objetivo } from './TiposNarrativa';
 import type { PaquetePiso, ReglasPiso } from '../pisos/TiposPiso';
 
 export interface DatosProgreso {
@@ -65,6 +66,17 @@ export class Progreso {
     return this.banderas.has(bandera);
   }
 
+  /**
+   * ¿Pasó en este piso o en cualquiera de los que ya visité? Las banderas son de cada piso; esta es la única pregunta que
+   * cruza (M27). Solo sirve con nombres que no se repiten en toda la historia (`coro:…`), no con `leyo:` ni `abierta:`. Los
+   * otros pisos ya viajan en la partida guardada desde la versión 8: no hace falta guardar nada nuevo.
+   */
+  pasoAlgunaVez(bandera: string): boolean {
+    if (this.banderas.has(bandera)) return true;
+    for (const d of this.otros.values()) if (d.banderas.includes(bandera)) return true;
+    return false;
+  }
+
   /** Marco una bandera. Si es nueva, aviso a todos y reviso el objetivo. */
   marcar(bandera: string): void {
     if (this.banderas.has(bandera)) return;
@@ -90,6 +102,11 @@ export class Progreso {
   registrarDocumento(id: string): void {
     if (!this.documentos.includes(id)) this.documentos.push(id);
     this.marcar(`leyo:${id}`);
+  }
+
+  /** Un documento como está ahora: con lo que se escribió solo desde la última vez. */
+  documento(doc: Documento | undefined): Documento | undefined {
+    return doc?.renglones ? { ...doc, paginas: escribir(doc, this.banderas) } : doc;
   }
 
   get documentosLeidos(): readonly string[] {

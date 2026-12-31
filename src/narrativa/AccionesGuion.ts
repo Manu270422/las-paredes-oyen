@@ -4,8 +4,8 @@
 export interface AccionesGuion {
   /** Pongo a la criatura frente a la cámara con el grito. */
   mostrarSusto(): void;
-  /** Fundido a negro (true) o desde negro (false). */
-  fundido(aNegro: boolean, segundos: number): void;
+  /** Fundido a negro (true) o desde negro (false). `seLee`: sobre el negro, los subtítulos se siguen viendo. */
+  fundido(aNegro: boolean, segundos: number, seLee?: boolean): void;
   /** Solo puedo mirar, no moverme (momentos guionizados). */
   fijarSoloMirar(activo: boolean): void;
   /** La partida terminó: la pantalla final, con una línea por cada piso completado. La pide el último piso. */

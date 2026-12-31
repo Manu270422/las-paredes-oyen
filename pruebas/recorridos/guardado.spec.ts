@@ -53,6 +53,10 @@ test('los datos de la versión publicada sobreviven a la actualización y el per
     const J = window.__juego!;
     const P = window.__piloto!;
     const { ctx } = J;
+    // La habitación se calcula en el primer paso de juego después de cargar (ponerEnPunto la deja en null): espero
+    // ese paso. Leerla en el mismo instante en que el estado pasa a "jugando" fallaba a veces, según el orden de los
+    // fotogramas.
+    await P.esperarJuego(0.1);
     const antes = {
       volumen: ctx.ajustes.valores.volumenMaestro,
       subtitulosEfectos: ctx.ajustes.valores.subtitulosEfectos,

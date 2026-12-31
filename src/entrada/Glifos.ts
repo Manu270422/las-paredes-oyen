@@ -2,6 +2,7 @@
 // su dispositivo. Si juega con mando le digo "A", si juega con teclado "E",
 // y si juega en el celular le hablo del botón en pantalla.
 import type { ModoEntrada } from './AccionesEntrada';
+import { t } from '../i18n/Idioma';
 
 export type AccionConGlifo =
   | 'interactuar'
@@ -47,13 +48,16 @@ const GLIFOS: Record<ModoEntrada, Record<AccionConGlifo, string>> = {
 };
 
 export function glifo(modo: ModoEntrada, accion: AccionConGlifo): string {
-  return GLIFOS[modo][accion];
+  return t(GLIFOS[modo][accion]);
 }
 
-/** Reemplazo las marcas {accion} de un texto por el glifo correcto. */
+/**
+ * Reemplazo las marcas {accion} de un texto por el glifo correcto. Antes lo traduzco al idioma del jugador con las
+ * marcas puestas (el catálogo las conserva), y el glifo también ("la mano" → "the hand").
+ */
 export function traducirTexto(texto: string, modo: ModoEntrada): string {
-  return texto.replace(/\{(\w+)\}/g, (coincidencia, nombre: string) => {
+  return t(texto).replace(/\{(\w+)\}/g, (coincidencia, nombre: string) => {
     const tabla = GLIFOS[modo] as Record<string, string>;
-    return tabla[nombre] !== undefined ? `[${tabla[nombre]}]` : coincidencia;
+    return tabla[nombre] !== undefined ? `[${t(tabla[nombre])}]` : coincidencia;
   });
 }

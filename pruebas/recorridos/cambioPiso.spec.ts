@@ -42,8 +42,30 @@ test('bajo a otro piso y vuelvo: cada piso recuerda lo suyo, se guarda al llegar
      * Lo que ocupa la escena en la GPU. Dibujo una vez SIN descartar lo que queda fuera de la cámara: así se
      * sube todo lo visible de la escena, no solo lo que miro, y la cuenta no depende de hacia dónde mire.
      */
+    /**
+     * Antes de medir espero a que el piso termine de cargar lo que llega solo: los modelos de los muebles y (desde M17)
+     * las texturas reales del 401, que se suben una por fotograma. Comparo pisos ya cargados, no a medio cargar.
+     */
+    const cargasListas = async () => {
+      const limite = performance.now() + 15_000;
+      let ultimo = -1;
+      let quieto = 0;
+      while (performance.now() < limite && quieto < 1000) {
+        const acabados = ctx.nivel.acabados;
+        const modelos = ctx.nivel.muebles.filter((m) => m.modelo).length;
+        const n = modelos * 100 + acabados.puestas.length;
+        // Los ocho modelos del 401: con el equipo cargado, alguno llega más de un segundo después del anterior.
+        quieto = n === ultimo && modelos >= 8 && acabados.pendientes === 0 ? quieto + 100 : 0;
+        ultimo = n;
+        await P.esperarReal(100);
+      }
+      // Si se acabó la espera, que se sepa: contar la memoria a medio cargar daría una falla que no es del juego.
+      if (quieto < 1000) console.warn(`cargasListas: se acabó la espera con ${ctx.nivel.muebles.filter((m) => m.modelo).length} modelos y ${ctx.nivel.acabados.pendientes} texturas pendientes`);
+    };
     const memoriaGPU = () => {
       const webgl = ctx.renderizador.webgl;
+      // Lo mismo con los cuartos que no se dibujan porque hay puertas cerradas de por medio (M18): los muestro todos.
+      ctx.nivel.cuartos.mostrarTodo();
       const descartables: Array<{ frustumCulled: boolean }> = [];
       ctx.escena.traverse((o) => {
         if (o.frustumCulled) {
@@ -56,9 +78,13 @@ test('bajo a otro piso y vuelvo: cada piso recuerda lo suyo, se guarda al llegar
       for (const o of descartables) o.frustumCulled = true;
       return { geometrias: webgl.info.memory.geometries, texturas: webgl.info.memory.textures };
     };
+    // Calidad fija: con el equipo muy ocupado, la automática baja a mitad de la prueba, suelta los lienzos del posproceso
+    // y la cuenta de texturas cambia sin que haya ninguna fuga (M20).
+    ctx.ajustes.cambiar('calidad', 'media');
     const nivelesEnEscena = () => ctx.escena.children.filter((o) => o.name === 'nivel').length;
     const rejillaDeLaCriatura = () => (ctx.entidad as unknown as { rejilla: unknown }).rejilla;
 
+    await cargasListas();
     const memoriaInicial = memoriaGPU();
 
     // 1) Bajo al piso de prueba.
@@ -100,6 +126,7 @@ test('bajo a otro piso y vuelvo: cada piso recuerda lo suyo, se guarda al llegar
       partidaPiso: partida().piso,
       abajoGuardado: partida().otrosPisos.pruebaAbajo?.banderas.includes('hizo:prueba') ?? false,
     };
+    await cargasListas();
     const memoriaTrasUnViaje = memoriaGPU();
 
     // 3) Otro viaje de ida y vuelta: si el nivel viejo se filtra, la memoria vuelve a crecer.
@@ -110,6 +137,7 @@ test('bajo a otro piso y vuelvo: cada piso recuerda lo suyo, se guarda al llegar
     const { pisoPorId } = (await import(/* @vite-ignore */ rutaCatalogo)) as typeof import('../../src/pisos/catalogo');
     viajarA(pisoPorId('piso4'), 'escalera');
     await llegarA('piso4');
+    await cargasListas();
     const memoriaTrasDosViajes = memoriaGPU();
 
     return { abajo, tramo, arriba, abajoOtraVez, cambios, memoriaInicial, memoriaTrasUnViaje, memoriaTrasDosViajes, estado: J.estado };

@@ -38,11 +38,15 @@ LasParedesOyen/
    │  └─ estados/              Paredes, investigando (con encuentro), cazando, acechando, retirada
    ├─ director/                Director de terror, memoria del mundo, visibilidad
    │  └─ eventos/              13 eventos dinámicos + catálogo
+   ├─ i18n/                    Idioma (t(), plantillas), traductor del DOM y catálogo inglés del motor
+   ├─ voz/                     Hablantes, motor de voz (nativo / Web Speech / ninguno) y sistema de diálogo
    ├─ narrativa/               Progreso, acciones del guion, tipos de documento/objetivo/cinta, explicaciones de muerte
    ├─ pisos/                   Catálogo de pisos y la forma de un paquete (TiposPiso)
    │  ├─ piso4/                El Piso 4: mapa, objetivos, documentos, cintas, guion y secuencia final
    │  ├─ piso3/                El Piso 3: mapa, documentos, examinables y guion (la libreta de Andrés)
-   │  └─ piso2/                El Piso 2: mapa, documentos, cinta y guion (Hernando y el cuarto sordo)
+   │  ├─ piso2/                El Piso 2: mapa, documentos, cinta y guion (Hernando y el cuarto sordo)
+   │  └─ piso1/                El Piso 1: la portería, don Aurelio, el citófono y la puerta principal
+   │     (cada piso trae su ingles.ts; introduccion.ts e inglesIntro.ts son el guion de la intro)
    ├─ telemetria/              Telemetría LOCAL de playtesting: recolector, almacén, resumen, reacción, vigilancia, ?telemetria=1
    ├─ guardado/                Sistema de guardado versionado
    ├─ ui/                      Gestor de UI, íconos, navegación con mando
@@ -422,6 +426,42 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 - Pruebas: `puertaPrincipal.test.ts` y el recorrido `piso1.spec.ts` (llegar en la cabina desde el 4, el libro, las
   llaves, las tres cerraduras y "Sobreviviste"); `piso2.spec` y `cabinaDetenida.spec` ahora terminan en el Piso 1.
 
+## Tiempo real, calidad, idioma y voz (2026-12-08)
+
+- **Bucle con pasos fijos** (`nucleo/BucleJuego.ts`): cada fotograma se reparte en pasos de simulación de hasta 1/20 s
+  (`repartirPasos`; como mucho 5 pasos y 0,25 s de atraso) y se dibuja una vez. Antes, un fotograma lento se recortaba y
+  el juego iba en cámara lenta mientras el audio (que corre con su propio reloj) seguía: esa era la desincronía.
+  `Juego.dibujar()` hace lo que va una vez por imagen (efectos, polvo, medición de FPS, dibujo).
+- **Audio en tiempo real** (`audio/MotorAudio.ts`): con el contexto suspendido (pausa, app en segundo plano) los sonidos
+  de un solo golpe se descartan en vez de acumularse y salir todos juntos al volver. La criatura (bus `entidad`) usa
+  siempre HRTF, también en calidad Baja: es el sonido que dice dónde está.
+- **Calidad** (`config/PerfilesCalidad.ts`, `render/GestorCalidad.ts`): Auto / Baja (75 % de resolución, pixelRatio 1,
+  sin sombras ni posproceso) / Media (nativa, 1,5, sombras 1024, halo básico) / Ultra (hasta 2, sombras 2048, MSAA,
+  halo de dos escalas, SSAO, polvo denso). En Auto, `MedidorFps` mira ventanas de 4 s: si con la resolución dinámica ya
+  en el piso sigue por debajo de 24 FPS, baja un nivel en vivo; si sobra (más de 55 FPS a resolución completa por 10
+  ventanas), sube solo para el próximo arranque (`calidad-medida` en el almacenamiento). El posproceso
+  (`render/PostProceso.ts`) hace halo por umbral y desenfoque separable, y SSAO a media resolución con la profundidad.
+  No hay reflejos especulares en tiempo real (SSR): los brillos de la linterna salen del PBR.
+- **Idioma** (`i18n/`): el texto fuente es el español. `t(texto)` lo traduce con el catálogo (exacto → con mayúscula →
+  plantillas `{0}` que traducen también lo capturado → partes separadas por " · "). `TraductorDOM` traduce todo texto
+  que entra a la interfaz y lo retraduce en vivo al cambiar de idioma (también desde la pausa, sin reiniciar). El
+  inglés del motor está en `i18n/catalogo/`; el de cada piso, en `pisos/pisoN/ingles.ts` (campo `ingles` del paquete,
+  registrado por `pisos/catalogo.ts`): el motor sigue sin conocer el contenido de un piso. `catalogoIngles.test.ts`
+  exige traducción para todo texto del juego, comillas inglesas en las voces y las teclas `{…}` intactas. El texto
+  pintado en las texturas (pintadas, estaturas, la placa del ascensor) queda en español a propósito.
+- **Voz y diálogo** (`voz/`): `SistemaDialogo` escucha `subtitulo` y la narración de la intro. Si la línea tiene una
+  cita con una voz reconocible en su descripción española («Una voz de mujer…»), la dice con la voz sintetizada del
+  dispositivo en el idioma elegido y el subtítulo revela la cita palabra por palabra (por los límites de palabra de la
+  voz, o estimados si el motor no los da), con el nombre del hablante en su color y una barra de progreso. Motores:
+  el plugin nativo `TextToSpeech` de Capacitor en Android (la Web Speech API del WebView de Android no es confiable),
+  `speechSynthesis` en navegadores, o ninguno (solo subtítulos). La voz se calla al suspenderse el audio. **Límite:**
+  la voz del sistema no pasa por Web Audio, así que no tiene HRTF; la dirección la dan los efectos 3D que la acompañan.
+- **Táctil** (`entrada/ControlesTactiles.ts`): joystick con zona muerta (0,14) y curva, base que sigue al pulgar si se
+  pasa del borde, y correr solo al sostenerlo en el borde 220 ms (con histéresis). Con controles táctiles, los
+  subtítulos se centran a la izquierda del grupo de botones.
+- **Intro** (`nucleo/Introduccion.ts` + `pisos/introduccion.ts`): un minuto de cine sobre el pasillo del piso del menú;
+  cada narración espera a que la voz termine (tope 9 s). Su capa va sobre el fundido del HUD (z-index 31 > 30).
+
 ## Lo que se lee y lo que se examina
 
 - **Documentos** (`interaccion/objetos/Documento.ts`): abren el lector y **pausan** el mundo (estado `documento`).
@@ -437,7 +477,10 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 
 ## Estados de la aplicación
 
-`cargando → inicio (gesto: audio + pantalla completa) → menú ⇄ jugando ⇄ pausa / documento / viaje → muerte | fin`
+`cargando → inicio (gesto: audio + pantalla completa) → [intro, la primera vez] → menú ⇄ jugando ⇄ pausa / documento / viaje → muerte | fin`
+
+La intro también se abre desde el menú ("Ver la introducción"). En las pruebas automáticas (servidor de desarrollo y
+`navigator.webdriver`) no sale sola: cada recorrido espera el menú; `idiomaEIntro.spec.ts` la abre desde ahí.
 
 ## Extensibilidad prevista (sin implementar todavía)
 
@@ -448,7 +491,7 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 | Contenido adicional | Una carpeta nueva en `pisos/` + su línea en `pisos/catalogo.ts` (A1) |
 | Cooperativo | El bus y las banderas ya separan "qué pasó" de "quién lo muestra"; faltaría red (WebRTC) |
 | Audio grabado real | **Ya implementado**: una línea en `public/audio/manifiesto.json` por `IdSonido` (reemplaza o suma variantes, con ganancia) |
-| Modelos 3D | Reemplazar `ia/ModeloEntidad.ts` y `mundo/Muebles.ts` por glTF |
+| Modelos 3D | Muebles: **en marcha** (`mundo/modelos/`, una línea `modelo:` en el mapa; ver «Muebles con modelo realista»). Falta `ia/ModeloEntidad.ts` |
 
 ## Multiplataforma
 
@@ -456,3 +499,532 @@ seguidas ganaba en 6 s y alejarla con el citófono perdía. Lo que cambió:
 - **Publicado:** Vercel ejecuta `npm run build` y sirve `dist/` en `almendros.elmundodemanu.com` (dominio en Hostinger).
 - **PC nativo:** Tauri 2 (ejecutable ~10 MB).
 - **Móvil nativo:** Capacitor (Android/iOS, con orientación horizontal forzada desde el manifiesto nativo).
+
+## La calle (C4, desde 2026-12-08)
+
+- **Celdas nuevas de la rejilla:** `S` (portal: se pisa; para la vista y el sonido es una puerta que la puerta principal tapa hasta abrirse del todo; ella no entra) y `,` (afuera: no es muro ni transitable; solo el jugador la pisa, `Rejilla.esPisable`). La rejilla no dibuja piso ni techo en `,`.
+- **`DefMapa.exterior`** (solo el Piso 1): el edificio visto desde afuera, el hueco de la entrada, las medidas de la calle y los carros. `Nivel` arma un `Exterior` (`mundo/Exterior.ts`): `portal` (jambas y dintel, siempre) y `afuera` (oculto hasta la bandera `visibleCon`; Three compila también lo oculto, así que no hay tirón al abrir).
+- **Las piezas** salen de `mundo/ModeloExterior.ts` (fachada por módulos de 2.6 × 2.9 m, calle, vallas, carros, vecinos, faroles) con texturas de lienzo 2D (`render/texturas/TexturasExterior.ts`, guardadas y precalentadas en la carga) y el cielo de `render/CieloExterior.ts`. Desde M32 (2026-12-30), lo pequeño vive en
+  `mundo/calle/`: `Postes.ts` (postes, cables y transformador), `Cosas.ts` (lo de la obra, bolsas, hidrante, con sus cajas de choque),
+  `Vecinos.ts` (casas con ventanas encendidas y locales), `Piezas.ts` (las formas que comparten) y `LuzPuerta.ts`. Los pintores van en
+  `render/texturas/PintorExterior.ts`. **Los letreros y dónde va cada cosa son del mapa del piso** (`avisos`, `tendido`, `cosas`, `cebra`),
+  no del motor. El detalle (0, 1 o 2) sale de la calidad con la que se cargó: para ver Baja de verdad hay que recargar.
+- **El suelo mojado** (`render/SueloMojado.ts`, M32): un solo material para calzada y andenes que calcula en el shader charcos, huellas, raya,
+  cebra, la sombra de los carros y lo que se refleja (luces, fachada, cielo). No hay segunda cámara ni reflejo real. `SalpicadurasLluvia.ts`
+  pone los golpes de las gotas (0 / 420 / 900). `empedrar(material)` vuelve escombro el montón del derrumbe.
+- **El cielo se dibuja de último,** pegado al fondo, para no pintar lo que las casas van a tapar. En Baja, Three aplica la niebla después del
+  tono, así que el velo de polvo del cielo también va después: si no, queda un hueco claro u oscuro en medio del polvo.
+- **Los bordes de `smoothstep`, de menor a mayor** (CX-49, CL-09): al revés, GLSL ES no dice qué sale, y un celular puede pintar otra cosa que el PC.
+  Para bajar en vez de subir, `1.0 - smoothstep(menor, mayor, x)`. Lo vigila `sombreadores.test.ts` en todo `src`, y `sombreadoresM35.spec.ts` compara
+  el cuadro con la expresión de antes.
+- **La luz del farol por la puerta** (`mundo/calle/LuzPuerta.ts`, M32): una lámina que suma color en el piso del vestíbulo cuando se abre la
+  puerta. Es solo dibujo: no alumbra al jugador ni cuenta para la visibilidad.
+- **El aire:** `Exterior` toma la niebla (`FogExp2`) y la luz hemisférica de la escena y las mezcla con las de afuera según la cámara; al ocultarse o al soltar el piso, las devuelve como estaban.
+- **El farol** es una lámpara del mapa (`tipo: 'farol'`, con `rot`): su luz sale del pool (cantidad fija de luces), su poste choca (`Lampara.pie`).
+- **La lluvia** (`render/LluviaExterior.ts`, desde 2026-12-09): una sola malla de trazos en una caja que sigue a la cámara; cada gota tiene su lugar en el mundo y todo lo calcula el shader. Se descarta detrás de la línea de la fachada (adentro no llueve; desde el vestíbulo se ve por la puerta) y brilla cerca del farol. Gotas por calidad: 700 / 1500 / 2600. Su sonido (`lluvia`) y el de la ciudad lejos (`ciudad`) son bucles del bus de ambiente que suben al salir.
+- **El derrumbe** (`mundo/Derrumbe.ts`): armado oculto con el piso; lo empieza el guion. La fachada fija se cambia por piezas (los mismos paneles: `ModeloExterior.panelesFachada`, partidos 2×2 en media y alta, enteros en baja) en UNA `InstancedMesh` con el atlas por instancia (atributo `atlasUv` metido con `onBeforeCompile`). La base cede (0.6 s) y la masa se hunde acelerando (2.2 m/s²), inclinándose hacia la calle; cada pieza se suelta al tocar el montón y cae con cinemática en la CPU (gravedad, aire, rebote, fricción). Detrás, un núcleo oscuro que se hunde; escombros de concreto en cada golpe; un montón (malla de alturas) que crece. Los tiempos de los golpes (`momentoDeCaida`) los comparte el sonido `derrumbe`. Unas 4 llamadas de dibujo más el polvo y los vidrios.
+- **Partículas en la GPU** (`render/NubeParticulas.ts`): cuadros instanciados que se mueven solos con la edad (arrastre, gravedad, crecer, aparecer, apagarse); la CPU solo escribe cada una al nacer, en un anillo. Dos usos: el polvo (340 / 680 / 1100 motas según la calidad; en baja más grandes) y los vidrios que revientan. Se iluminan a mano (la luz del aire y la del farol) y llevan la niebla de la escena.
+- **El polvo te traga:** `Derrumbe.espesor` (0..1) espesa la niebla de `Exterior` (color de polvo, +0.2 de densidad) y tapa la lluvia y los halos; se asienta sin irse del todo. Ojo con el brillo: el tono del juego aclara mucho lo oscuro, así que el polvo va tan oscuro como la niebla de la calle (más claro, todo se veía crema; más oscuro que la niebla, cada mota era una mancha).
+- **`Nivel.ocultarAdentro()`:** al empezar a caer, oculta todo lo de adentro (menos la calle, el farol y las luces del pool) y apaga sus lámparas; `restablecer` lo devuelve.
+- **La secuencia** es contenido del Piso 1 (`pisos/piso1/finalCalle.ts`): el golpe en el vidrio, las ventanas que revientan subiendo, el farol (solo mirar y la vista que gira despacio hacia el edificio), el crujido, su grito apagado (`dentroPared`), el derrumbe, el temblor (con "Reducir destellos y sacudidas", al 30 %), la vibración (si está activa), el polvo, el fundido, "Sobreviviste" y la pantalla final. Con "Sin sustos fuertes", su grito suena a un tercio.
+- **Sonidos sintetizados nuevos** en `audio/sintesis/RecetasCalle.ts` (para no engordar `RecetasSonidos.ts`): `lluvia`, `ciudad`, `vidrio_golpe`, `vidrios`, `crujido_concreto`, `derrumbe`, `escombros`.
+- **Medir:** `MEDIR_DERRUMBE=1 npx playwright test --config pruebas/playwright.config.ts medirDerrumbe` recarga el juego en baja, media y alta, para frente al farol, guarda capturas y anota el tiempo entre fotogramas (en SwiftShader: sirve para comparar, no para el celular).
+
+## El modo creador (solo en desarrollo, 2026-12-10)
+
+Para que el creador pruebe cualquier parte del juego sin jugar todo lo anterior. **No existe en la versión publicada:**
+`main.ts` lo importa con `import('./creador/ModoCreador')` dentro de `if (import.meta.env.DEV)`, y Vite quita esa rama
+al compilar (comprobado: `dist/` no contiene "Modo creador"; `creador.test.ts` vigila que nadie más lo importe).
+
+- **Se abre con F8** (o el botón "Creador (F8)" abajo a la izquierda, visible en el menú, la pausa y la muerte). Abrirlo
+  jugando pausa el juego. Esc o F8 lo cierran.
+- **Escenas** (`creador/EscenasCreador.ts`): una por objetivo de cada piso, armadas solo con los datos de los paquetes
+  (no nombra pisos ni banderas: lo vigilan `motorSinPisos` y `motorSinContenido`). Los pisos de antes quedan completos
+  (`otrosPisos` y `pisosCompletados`); en el piso elegido, la partida se guarda hasta el último punto de control ya
+  pasado y lo que viene después se marca **en vivo** al llegar (`vivas`), para que el guion reaccione (así la escena
+  "Sal a la calle" abre la puerta y empieza el final). El estado que no es objetivo pero un objetivo arrastra también
+  va: pasada la bandera de una `salida`, sus cerraduras quedan abiertas. Elegir una escena la **guarda** (morir o
+  "Reintentar" vuelve a ella) y la carga por el mismo camino que "Continuar".
+- **Límite conocido:** lo que no es objetivo (una nota leída de paso, una cinta ya oída, el citófono visto) no está en
+  la escena; si el guion lo vuelve a contar, es por eso.
+- **Herramientas:** "Ella quieta" (sin director ni criatura, se guarda en `creador:quieta`); "Ir a…" (en la pausa) lleva
+  a la celda libre más cercana al centro de cada habitación del piso.
+- **Marcadores** (`creador:marcadores`, hasta 30): guardan el último punto de control con un nombre.
+- **Mi partida:** antes de la primera escena, la partida real se guarda aparte (`creador:respaldo`); "Recuperar mi
+  partida" la devuelve.
+- Usa partes privadas de `Juego` (`comenzar`, `guardado`, `pausar`) a propósito, para no agrandar `Juego.ts` (700/700).
+- **Pruebas:** `creador.test.ts` (7: las escenas en orden, que el guardado las acepte, puntos de control válidos, pisos de
+  antes completos, banderas guardadas y en vivo, las cerraduras de la salida, y que solo main.ts lo importe detrás de
+  `DEV`) y `creador.spec.ts` (4, caminando: la escena del cuarto sordo del Piso 2 y el camino del 201 al 202, "Ir a…",
+  la escena de la calle hasta que el edificio cae, y "Recuperar mi partida").
+
+## La camioneta: el primer modelo 3D del juego (2026-12-11)
+
+Hasta aquí todo el juego era procedural. Los carros de la calle ahora son un **modelo del creador**
+(`public/modelos/camioneta.glb`, una sola malla de 10.000 triángulos, sin colores, UV ni normales), cargado con
+`GLTFLoader` (`mundo/vehiculos/Camioneta.ts`):
+
+- **Preparación** (una vez, compartida): tamaño real de una camioneta de 7 puestos (4.74 × 1.88 × 1.84 m; la distancia
+  entre ejes sale en 2.75 m, como una de verdad), origen en el piso y frente en +Z; las ruedas se encuentran donde la
+  malla toca el piso; suavizado de Taubin (alisa las ondas sin encoger, menos en las ruedas) y normales.
+- **Pintura por zonas en la GPU**: un `MeshPhysicalMaterial` con `onBeforeCompile`. Cada píxel calcula, con su posición en
+  metros en el espacio de la camioneta, si es pintura (el color de cada carro, con barniz), vidrio y parales negros,
+  parabrisas, llanta, rin de seis rayos dobles, faros, parrilla de panal, tomas y exploradoras, protector, stops, cromos,
+  juntas de puertas, manijas, molduras de los arcos, estribos o la placa amarilla con caracteres inventados. Los bordes
+  salen nítidos aunque la malla sea liviana, y cada camioneta es **una sola llamada de dibujo**. Abajo se ensucia (barro)
+  y lo que mira al cielo brilla mojado. En calidad baja, sin barniz. Desde M32, en Media y Alta lleva `mojarCarroceria` (cielo reflejado y
+  gotas); el barro mojado va siempre.
+- **Sin marcas:** ni logo ni nombre de fábrica (`camioneta.test.ts` revisa que ninguna marca aparezca en `src/` ni en
+  `public/`).
+- **Cómo entra a la calle:** `Exterior` construye primero el carro de cajas de siempre (`construirCarro`) y, cuando el
+  modelo llega, lo cambia por la camioneta (`ponerCamioneta`), con el mismo lugar y giro. Si el archivo no carga, quedan
+  los de cajas. La caja de choque ya tiene la medida de la camioneta desde el principio.
+- **Pruebas:** `camioneta.test.ts` (6: tamaño, ruedas, normales, que la pintura se enganche en el shader de Three, la caja
+  de choque, sin marcas) y `creador.spec.ts` (caminando en la calle: las tres son la camioneta, con captura).
+- **Para el próximo modelo:** metros, origen en el piso al centro, frente hacia +Z (o decirlo), sin logos. Si trae sus
+  propios materiales y UV, conviene usarlos en vez de las zonas.
+
+## Tras los créditos (2026-12-11)
+
+`pisos/piso1/trasLosCreditos.ts`: sobre el negro, después de "Sobreviviste", créditos cortos (dos tarjetas), "Tres días
+después", la radio (lluvia y estática; el locutor, un hablante nuevo de `voz/Hablantes.ts`), el silencio, "La misma voz de
+la radio" (la voz de ella) y tres golpes dentro de la pared con el ritmo de los del vidrio. `FinalCalle` la programa con su
+mismo reloj (`TIEMPOS_FINAL.fin` es ahora el final de esta escena, unos 47 s después de "Sobreviviste"). Con "Sin sustos
+fuertes", los golpes más bajos y sin vibrar. Los subtítulos pasan por encima del negro (M30): sin eso, quien
+juega leyendo no veía nada de esta escena.
+
+## Muebles con modelo realista y el televisor del 401 (2026-12-23)
+
+Primer paso del sprint «Un apartamento amueblado de verdad» (D-041): el sofá y el televisor de la sala del 401 usan
+modelos de Poly Haven (CC0) convertidos con Blender a GLB con materiales PBR y texturas WebP de 1024 (procedencia,
+licencia y receta en `herramientas/modelos/LEEME.md`).
+
+- **`mundo/modelos/CatalogoModelos.ts`:** la lista de modelos y su carga bajo demanda (un nivel los pide al armarse).
+  Una copia por modelo, compartida por clones; cuenta los usos y libera geometría, materiales y texturas cuando el
+  último nivel que lo usaba se destruye (también si se destruye mientras el modelo todavía llega). Si no carga, null.
+- **`Mueble.ponerModelo`:** el modelo se escala igual en los tres ejes para caber en el hueco de las piezas
+  provisionales que reemplaza, y se centra y se apoya abajo. Las piezas quedan **ocultas pero presentes**: la caja de
+  colisión (`Box3.setFromObject`, que no mira la visibilidad) sigue saliendo de ellas, así que es idéntica antes,
+  durante y después de la carga, y si la carga falla se ven las piezas. En el televisor, la pieza `base` (el mueble de
+  madera) se queda y el modelo reemplaza solo al aparato. Un mueble cubierto no pide modelo. `Nivel.destruir` quita los
+  modelos y los suelta al catálogo antes de recorrer su grupo (el recorrido liberaría recursos compartidos).
+- **`mundo/Televisor.ts`:** interactuable con su pantalla (un plano curvo sobre el vidrio medido en el modelo; si el
+  modelo no carga, sobre la caja provisional), su imagen (`DataTexture` de 96 × 72 con nieve y una franja que baja) y
+  su luz (una `FuenteLuz` que reparte el `PoolLuces` junto con las lámparas; solo con más de 2 luces, es decir, no en
+  Baja, donde brilla solo el vidrio). Suena con `estatica` y `zumbido` sintetizados. E lo apaga; vuelve a encenderse
+  solo, a los 45–110 s, cuando su pantalla no está a la vista. Con ella a menos de 5 m (con cuerpo o en las paredes) la
+  imagen se rasga, aparece una silueta en la nieve y crujen chasquidos. **No** emite `ruido` para la criatura y no se
+  guarda (al cargar vuelve encendido). El brillo cambia sin saltos (la prueba exige menos de 2,5 unidades de brillo por segundo); con
+  «Reducir destellos» casi no cambia y la imagen se refresca a 4 cuadros por segundo.
+- **Pruebas:** `apartamento401.spec.ts` (caminando: modelos cargados, colisión idéntica con y sin modelo, choque contra
+  el sofá y el televisor, puertas del fondo, entrada y salida; el ciclo del televisor; y el respaldo sin modelos).
+  `herramientas/medir401.mjs` repite la medición de rendimiento y las capturas del antes y el después.
+
+### El 401 completo (M16, 2026-12-23)
+
+- **Muebles nuevos** (`TipoMueble`): `camaGotica`, `mesaComedor`, `reloj`, `sillaRuedas`, `grabadora` y `ratonera`. Sus
+  piezas provisionales miden exactamente lo que su modelo, así que el modelo entra a **escala 1** (no se deforma) y la
+  colisión es la del mueble real. `DefMueble.altura` sube lo que va encima de otro mueble (la grabadora, sobre el
+  mantel a 0,81 m, medido con rayos).
+- **La colisión se mide solo con las piezas** (`Mueble.recalcularCaja` recorre los hijos menos el modelo). Antes se
+  medía todo el grupo: con un giro que no es recto (la silla de ruedas, a 165°), la caja del modelo sobresalía y la
+  colisión cambiaba al cargarlo.
+- **Sin tirón al aparecer:** `Nivel` no pone el modelo en cuanto llega. Lo encola y, uno por fotograma, sube sus
+  texturas (`initTexture`) y compila sus sombreadores con las luces de la escena (`compileAsync`); recién entonces lo
+  pone. Sin contexto de juego (el menú), espera.
+- **`mundo/Reloj.ts`:** el reloj de pie. Agujas del modelo (nodos con nombre, `MODELOS.reloj_pie_01.agujas`), que giran
+  con la hora; un péndulo de segundos que se ve por una ventanita redonda en la puerta del tronco (el modelo es de
+  madera maciza), tic-tac espacial (`tictac`) y una campanada sorda en punto (`campanada`). A veces se detiene: más
+  seguido con ella a menos de 7 m, pero también sin ella. El péndulo queda quieto a un lado y calla, y vuelve a andar
+  cuando no se lo mira, a veces marcando las once. E lo mira, con un subtítulo. No emite `ruido`, no se guarda, no se
+  mueve y no cambia de brillo. Tiene `detener()` y `reanudar()` para eventos futuros.
+- **El televisor no es un detector** (decisión del creador, M16). La señal es la cercanía multiplicada por cuánto se
+  mueve ella y por una recepción que cambia cada 2–6 s y a veces se corta (hasta 4 s). Se suman alteraciones sueltas:
+  los ruidos dentro de los muros a menos de 8 m (de ella o del director) la alteran el 55 % de las veces, y cada
+  70–180 s se altera sin nadie cerca. La silueta sale siempre en el centro: nunca dice dónde está ella.
+- **Sonidos nuevos** (`RecetasSonidos.ts`):
+  - `estatica_tv`: la estática del televisor, ancha, sin 60 Hz y con el pitido del tubo. La grabadora la nombra
+    «Estática de televisor», distinta de la de la radio.
+  - `tictac` y `campanada`: la grabadora solo nombra la campanada, porque el tic-tac llenaría la transcripción.
+- **Pruebas:** `apartamento401.spec.ts` pasa a 4 recorridos:
+  - los ocho modelos, a escala 1, con la colisión idéntica;
+  - el televisor, con la recepción cortada y la alteración sin nadie cerca;
+  - las pilas, la radio y el reloj (anda, se detiene, vuelve);
+  - el respaldo sin modelos, con el reloj andando.
+
+### El 401 antiguo: realismo ambiental (M17, 2026-12-23)
+
+El 401 pasa a ser la referencia visual y técnica para los demás pisos.
+
+- **`DefHabitacion.antiguo`:** un cuarto de apartamento viejo y abandonado. `ConstructorGeometria` le da materiales con
+  texturas reales: `paredPapelViejo` (papel de colgadura sobre revoque y ladrillo), `pisoBaldosa` (baldosa de granito),
+  `paredAzulejoRoto` (muros y piso del baño) y `techoViejo`. Lo que no tiene versión vieja queda igual. Cada plano de
+  muro corre la textura (u y v) para que dos paredes no muestren lo mismo. El acabado acústico sigue siendo `pared` y
+  `piso`: la sala y el dormitorio del 401 pasan de `parque` a `granito` (pasos de piedra; su factor de ruido baja de
+  1.1 a 1.0).
+- **Texturas reales** (`render/texturas/TexturasFoto.ts`): derivadas de originales CC0 de ambientCG (procedencia en
+  `herramientas/texturas/LEEME.md`). El catálogo es como el de modelos:
+  - se piden al armar el piso y se cuentan los usos;
+  - las tres imágenes de un conjunto llegan o no llega ninguna, y se validan al decodificar;
+  - con el último uso se liberan, y sus ImageBitmap se cierran una vez.
+  - Una textura soltada (foto o de un modelo) pasa por `olvidarTextura()`: `dispose()` y versión en 0. El material
+    de profundidad de las sombras de three es compartido y conserva el último `map`; sin esto, al primer pase de
+    sombras del piso nuevo volvía a subir la imagen ya cerrada (0 × 0) y quedaba huérfana en la GPU.
+  Tamaños: Baja usa color 512, relieve y rugosidad 256. Media y Ultra usan color 1024, relieve 512 y rugosidad 256.
+- **Sin recompilar:** los materiales nacen con la textura procedural en las mismas ranuras. `BibliotecaMateriales
+  .aplicarFoto` solo cambia texturas, así que el programa de sombreado es el mismo. Mientras llegan, o si no llegan, se
+  ven las procedurales. `mundo/AcabadosAntiguos.ts` sube una textura por fotograma (nunca en el mismo que un modelo)
+  y, con el conjunto arriba, lo pone. Al destruir el nivel devuelve las procedurales y suelta todo.
+- **Variación en el mundo:** un ruido de 1 a 3 m aclara y oscurece el color de los cuatro materiales, para que la
+  repetición no se lea. Es un solo programa (`customProgramCacheKey`).
+- **Desgaste** (`mundo/Desgaste.ts`): una malla y una llamada de dibujo para todo el piso. Se multiplica sobre lo
+  dibujado (`BibliotecaMateriales.suciedad`), así que solo oscurece. Incluye:
+  - polvo y sombra en las uniones piso-muro y muro-techo y en los rincones, que hacen de oclusión de contacto en las
+    calidades sin SSAO;
+  - la sombra bajo cada mueble fijo;
+  - el hollín sobre cada bombillo;
+  - las marcas del mapa (`DefMapa.marcas`: goteras, chorreos, humedad que sube, grietas, moho, desprendimientos). Los
+    desprendimientos van puestos a mano: un hueco que se repite cada 2 m se lee como estampado.
+  Un atlas de 4 × 3 celdas.
+- **Lo eléctrico** (`mundo/DetallesElectricos.ts`, `DefMapa.electricos`): interruptores, tomas de patas planas con
+  tierra, canaletas por fuera del muro y cables. Son cajas con color por vértice en una malla y una llamada, sin
+  colisión. Además, cada bombillo trae su roseta en el techo (`Lampara`).
+- **Arreglos de los hallazgos de Codex:**
+  - CX-09: el catálogo de modelos cierra los ImageBitmap una vez, solo con el último dueño.
+  - CX-10: un GLB con una textura que no se decodifica no reemplaza al mueble provisional.
+  - CX-11: la silueta del televisor estaba de cabeza; la fila 0 de la DataTexture es la de abajo.
+  - El televisor ya no suena al preparar el fondo del menú (`restablecer` lo enciende sin contexto).
+- **Pruebas:** `realismo401.spec.ts`, con 5 recorridos:
+  - la silueta y el menú callado;
+  - las imágenes cerradas al cambiar de piso, con la memoria estable en 3 vueltas;
+  - la textura rota;
+  - los acabados (texturas puestas sin compilar, dos mallas, recorrido completo, frase libre, materiales devueltos);
+  - el respaldo sin red.
+
+### Consolidación del 401 y optimización (M18, 2026-12-23)
+
+- **Preparar modelos** (`mundo/PreparadorModelos.ts`, antes dentro de `Nivel`): cada modelo que llega sube sus
+  texturas de a una, compila, se pone en su mueble y se dibuja una vez aunque no esté a la vista (sube la geometría y
+  las sombras). Es **un paso por fotograma dibujado** (`webgl.info.render.frame`), no por paso de simulación (CX-13).
+  Si algo falla en cualquier paso, el modelo se descarta y el mueble queda con sus piezas (CX-12). Las texturas de los
+  muros comparten ese turno.
+- **`Renderizador.compilar`** restaura el destino de dibujo con `try/finally` y rechaza la promesa en lugar de lanzar.
+  `precalentar` (durante la carga) compila y dibuja la escena entera una vez.
+- **Encaje** (CX-14): `Mueble.ponerModelo` mete el modelo en un grupo `encaje` que lleva la escala y la posición. La raíz
+  del archivo no se toca. `Mueble.modelo` es ese grupo.
+- **`eventosSueltos`** en `Reloj` y `Televisor`: en `false` no pasa nada al azar. Es para las pruebas.
+- **No dibujar lo que no se ve** (`mundo/CuartosConectados.ts`): una inundación por la rejilla desde la celda de la
+  cámara, que se detiene en las puertas cerradas del todo (`Puerta.hermetica`). Lo que no se alcanza (muebles, puertas,
+  lámparas, objetos, el ascensor, la escalera) sale de la capa 0 de three. No toca `visible`, que es de los sustos, el
+  director y las colisiones. Vale para todos los pisos. En el menú y la introducción se dibuja todo.
+- **Luz que atraviesa muros:** las luces del pool no tienen sombras. En los cuartos `antiguo`, una fuente sin camino
+  hasta la cámara se apaga despacio (la roja de la escalera teñía la sala). En los demás cuartos queda como estaba.
+- **`DefHabitacion.claridad`** (`mundo/ClaridadCuartos.ts`): multiplica la luz ambiente mientras el jugador está en ese
+  cuarto, con transición, y la devuelve al salir. Para cuartos sin lámpara.
+- **`DefHabitacion.ruidoPasos`:** cuánto oye ella los pasos, aparte de cómo suenan. La sala y el dormitorio del 401 usan
+  1.1: suenan a granito y se oyen como el parqué de antes.
+- **Baño** (`mundo/Sanitarios.ts`): tina, inodoro, lavamanos y espejo hechos por código (anillos de superelipse apilados,
+  mugre y óxido por vértice), y las tuberías del mapa (`DefMapa.tuberias`). Dos materiales compartidos (`loza`,
+  `herraje`) y el del espejo. La tina nueva también sale en los pisos 2 y 3. `mundo/LlaveGoteando.ts`: la gotera de la
+  tina, que se cierra con E y vuelve; no hace ruido para ella ni se guarda.
+- **Adornos** (`mundo/DecoracionCasa.ts`, `render/texturas/TexturasCasa.ts`, `DefMapa.adornos`): cuadros, fotos,
+  almanaque, crucifijo, repisa, tapete, periódicos. Un atlas dibujado por código y **una** llamada de dibujo.
+- **Puertas y marcos** (todos los pisos): hoja de seis tableros hundidos (`mundo/HojaPuerta.ts`, con las mismas medidas
+  exteriores), bisagras en una malla y un herraje compartido (de 8 llamadas por puerta a 3); marco con cordón, cornisa y
+  taco. Sin cambios de colisión.
+- **Marcas:** el atlas estrena dibujos de grietas, goteras y moho, con dos variantes de grieta y de gotera, y cada marca
+  se espeja según dónde está.
+- **Azar aparte** (`azarDecorado`, `utilidades/Aleatorio.ts`): lo que solo decora (reloj, televisor, llave) no usa
+  `Math.random`. Así no corre la secuencia del director, que `directorNormal` compara con semilla. Un objeto decorativo
+  nuevo debe usar este.
+- **Pruebas:** `consolidacion401.spec.ts` (6 recorridos). La del descarte compara la imagen píxel a píxel con y sin él.
+
+### Ampliación del realismo: sábanas, 402 y Android (M19, 2026-12-24)
+
+- **Sábanas** (`mundo/Sabanas.ts`): la tela sigue los bultos del mueble que hay debajo (`FORMAS`), dobla en el borde y
+  cuelga con pliegues que se abren al bajar. Polvo, manchas, ruedo sucio y sombra del pliegue van en el color de cada
+  vértice, con un solo material (`sabana`). `HUELLAS` guarda la caja exacta de la tela anterior: de ahí sale la colisión,
+  que no cambió. Sirven para todo mueble con `cubierto`, en cualquier piso. En Baja llevan menos vértices.
+- **`ClaridadCuartos`:** la transición es proporcional (en logaritmos), pareja para el ojo. En el vano de una puerta se
+  mantiene la claridad que traía; antes bajaba a 1 y volvía a subir.
+- **`CuartosConectados`:** la firma de los muebles movibles usa décimas de metro y el giro. Antes redondeaba a metros, y
+  algo movido medio metro podía quedar mal clasificado. El descarte solo quita el dibujo: simulación, audio, colisiones
+  e interacción siguen, y la criatura no pasa por él (está fuera del grupo del nivel).
+- **Objetos curiosos** (`mundo/ObjetosCuriosos.ts`): `InterruptorViejo` (cada `interruptor` de `electricos`; `dice` es su
+  frase) y `FotoVolteable` (un adorno `fotoFamilia` con `volteable`). Solo se enfocan a menos de 1,45 m, no hacen ruido
+  para ella, no se guardan y usan `azarDecorado`.
+- **El 402:** `antiguo` con `tono: 'frio'`, que cambia papel, pintura y parqué por versiones frías de las mismas texturas
+  (`paredPapelFrio`, `paredPinturaVieja`, `pisoParqueViejo`; nada nuevo en memoria). El acabado acústico no cambia.
+  Adornos nuevos en el mismo atlas: marcos vacíos, dos dibujos, cobija, carrito, botellas y pasador.
+- **`mundo/RumorVecinos.ts`** (`DefMapa.rumor`): el televisor de los vecinos detrás del muro. Suena solo dentro de su
+  apartamento, calla al grabar y no vuelve después de medir (`termina`). No hace ruido para ella.
+- **Silla y mesita** (`Muebles.ts`): con espaldar de tablas, cajón y patas, en una sola malla y con la misma caja.
+- **`window.__juego` en el modo `medicion`** (`main.ts`): lo usa la copia de prueba de Android. No existe en producción.
+- **Android de prueba** (`herramientas/android/`, ver su LEEME): compila una copia con otro identificador en la carpeta
+  temporal y la mide por el cable. No cambia `android/`, las dependencias ni la firma.
+- **Pruebas:** `ampliacion401.spec.ts` (4) y `apartamento402.spec.ts` (2).
+
+### Carga, eco, cambio de piso y lo nuevo del 402 (M20, 2026-12-24)
+
+- **El taller** (`src/taller/`): los trabajos pesados de la carga (texturas, sonidos, ecos, letreros, rastros, la calle)
+  corren en hasta 4 Web Workers. `Trabajos.ts` es la lista: cada trabajo se pide con datos y devuelve números, sin three ni
+  DOM. **Nada depende de los obreros:** si no existen, fallan o callan 25 s, el mismo código corre en el hilo principal.
+  Para añadir uno: el pintor en un archivo sin three, un caso en `hacerTrabajo` y `taller.pedir`.
+- **`nucleo/EtapasCarga.ts`:** mide la carga real (`performance.measure`, `carga:*`) y mueve la barra con el avance real.
+  A los 20 s a la vista sin avanzar aparece «Volver a cargar» (`main.ts`). Las esperas que podían ser eternas (la pantalla
+  de inicio nativa, las grabaciones, el fotograma de la app oculta) tienen límite.
+- **Eco** (`audio/Reverberacion.ts`): un convolver por espacio, listo desde la carga. Cruzar una puerta solo mueve
+  ganancias. **No asignar `convolver.buffer` durante la partida:** calcula en el hilo principal.
+- **Cambio de piso** (`render/EstrenoPorTandas.ts`): el piso nuevo se arma entero, se piden todos sus programas a la vez
+  (espera máxima de 1,8 s) y se DIBUJA por tandas, detrás del negro y solo lo que está a la vista. `ViajeEscalera` no
+  devuelve el control hasta un dibujo completo; a los 6 s deja las tandas y lo pide entero (CX-19). Esconde solo durante el dibujo: `visible` no cambia para el resto
+  del juego.
+- **Los lienzos 2D de la carga, siempre por software** (`LienzoSuelto.ts`, M21). Acelerados y leídos de vuelta dejaban lento
+  el proceso gráfico de la WebView en el emulador de Android para toda la sesión (en el Realme C55 no se notó). Un pintor nuevo debe usar `crearLienzoSuelto`.
+- **Refugio y escondite** (prototipo E1, M21). `jugador/Refugio.ts` es el contrato: si `Jugador.refugio` existe, él decide la
+  cámara, `SistemaInteraccion` solo ofrece su acción y `Percepcion` multiplica por `tapado` lo que hace el jugador. Con
+  `refugio = null` todo es como antes. `teletransportar` y `colocarEnEscalera` lo sueltan, así que cargar, morir o cambiar de
+  piso nunca dejan a nadie adentro, y no se guarda. `mundo/Escondite.ts` y `TelaEscondite.ts` son el prototipo: `Nivel` los
+  crea solo con `import.meta.env.DEV` y un mueble con `escondite` en su mapa, y no entran en `dist`. La posición del jugador
+  sigue siendo real (el centro de la mesa): **no hay ninguna excepción en los estados de la criatura.**
+- **Fallo permanente** (M21, CX-18): tras 8 fotogramas fallidos seguidos, `BucleJuego` se detiene y `nucleo/Rescate.ts`
+  lo dice con HTML, sin WebGL. Se conecta en `main.ts`.
+- **Resolución dinámica** (`render/ResolucionDinamica.ts`): decide con la mediana de 2 s, deshace una bajada que no ayudó
+  y espera cada vez más antes de reintentar. `Renderizador.escalaResolucion` es la real; `resolucionDinamica`, el margen
+  que mira `GestorCalidad`.
+- **`limitarFps`** (Ajustes, apagado): 30 cuadros por segundo. El tiempo del juego no cambia (`RitmoFotogramas.ts`).
+- **Si algo falla al subir a la GPU** (CX-15): `AcabadosAntiguos` y `PreparadorModelos` descartan ese conjunto o ese modelo,
+  lo sueltan una vez y dejan lo procedural. `BucleJuego` pide el siguiente fotograma aunque uno lance una excepción; el
+  error sale igual en la consola.
+- **`OpcionesSonido.decorativo`** (CX-14): la variante y el tono salen de `azarDecorado`. Lo usan los sonidos de objetos y
+  de ambiente. Los del director y la criatura siguen con `Math.random` a propósito: la referencia con semilla depende de su
+  orden. Todo sonido decorativo nuevo debe llevarlo.
+- **`mundo/EscuchaMuro.ts`** (`DefMapa.escucha`): el enigma de oído. Pegar la grabadora al muro, oír grupos de golpes y
+  contestarlos en otro muro. Solo deja la bandera `escucha:<id>`, que **ninguna regla, puerta ni objetivo debe leer**. No
+  hace ruido para ella, calla al medir y desaparece después de `termina`. Los grupos también salen en subtítulos y los
+  golpes mueven una lasca.
+- **`mundo/FiguraInquieta.ts`** (`DefMueble.sitios`): un mueble que cambia entre sitios del mapa cuando nadie lo mira: tuvo
+  que verse de cerca y con luz, estar fuera de la vista 1,2 s y a más de 2,4 m; de 75 a 170 s entre cambios, máximo tres.
+  Es un mueble, no la criatura: no pasa por el director ni usa su azar.
+- **Pruebas:** `robustezM20.spec.ts` (6) y `muro402.spec.ts` (3). La del televisor (`apartamento401`) ya no depende de que
+  no haya ruidos en los muros: los observa y mide cuando hay calma.
+
+### Sonido y voces (M22, 2026-12-25)
+
+- **`audio/FuenteSonido.ts`:** un sonido nace con su posición y sus muros ya puestos (`trayecto`); lo que cambia después se
+  suaviza. Mientras se apaga, nada le cambia el volumen. El envío al eco baja con la distancia, menos que lo directo.
+- **`audio/Salida.ts`:** lo último antes del parlante: compresor, limitador, techo suave y compuerta. La salida no pasa de
+  0,98. `MotorAudio.suspender` funde 50 ms antes de detener el reloj.
+- **`audio/Propagacion.ts`:** lo que suena en otro cuarto entra por la puerta abierta si así pierde menos que por el muro.
+  **Solo cambia lo que oye el jugador:** la criatura usa `ia/Percepcion.ts`, que no lo consulta. La conecta
+  `MezclaFotograma`. Lo de `dentroPared` y lo de otra planta siguen en línea recta.
+- **Buses:** cada uno manda su propia señal al eco, así que los volúmenes y los silencios también lo afectan. `dialogo` es
+  el de las voces grabadas. `fijarHablando` aparta lo demás mientras alguien habla. Tope de 32 fuentes a la vez.
+- **`Puerta.cerrar()` devuelve los segundos hasta tocar el marco:** el golpe se agenda para ese instante. El ruido para la
+  criatura sigue saliendo al empujarla.
+- **Pisadas:** el jugador cuenta pasos (`Jugador.marcha`), no metros. **No volver a dividir una distancia acumulada entre
+  una zancada que cambia:** eso dejaba mudas las carreras. Las piernas de la criatura siguen la misma cuenta que su sonido.
+- **Voces grabadas** (`voz/VocesGrabadas.ts`): si la línea está en `public/voces/manifiesto.json`, suena la grabación; si
+  no, la voz del dispositivo; si no, el subtítulo. Se reconoce por el texto español exacto. `voz/Tratamiento.ts` le pone el
+  aparato (cinta, citófono, radio, pared, Ella imitando) una vez, al decodificar: después es un sonido más del motor, con
+  posición, muros y pausa. Los bytes se traen de a uno; se guardan cuatro decodificadas.
+- **Agregar una voz no toca código:** `docs/voces/guion.json` es la fuente, `node herramientas/voces.mjs` arma el manifiesto
+  y [GUION-DE-VOCES](voces/GUION-DE-VOCES.md) dice qué grabar. F8, «Voces», las hace sonar.
+- El evento `subtitulo` acepta `posicion`: de dónde sale la voz.
+- **Pruebas:** `audioM22.spec.ts` (9).
+
+### Teléfono, ecos y documentos hablados (M23, 2026-12-25)
+
+- **`mundo/Telefono.ts`** (`DefMueble.telefono`): el aparato. Timbra, se contesta, se cuelga y se hace sonar solo. Cada
+  timbrazo emite un `ruido` del entorno de 0,8 con causa `telefono`, igual que el citófono: la criatura lo oye con sus reglas
+  de siempre. Contestar, irse o ignorarlo siempre se puede. No se guarda.
+- **`pisos/piso4/llamadas.ts`:** quién llama y qué dice. La primera llamada llega después de leer la nota del estudio, lejos
+  del teléfono y con ella en las paredes; si no se contesta, insiste una vez. **Ninguna regla, puerta ni objetivo debe leer
+  sus banderas.** Al medir el 402 el teléfono se calla: su timbre la ocuparía y ella no llegaría al clímax.
+- **`narrativa/Ecos.ts`:** frases que una pared repite una sola vez, cuando el jugador lleva un rato en un lugar en calma. Cada
+  guion declara las suyas. No hacen ruido para ella ni suenan mientras está afuera.
+- **Documentos hablados:** el lector muestra «Escuchar» si la página contiene una línea marcada `lectura` en el manifiesto y
+  grabada en el idioma del jugador. Nunca suena sola.
+- **Muestras de efectos** (`public/audio/manifiesto.json`): `sumar` las agrega a las variantes sintetizadas y `reemplazar` las
+  sustituye. Solo se suma a sonidos que ya tenían más de una variante: si no, cambia el orden del azar del director.
+- **`creador/PanelSonidos.ts`** (solo desarrollo): compara cada voz y efecto con el banco original y deja elegir cuál suena
+  en la partida.
+- **Pruebas:** `telefono401.spec.ts` (7) y, en `escondite402.spec.ts`, tres de CX-22 a CX-25.
+
+### El edificio recuerda (M24, 2026-12-25)
+
+- **`mundo/recuerdos/`:** un archivo por acontecimiento y `Recuerdos.ts`, que los reparte. Qué dicen y dónde ocurren está en el
+  mapa del piso (`DefRecuerdos`), no en el motor.
+- **Cuándo pueden ocurrir** (`Calma`): ella dentro de las paredes, sin medir, sin escondite, sin teléfono y sin escena del guion.
+  Entre uno y otro pasa un rato. Lo que cambia a escondidas pregunta a `Mirada.ts` si el jugador podría verlo.
+- **Banderas `recuerdo:…`:** guardan lo que ya pasó. **Ningún objetivo, puerta ni guion debe leerlas.**
+- **Azar:** solo `aleatorioDecorado`. **No crear objetos ni texturas de three a media partida:** cada uno gasta números del azar
+  de las reglas para su identificador. La foto usa una sola textura, hecha al cargar, que se repinta.
+- **La cinta hace ruido de verdad** (como la radio), y se puede parar.
+- **`ia/GestosEntidad.ts`:** las posturas de la criatura como funciones puras. Solo cambian el dibujo: ni la velocidad, ni el
+  alcance, ni lo que oye. Al agacharse, la flexión de las rodillas sale de cuánto baja la cadera: así los pies no se despegan.
+- **`tono: 'humo'`** en una zona: papel amarillento de fumador. Es del 403.
+- **Modo creador:** `PanelRecuerdos.ts` (acontecimientos y maniquí de gestos) y `MusicaDemo.ts` (música). No van en producción.
+- **Pruebas:** `recuerdos.spec.ts` (6) y `apartamento403.spec.ts` (1).
+
+### No estás solo (M25, 2026-12-26)
+
+- **Quién va primero:** la escena del guion, la medición, el teléfono, la cinta o la caja de música y, al final, los comentarios y
+  los acontecimientos. Cada mapa lista sus escenas (`DefMapa.escenas`: la bandera que la abre y la que la cierra). **Nadie lleva una
+  lista propia:** todos preguntan a `Nivel.enEscena` y a `Nivel.ocupado`.
+- **Zonas cerradas (B3):** `DefMapa.zonasCerradas` dice qué cuartos siguen cerrados y con qué puerta. Se abren con esa puerta, no con
+  una bandera. Son tres preguntas distintas, y cada una tiene un solo sitio:
+  - *Aparecer:* `Entidad.manifestar` devuelve `false` si ahí no puede estar, y quien la llama **no sigue con lo suyo**.
+    `salvo` nombra las escenas que sí pueden ponerla adentro.
+  - *Pasar:* `Nivel.costoCriatura` da infinito en una puerta con llave, y cada paso se vuelve a comprobar: un camino viejo no vale.
+  - *Llegar:* `Entidad.acercarse` la deja lo más cerca posible, del otro lado. Si no puede entrar, a los 9 s se rinde.
+- **La mirilla** (`DefPuerta.mirilla`, `mundo/Mirilla.ts`, `render/Lente.ts`): es un `Refugio`, como el escondite, pero no tapa nada.
+  El cuerpo sigue detrás de la puerta; la cámara pasa al otro lado y la lente curva la imagen. La linterna alumbra por debajo de la
+  puerta (`Refugio.rendija`) con la misma luz de siempre. Lo que ocurre ahí es de `mundo/recuerdos/DetrasDeLaPuerta.ts`. **A ella solo
+  se la ve si de verdad está en ese pasillo.**
+- **El ritmo** (`director/Ritmo.ts`): un solo reloj para los recuerdos y los ecos. Después de cada uno hay de 22 a 45 s de silencio
+  sin eventos del director, y una pausa irregular de 75 a 330 s hasta el siguiente. En ese silencio ella se queda quieta en el muro
+  si no ha oído nada (`EstadoParedes`). **El silencio no protege:** un ruido o una medición lo rompen, y puede salir igual. Lo que
+  contesta a algo que hace el jugador (el espejo) y lo que ocurre una sola vez (la caída) no espera la pausa, pero sí el silencio
+  (`Calma.puedeContestar`). El teléfono es una escena: puede sonar.
+- **La canica y la caja de música** (`CanicaQueVuelve.ts`, `CajaDeMusica.ts`): solo hace ruido de verdad lo que el jugador pone a
+  sonar. Lo que ocurre solo es ambiente y no la atrae.
+- **Las estrellas del techo** (`EstrellasTecho.ts`) guardan la luz de la linterna. Son un solo dibujo y no alumbran.
+- **Créditos:** `config/Creditos.ts` y `public/licencias.html`. Una pieza de terceros nueva se agrega en los dos.
+- **Pruebas:** `zonasCerradas.spec.ts` (6), `mirilla.spec.ts` (7), `cuarto302.spec.ts` (5) y cuatro más en `recuerdos.spec.ts`.
+  Las de la mirilla fijan la calidad: en Auto puede bajar a mitad de una prueba. En `ritmoPiso4.spec.ts` cada prueba abre su
+  propia partida: ya no dependen del orden.
+
+### Los secretos de Los Almendros (M26, 2026-12-26)
+
+- **Documentos que se siguen escribiendo** (`narrativa/Renglones.ts`): un documento puede tener `renglones`, cada uno con la bandera
+  que lo hace aparecer. Las banderas de una partida ya están en el orden en que ocurrieron, y ese es el orden en que se leen. No se
+  guarda nada nuevo. El lector pone cada pedazo en su nodo, para que se traduzca por separado.
+- **La hora pendiente** (`mundo/recuerdos/HoraPendiente.ts`, `DefRecuerdos.hora`): un reloj sin cuerda y un televisor. Cede el paso a
+  escenas, medición y teléfono, y mientras da la hora ocupa el turno (`sonando`). Las campanadas son ruido de verdad.
+- **Un televisor a todo volumen** (`causa: 'televisor'`) ocupa a la criatura como un timbre (`ia/Memoria.ts`). Es la misma regla, con
+  un sonido más. El murmullo de siempre no.
+- **Un ruido ajeno en un encuentro** (`EstadoInvestigando.distraida`): va hacia él y no empieza otro encuentro hasta alejarse, llegar o
+  volver a atender al jugador. Antes empezaba otro en el mismo instante y no se iba.
+- **B4** (`ia/Acercamiento.ts`): en una retirada solo cuenta lo que se acerca **ella**, no lo que se acerca el jugador. Presupuesto de
+  0,30 m con tolerancia de 0,001 m, para toda la retirada.
+- **B5** (`director/Visibilidad.podriaVerse`): antes de desaparecer pregunta si el jugador **podría** verla desde donde está, contando
+  puertas entreabiertas, la mirilla y la lente. En la duda, espera. Las excepciones son del guion y están escritas en su sitio.
+- **Quien habla** (CX-33): si una voz protegida está sonando, el teléfono espera; si algo corta una voz, avisa (`voz-cortada`).
+- **La mirilla** (CX-34): se siente mirada solo si su cuerpo cae dentro del círculo que se ve, no de la pantalla.
+- **`tono: 'rosa'`** y la lámpara **`veladora`**: papel viejo y una vela que tiembla. La luz no cambia la dificultad: ella es ciega.
+- **Pruebas:** `cuentas301.spec.ts` (6), `retirada.spec.ts` (5) y casos nuevos en `telefono401.spec.ts` y `mirilla.spec.ts`; unitarias en
+  `renglones.test.ts`, `retiradaSinSalida.test.ts` y `progresoYMemoria.test.ts`.
+
+### El edificio responde (M27, 2026-12-27)
+
+- **Golpear** (`interaccion/Golpear.ts` y `Superficie.ts`): un interactuable más, el último de la fila. Se ofrece cuando no hay nada que
+  usar enfrente, así que no hizo falta otra tecla. `superficieEnfrente` dice de qué está hecho lo que tengo delante; todo sale del
+  mapa. Es un ruido **del jugador** (`CONFIG.ruido.golpe`), con la percepción de siempre: la trae, no la distrae. El letrero solo
+  aparece donde golpear significa algo (`Recuerdos.esperaGolpe`).
+- **El coro** (`pisos/coro.ts`): cómo golpea cada quien y su bandera, una sola vez para los cuatro mapas. `VozDelMuro` (en cada piso),
+  `ElTubo` y `VanBajando` (solo en el 1) y `AlgoContesta` (cualquier muro) son recuerdos como los demás.
+- **Lo que cruza de un piso a otro:** `Progreso.pasoAlgunaVez(bandera)` pregunta también en los pisos ya dejados, que la partida guarda
+  desde antes. **No hubo que cambiar el guardado** (sigue en la v8). Una bandera que cruza no puede repetir nombre: `coro:…`.
+- **Quién va primero** (`mundo/recuerdos/Turno.ts`, CX-35): una sola pregunta para todo lo que suena por gusto, y se hace **en cada
+  fotograma**, no solo al empezar.
+- **¿Podría verse?** (`director/Visibilidad.ts`): `podriaVerse` mira en cada esquina de lo que tapa, no cada tantos centímetros.
+  `suCuerpoPodriaVerse` (CX-36) pregunta por su cuerpo como está. La retirada usa la segunda solo cuando la primera no alcanza.
+- **Sitios de paso** (`mundo/SitiosDePaso.ts`, B6): dónde no se queda ella por su cuenta. **Destino prohibido no es tránsito
+  prohibido:** `Nivel.dePaso.estorba` solo lo consulta quien elige dónde quedarse.
+- **Holgura** (`mundo/Holgura.ts`, B7): el punto de paso de cada celda y lo que cuesta cruzarla con muebles. Suma costo, nunca cierra.
+  Si un mueble se mueve (`Mueble.alMoverse`), se vuelve a calcular lo suyo.
+- **Muebles que se abren** (`mundo/PartesDeMueble.ts`): el catálogo de modelos dice qué piezas se mueven (`DefModelo.partes`) y el mapa,
+  qué dicen (`DefMueble.partes`). La colisión no cambia y no hay física: la hoja cede si uno la empuja.
+- **Colchones** (`mundo/Colchones.ts`): el forro del 202 y del archivo del 201 es geometría, unida en pocas mallas. Los huecos y el
+  ladrillo a la vista salen del mapa.
+- **Pruebas:** `coro.spec.ts`, `muebles.spec.ts`, `cuerpo.spec.ts` y casos nuevos en `retirada.spec.ts` y `cuentas301.spec.ts`;
+  unitarias en `coro.test.ts`, `holgura.test.ts` y `retiradaSinSalida.test.ts`.
+
+### Los últimos habitantes (M28, 2026-12-28)
+
+- **Ruido de mano** (`Ruido.mano`, CX-38): puertas, muebles, palancas y tramos avisan que el ruido lo hizo una mano. Investigando, ella
+  da una sola gracia por acercamiento: el primer toque a su lado la pone alerta y el segundo es la persona (`EstadoInvestigando`). Lo
+  que suena solo (radio, teléfono, citófono) no lleva mano y sigue siendo señuelo.
+- **El tubo pregunta en vivo** (`VanBajando`, CX-37): quién falta por bajar se calcula al momento, no al cargar el piso.
+- **Callar la radio** (`ia/estados/ApagarRadio.ts`): acercarse, escuchar, estirar la mano y quedarse oyendo. Es un tramo de investigar,
+  no un estado aparte: cualquier cosa que ya interrumpía a investigar lo interrumpe. El brazo (`ModeloEntidad`) llega por dos puntos
+  de paso para no cruzar la mesa.
+- **Piezas de mueble** (`PartesDeMueble.ts`): además de cajones y hojas, **ruedas** y **palancas**. `detrasDe` pide otra pieza abierta;
+  `despierta` hace alumbrar un momento lámparas muertas. Los letreros son del catálogo de modelos.
+- **Un interruptor puede servir** (`DefElectrico.prende`): apaga y prende esa lámpara.
+- **La puerta principal** (`ModeloPuertaPrincipal.ts`) es solo dibujo: colisión, tiempos y banderas siguen en `PuertaPrincipal.ts`.
+- **El último turno** (`recuerdos/UltimoTurno.ts`, datos en `pisos/piso1/turno.ts`): un recuerdo que también se usa con la mano. La
+  bandera se marca al terminar la firma; lo que se oye después se puede interrumpir sin perderla. Entregar el turno guarda la partida
+  (`puntosControl`). Los renglones `fijo` no dependen del orden en que ocurrieron las cosas (`Renglones.ts`).
+- **Sitios de paso** (B6): se miden donde ella de verdad se queda de pie (`Holgura.paso`), además del centro de la celda.
+- **Pruebas:** `porteriaM28.spec.ts`, `inquilinoM28.spec.ts` y un caso nuevo en `coro.spec.ts`.
+
+### El sonido del miedo (M29, 2026-12-29)
+
+- **El gesto** (`interaccion/Gesto.ts`, CX-39): cada pulsación lleva un número, y todos los ruidos que salgan de ella, el mismo
+  (`Ruido.mano`). Quien escucha de cerca cuenta gestos, no sonidos: la chispa del breaker suena y se percibe igual, pero no es otra mano.
+- **El interruptor lee la lámpara** (`ObjetosCuriosos.InterruptorViejo`, CX-40): no guarda si está prendida; lo mira al usarlo.
+- **El audio se recupera solo** (`audio/VigiaAudio.ts`): vigila el estado del contexto y que su reloj avance. Si el sistema lo corta,
+  reintenta; si no puede, una sola pausa con aviso y el siguiente toque lo reanuda. Reanuda el mismo contexto: no crea fuentes ni nodos.
+- **Registro técnico** (`nucleo/Diagnostico.ts`, `nucleo/Vigilancia.ts`): cortes de audio, pérdida de la tarjeta gráfica, errores y un
+  latido con lo último que pasaba. Distingue una página cerrada de una que se cortó de golpe. Vive en el equipo, no sale en la
+  telemetría y se lee en F8 → «Diagnóstico».
+- **Un cuerpo vivo** (`ia/CuerpoVivo.ts`): respiración, peso y paradas, encima de las posturas de `GestosEntidad.ts`. El pie que carga
+  está siempre en el piso y es la cadera la que sube y baja; con las manos en el piso, el codo cede para que no se despeguen. Solo dibujo: no mueve a la
+  criatura ni toca lo que oye. La retirada (B5) pregunta por ese cuerpo, el que de verdad se ve.
+- **Sonido:** recetas nuevas en `audio/sintesis/RecetasPasos.ts`, `RecetasPuertas.ts` y `RecetasEdificio.ts`. `AmbienteSonoro` tiene un
+  aire por tipo de cuarto y elige lo lejano según dónde suena. Un silencio del director y un descanso al azar suenan igual, así que el
+  silencio no anuncia nada. `audio/Goteras.ts` (`DefMapa.goteras`) deja una gotera en un sitio fijo. Nada de esto es ruido para ella.
+- **Las manos** (`creador/Manos.ts`): prototipo de F8. Se dibujan dentro de la escena, en su propia franja de profundidad (no atraviesan
+  las paredes), y escuchan lo que el juego ya hace; no lo cambian.
+- **La linterna** (`Linterna.ts`): la sombra cubre todo el cono (`shadow.focus`); antes dejaba escapar cuatro arcos de luz junto a los muros.
+- **Pruebas:** `vigilanciaM29.spec.ts`, `manosM29.spec.ts`, `sonidoM29.spec.ts` y dos casos nuevos en `porteriaM28.spec.ts`.
+
+### La última noche en Los Almendros (M30, 2026-12-29)
+
+- **Un audio perdido donde no se puede pausar queda pendiente** (`Vigilancia.pausaPendiente`, CX-41): se vuelve a mirar cuando el jugador
+  recupera el control. Si sigue perdido, una pausa; si ya volvió, nada. Dos miradas seguidas, porque el mismo gesto que cierra un
+  documento puede recuperarlo.
+- **El escondite del 402 está apagado hasta prenderlo en F8** (`Escondite.habilitado`, CX-42). No se guarda.
+- **La gotera calla también en los descansos del ambiente** (`AmbienteSonoro.descansando`, CX-44); su reloj sigue corriendo.
+- **Las manos** (solo F8): `creador/ModeloManos.ts` arma el modelo (media o el liviano, según la calidad) y `creador/Manos.ts` lo mueve.
+  - Escuchan lo que ya pasa (`ruido` con `mano`, `bandera`, `cerradura`, la linterna, la grabadora, los pasos y el aire) y no emiten nada.
+    El juego responde al pulsar, así que la mano llega en cuatro cuadros como mucho y su gesto sigue al sonido: **nada las espera**.
+  - Las mueven resortes en pasos de 1/240 s, para que se vean igual a 30 que a 144 cuadros. Con «movimiento de cabeza» apagado, un cuarto.
+  - Una sola izquierda a la vez, manda la última que hizo falta. Los documentos se leen a pantalla completa: ahí no hay manos.
+  - Apagarlas lo deshace todo (CX-43): cada encendido es un número, y una carga o una muestra de otro número se tira.
+  - `VITE_MANOS=1` las pone en el APK de medición. Ni la versión publicada ni el APK de referencia las llevan.
+- **Leer sobre el negro** (`HUD.fundir(…, seLee)`): el fundido tapaba los subtítulos, y toda la escena tras los créditos pasaba sin
+  texto. Ahora, con la pantalla ya a negro, pasan por encima. Lo pide solo el final.
+- **Solo mirar** (`data-solo-mirar` en la interfaz): mientras una escena solo deja mirar, se apartan el punto del centro y los botones
+  táctiles que no harían nada.
+- **Pruebas:** `correccionesM30.spec.ts`, `manosM30.spec.ts`, y comprobaciones nuevas en `piso1.spec.ts` y `derrumbe.test.ts`.
+
+### El instinto de supervivencia (M31, 2026-12-29)
+
+- **Una pulsación, un gesto** (CX-45): las manos recuerdan el último `mano` que animaron. Los dos ruidos de la palanca siguen saliendo, con
+  el mismo número; la mano se mueve con el primero. La cuenta solo sube, así que tampoco atienden un número menor: la chispa que llega cuando
+  ya se tocó otra cosa suena, pero no mueve la mano (M33).
+- **Soltar es preguntar, no esperar un aviso** (CX-46): `Manos.cerrojo` es la cerradura misma, y la retiene solo mientras `girando` sea
+  cierto. Además, una tarea en el programador la avisa cuando el juego lo cancela todo (morir, cargar, cambiar de piso, salir al menú).
+- **Perder la tarjeta gráfica** (`Vigilancia`): el aviso dice «Puse la pausa» solo si la puso. Donde no se puede, dice que se está
+  recuperando y la pausa queda pendiente, igual que con el audio (CX-41) pero con su propia cuenta.
+- **Parado, también va** (`EstadoInvestigando`, D-059): al terminar de escuchar elegía siempre un punto al azar, aunque acabara de oír algo y ya
+  tuviera el camino. Ahora solo lo elige si no va a otra parte (`Entidad.vaAOtraParte`; un camino a la celda donde ya está no cuenta, para que un
+  timbre no lo deje pegado). `inquilinoParado.spec.ts`.
+- **Medir con honestidad** (`herramientas/android/`, CX-47): `sondas.mjs` separa la pantalla inicial, del primer toque al primer cuadro
+  jugable, y la carga de las manos y su primer dibujo; una corrida sin el modelo que toca no vale, y `comparar` dice «NO CONCLUYE» en vez de
+  dar un número dudoso. Desde M33 cuenta los cuadros por modelo dibujado (si se mezclan, no vale), no redondea antes de exigir el 95 %, y solo
+  compara corridas terminadas, de la misma sesión y del mismo teléfono. Desde M34 revisa **cada apertura por separado antes de la mediana** (cuántas
+  son, sus tiempos, su temperatura y su aviso térmico: `juzgarApertura` y `juzgarCalor`) y solo acepta el orden del plan, A-B-B-A. Desde M35 no se
+  fía del resumen que trae cada archivo: **vuelve a juzgar** el recorrido, las manos y el total con las muestras. Mira las doce aperturas juntas (2 °C
+  como mucho entre todas) y exige en cada bloque la primera y dos más. Una prueba daña cada dato de los archivos: o la comparación deja de concluir, o ese
+  dato está en la lista de los que no cuentan.
+- **Solo en F8:**
+  - *La mano va con lo que mueve* (`Manos.seguir`): lee dónde está la hoja o el cajón y va con él mientras lo alcance. No lo empuja ni lo
+    espera: con las manos apagadas, la puerta gira igual.
+  - *La que llega sale de donde estaba la otra* (`Manos.relevar`), y la linterna se tuerce medio radián como mucho al girar rápido.
+  - *La botella* (`creador/Roce.ts`): suena ella (`origen: 'entorno'`), no yo. Dos cuentas, sin motor de física; se quita con el programador.
+- **Pruebas:** `correccionesM31.spec.ts`, `instintoM31.spec.ts`, `medicionAndroid.spec.ts`; lo común de las manos, en `ayudasManos.ts`; una tanda
+  inventada para probar cómo se juzga, en `tandaAndroid.ts`.

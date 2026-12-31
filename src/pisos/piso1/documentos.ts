@@ -4,8 +4,11 @@
 // El libro de minuta dice qué pasó con él; su nota, dónde están las llaves de la puerta.
 // BORRADOR (2026-10-14): estos textos los revisa el creador antes de publicarlos.
 import type { Documento } from '../../narrativa/TiposNarrativa';
+import { REGISTRO } from './turno';
 
 export const DOCUMENTOS: Record<string, Documento> = {
+  // El registro de las visitas (M28): lo que cuenta y lo que se sigue escribiendo está con su misión.
+  registro_visitas: REGISTRO,
   minuta_aurelio: {
     id: 'minuta_aurelio',
     titulo: 'Libro de minuta de la portería',

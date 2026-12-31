@@ -126,4 +126,10 @@ test('el menú lleva el nombre del estudio y Créditos separa la autoría de la 
   expect(lineas.autoria).toEqual(['Desarrollado por El Mundo de Manu', 'Creado y dirigido por Carlos Manuel Turizo Hernández']);
   expect(lineas.enTecnologia).toContain('Desarrollado con asistencia de IA (Claude, de Anthropic)');
   expect(lineas.antesDeTecnologia.join(' '), 'la IA no está en la autoría').not.toContain('IA');
+  // Lo que hicieron otros (M25): las voces y los modelos, con su licencia, y los textos completos al lado.
+  await expect(creditos).toContainText('Kokoro-82M, de hexgrad (Apache 2.0)');
+  await expect(creditos).toContainText('Poly Haven (CC0)');
+  const licencias = await page.request.get(new URL((await creditos.getByRole('link', { name: 'Licencias de terceros' }).getAttribute('href'))!, page.url()).href);
+  const texto = await licencias.text();
+  for (const aviso of ['Kokoro-82M', 'Version 2.0, January 2004', 'three.js authors', 'Drifty Co.']) expect(texto).toContain(aviso);
 });

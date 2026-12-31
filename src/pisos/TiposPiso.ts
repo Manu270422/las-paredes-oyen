@@ -13,7 +13,7 @@ import type { ContextoJuego } from '../nucleo/ContextoJuego';
 /** Un objeto que se recoge del piso (unas pilas, una llave): qué es, cómo se ve y qué pasa al tomarlo. */
 export interface DefObjetoRecogible {
   /** Su forma 3D (las que existen en interaccion/objetos/Modelos.ts). 'ninguno': se mira un mueble que ya está. */
-  readonly modelo: 'pilas' | 'llave';
+  readonly modelo: 'pilas' | 'llave' | 'casete';
   /** Lo que dice el indicador al mirarlo. */
   readonly texto: string;
   /** El subtítulo al tomarlo, y cuántos segundos se queda. */
@@ -31,7 +31,7 @@ export interface DefObjetoRecogible {
  */
 export interface DefExaminable {
   /** Su forma 3D (las que existen en interaccion/objetos/Modelos.ts). 'ninguno': se mira un mueble que ya está. */
-  readonly modelo: 'palo' | 'carrito' | 'dibujo' | 'sobres' | 'ninguno';
+  readonly modelo: 'palo' | 'carrito' | 'dibujo' | 'sobres' | 'manilla' | 'ninguno';
   /** Lo que dice el indicador al mirarlo ("Mirar el dibujo"). */
   readonly texto: string;
   /** Lo que pienso al examinarlo: una sola línea, corta (se queda según lo larga que sea). */
@@ -231,6 +231,11 @@ export interface PaquetePiso {
   readonly id: string;
   /** Cómo se llama el piso para el jugador ("Piso 4"). */
   readonly nombre: string;
+  /**
+   * El inglés de los textos del piso (documentos, guion, objetivos, lugares): texto español exacto → inglés. Lo
+   * común a todos los pisos y la interfaz están en src/i18n/catalogo/.
+   */
+  readonly ingles?: Readonly<Record<string, string>>;
   readonly mapa: DefMapa;
   readonly objetivos: readonly Objetivo[];
   readonly documentos: Readonly<Record<string, Documento>>;

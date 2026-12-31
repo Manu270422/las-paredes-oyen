@@ -6,12 +6,22 @@
 //   que cae. Al terminar la cinta (cinta:202) aparece la llave de servicio en el rincón de la sala.
 // - El final: con la llave, el botón del 1 lleva la cabina hacia abajo. Bajando, se detiene entre pisos con ella
 //   encima (cabinaDetenida.ts): quieto y sin aire. Si aguanto, el piso queda completado y la cabina sigue al Piso 1.
+// - Dos ecos en el pasillo (narrativa/Ecos.ts): una voz que me llama hacia el cuarto sordo, y Hernando cobrando.
 // Todo se basa en banderas, así funciona igual al cargar partida.
 import type { AccionesGuion } from '../../narrativa/AccionesGuion';
 import { reproducirCinta } from '../../narrativa/Cinta';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { GuionPiso } from '../TiposPiso';
+import { Ecos, type Eco } from '../../narrativa/Ecos';
 import { CabinaDetenida } from './cabinaDetenida';
+
+/** Lo que repiten las paredes de este piso (una vez cada cosa). */
+const ECOS: readonly Eco[] = [
+  // Me quiere adentro del cuarto donde no se oye nada. Solo si todavía no lo conozco.
+  { id: 'mijo', habitacion: 'pasillo', tras: 14, si: (c) => !c.progreso.tiene(SORDO_VISTO), texto: 'Una voz de mujer, detrás de la puerta: «Mijo, venga. Aquí no se oye nada.»', punto: { x: 14.5, y: 11.5 } },
+  // Hernando cobrando, como cuando el edificio estaba vivo.
+  { id: 'cobro', habitacion: 'pasillo', tras: 8, si: (c) => c.progreso.tiene(CINTA_202), texto: 'La voz de Hernando, dentro del muro: «Doña Rosalba. Es por lo de este mes.»', punto: { x: 21.5, y: 9.4 } },
+];
 
 /** Terminó de sonar la cinta del cuarto sordo: con ella aparece la llave de servicio. */
 export const CINTA_202 = 'cinta:202';
@@ -32,6 +42,8 @@ export class GuionPiso2 implements GuionPiso {
     this.acciones.completarPiso();
   });
 
+  private readonly ecos = new Ecos(ECOS);
+
   constructor(private readonly acciones: AccionesGuion) {}
 
   conectar(ctx: ContextoJuego): void {
@@ -48,6 +60,7 @@ export class GuionPiso2 implements GuionPiso {
   }
 
   reiniciar(ctx: ContextoJuego): void {
+    this.ecos.reiniciar();
     this.cabina.reiniciar();
     // Medir guarda antes de que suene la cinta: si cargo ahí, la cinta ya "sonó" (y la llave ya está en el rincón).
     if (ctx.progreso.tiene('medido:202') && !ctx.progreso.tiene(CINTA_202)) ctx.progreso.marcarSilencioso(CINTA_202);
@@ -55,6 +68,7 @@ export class GuionPiso2 implements GuionPiso {
 
   actualizar(dt: number, ctx: ContextoJuego): void {
     this.cabina.actualizar(dt, ctx);
+    if (!ctx.progreso.tiene(FINAL_PISO_2)) this.ecos.actualizar(dt, ctx);
     const j = ctx.jugador.posicion;
     if (ctx.progreso.tiene(SORDO_VISTO) || !ctx.nivel.acolchadoEn(j.x, j.z)) return;
     ctx.progreso.marcarSilencioso(SORDO_VISTO);

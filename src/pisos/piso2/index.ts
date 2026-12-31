@@ -4,7 +4,9 @@
 // escondió entre los colchones del 202. Ella ya está despierta al llegar ('llego:piso2' se marca en silencio).
 import { PARADA_AL_1 } from '../paradasAscensor';
 import type { PaquetePiso } from '../TiposPiso';
+import { INGLES_PISO_2 } from './ingles';
 import { DOCUMENTOS } from './documentos';
+import { EXAMINABLES } from './examinables';
 import { CINTA_202, FINAL_PISO_2, GuionPiso2 } from './guion';
 import { MAPA_PISO_2 } from './mapa';
 import { TRANSCRIPCIONES } from './transcripciones';
@@ -12,6 +14,7 @@ import { TRANSCRIPCIONES } from './transcripciones';
 export const PISO_2: PaquetePiso = {
   id: 'piso2',
   nombre: 'Piso 2',
+  ingles: INGLES_PISO_2,
   mapa: MAPA_PISO_2,
   // 'llegar' se cumple en silencio al llegar, así que el primero que se lee es 'averiguar'. La X del 202 no deja
   // grabar antes de leer el libro (y dice qué falta). La llave aparece al terminar la cinta del cuarto sordo.
@@ -23,6 +26,7 @@ export const PISO_2: PaquetePiso = {
     { id: 'bajar', texto: 'Baja al Piso 1 en el ascensor: el botón del 1 pide la llave de servicio', bandera: FINAL_PISO_2 },
   ],
   documentos: DOCUMENTOS,
+  examinables: EXAMINABLES,
   transcripciones: TRANSCRIPCIONES,
   // Como en el 3, ella ya está despierta y el director trabaja desde que llego. La imitación completa llega al
   // grabar el cuarto sordo: ahí se oye que aprendió también la voz de Hernando.

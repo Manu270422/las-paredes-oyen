@@ -2,7 +2,7 @@
 // La identidad visual que busco: un edificio residencial colombiano de los
 // años 60-70, abandonado. Zócalo verde institucional, papel de colgar
 // amarillento, piso de granito pulido, parqué gastado, techos con goteras.
-import type { Pixel, RecetaTextura } from './GeneradorTexturas';
+import type { Pixel, RecetaTextura } from './CalculoTexturas';
 import type { Ruido2D } from '../../utilidades/Ruido';
 
 export type IdTextura =

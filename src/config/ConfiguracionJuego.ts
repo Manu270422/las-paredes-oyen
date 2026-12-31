@@ -48,6 +48,13 @@ export const CONFIG = {
     /** Soltar el aire tras aguantar mucho: se oye, pero mucho menos que un jadeo. */
     exhalacionHonda: 0.14,
     senuelo: 0.85,
+    /**
+     * Golpear lo que tengo enfrente (M27), según lo que conteste. Un muro suena como caminar sin cuidado (0.38); un tubo de
+     * hierro lleva el golpe más lejos; un colchón se lo traga. Agachado, la mitad.
+     */
+    golpe: { muro: 0.4, hueco: 0.48, azulejo: 0.42, blando: 0.1, madera: 0.44, metal: 0.6 },
+    /** Un cajón o la hoja de un ropero (M27): algo menos que una puerta. Agachado, como una puerta despacio. */
+    mueble: { abre: 0.34, cierra: 0.32, trabado: 0.26, lento: 0.1 },
   },
 
   // --- Criatura ---

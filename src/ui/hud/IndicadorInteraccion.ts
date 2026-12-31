@@ -21,12 +21,13 @@ export class IndicadorInteraccion {
     this.elemento.append(this.glifo, this.texto);
   }
 
-  actualizar(texto: string | null, modo: ModoEntrada): void {
-    const clave = `${texto}|${modo}`;
+  actualizar(texto: string | null, modo: ModoEntrada, discreto = false): void {
+    const clave = `${texto}|${modo}|${discreto}`;
     if (clave === this.ultimo) return;
     this.ultimo = clave;
     const visible = texto !== null;
-    this.mira.classList.toggle('mira--activa', visible);
+    this.mira.classList.toggle('mira--activa', visible && !discreto);
+    this.elemento.classList.toggle('interaccion--discreta', discreto);
     this.elemento.classList.toggle('interaccion--visible', visible);
     if (visible) {
       this.glifo.textContent = glifo(modo, 'interactuar');

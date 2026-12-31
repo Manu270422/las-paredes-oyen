@@ -9,16 +9,20 @@
 // de ese lado, como una puerta de edificio. Al abrir, gira DENTRO del túnel y
 // termina pegada a la jamba, sin sobresalir. Antes la bisagra estaba a mitad
 // del túnel y la hoja abierta sobresalía 28 cm hacia el cuarto, en el aire.
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
+import { BoxGeometry, type BufferGeometry, Color, CylinderGeometry, Group, Mesh, MeshStandardMaterial, type Object3D, Vector3 } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import type { CajaColision } from './Colisiones';
 import type { DefPuerta } from './datos/TiposMapa';
 import { amortiguar } from '../utilidades/Matematicas';
+import { geometriaHoja } from './HojaPuerta';
+import { pintada, unir } from './Sanitarios';
 
 export type FormaMovimiento = 'lento' | 'normal' | 'golpe';
 
 /** Exactamente 90°: la hoja abierta queda paralela a la jamba (con más ángulo se clavaba en el muro). */
 const ANGULO_ABIERTA = Math.PI / 2;
+/** Desde aquí la hoja deja libre casi todo el vano (rad). */
+const DESPEJADA = 1.1;
 const GROSOR_HOJA = 0.045;
 /** Distancia del plano de la hoja al borde de la celda. Con menos, un rayo podría caer en la celda vecina. */
 const MARGEN_BORDE = 0.03;
@@ -27,6 +31,22 @@ const DESPLAZAMIENTO = GROSOR_HOJA / 2 + 0.001;
 /** Cuánto sobresale la caja de colisión del plano de la hoja hacia el túnel. */
 const GROSOR_COLISION = 0.04;
 const VELOCIDAD: Record<FormaMovimiento, number> = { lento: 1.4, normal: 5, golpe: 14 };
+
+/** Al cerrarse, la hoja apunta un poco más allá del marco: llega con impulso y engancha, en vez de arrastrarse hasta él. */
+const IMPULSO_CIERRE = 0.15;
+
+const LATON = new Color(0x8a7a5a);
+
+/** Las tres bisagras de una hoja, juntas en una geometría (M18: eran seis llamadas de dibujo por puerta). */
+function geometriaBisagras(ancho: number, alto: number): BufferGeometry {
+  const piezas: BufferGeometry[] = [];
+  for (const altura of [0.22, alto / 2, alto - 0.22]) {
+    const y = altura - alto / 2;
+    piezas.push(new BoxGeometry(0.05, 0.1, GROSOR_HOJA + 0.004).translate(-ancho / 2 + 0.02, y, 0));
+    piezas.push(new CylinderGeometry(0.016, 0.016, 0.1, 10).translate(-ancho / 2, y, 0));
+  }
+  return unir(piezas.map((g) => pintada(g, LATON)));
+}
 
 export class Puerta {
   readonly id: string;
@@ -44,6 +64,7 @@ export class Puerta {
   private angulo = 0;
   private objetivo = 0;
   private rapidez = VELOCIDAD.normal;
+  private cerrandose = false;
   private readonly sentido: number;
   private readonly altoHoja: number;
   private readonly rotacionBase: number;
@@ -54,7 +75,8 @@ export class Puerta {
   private readonly planoHoja: number;
   private readonly estadoInicial: { abierta: boolean; llave: string | null };
 
-  constructor(def: DefPuerta, pasoEnZ: boolean, madera: MeshStandardMaterial) {
+  /** @param herraje el metal de la perilla y las bisagras (con color por vértice), compartido por todas las puertas. */
+  constructor(def: DefPuerta, pasoEnZ: boolean, madera: MeshStandardMaterial, herraje = new MeshStandardMaterial({ vertexColors: true })) {
     const C = CONFIG.celda;
     this.id = def.id;
     this.gx = def.x;
@@ -72,7 +94,7 @@ export class Puerta {
 
     // Mi hoja de madera, con el origen en la bisagra (por eso la desplazo medio ancho). El
     // desplazamiento en el grosor la deja separada de la jamba cuando está abierta.
-    this.hoja = new Mesh(new BoxGeometry(ancho, alto, GROSOR_HOJA), madera);
+    this.hoja = new Mesh(geometriaHoja(ancho, alto, GROSOR_HOJA), madera);
     this.hoja.castShadow = true;
     this.hoja.receiveShadow = true;
     this.hoja.position.set(ancho / 2, alto / 2, this.sentido * DESPLAZAMIENTO);
@@ -81,24 +103,16 @@ export class Puerta {
     // está en -ancho / 2 y el borde libre en +ancho / 2.
     // La perilla metálica a ambos lados, a 9 cm del borde libre. (Antes estaba a ancho - 9 cm del
     // centro: 37 cm FUERA de la hoja, flotando en el aire cuando la puerta estaba abierta.)
-    const metal = new MeshStandardMaterial({ color: 0x8a7a5a, metalness: 0.8, roughness: 0.35 });
-    const perilla = new Mesh(new CylinderGeometry(0.03, 0.03, 0.14, 12), metal);
+    const geoPerilla = new CylinderGeometry(0.03, 0.03, 0.14, 12);
+    pintada(geoPerilla, LATON);
+    const perilla = new Mesh(geoPerilla, herraje);
     perilla.rotation.x = Math.PI / 2;
     perilla.position.set(ancho / 2 - 0.09, 1.0 - alto / 2, 0);
     this.hoja.add(perilla);
 
     // Tres bisagras en el borde de la bisagra: una placa que abraza el canto (se ve por las dos
     // caras) y el nudillo cilíndrico. Sin ellas la hoja no se leía unida al marco.
-    const placa = new BoxGeometry(0.05, 0.1, GROSOR_HOJA + 0.004);
-    const nudillo = new CylinderGeometry(0.016, 0.016, 0.1, 10);
-    for (const altura of [0.22, alto / 2, alto - 0.22]) {
-      const y = altura - alto / 2;
-      const chapa = new Mesh(placa, metal);
-      chapa.position.set(-ancho / 2 + 0.02, y, 0);
-      const eje = new Mesh(nudillo, metal);
-      eje.position.set(-ancho / 2, y, 0);
-      this.hoja.add(chapa, eje);
-    }
+    this.hoja.add(new Mesh(geometriaBisagras(ancho, alto), herraje));
 
     this.pivote.add(this.hoja);
 
@@ -124,29 +138,49 @@ export class Puerta {
     return this.angulo > 0.5;
   }
 
+  /** Cerrada del todo: ni una rendija por donde se vea lo de atrás. */
+  get hermetica(): boolean {
+    return this.angulo < 0.002 && this.objetivo < 0.002;
+  }
+
   get cerradaConLlave(): boolean {
     return this.llave !== null;
   }
 
+  /** ¿Ya se puede pasar sin llevarse la hoja por delante? */
+  get despejada(): boolean {
+    return this.angulo > DESPEJADA;
+  }
+
+  /** La hoja va camino de abrirse. */
+  get abriendose(): boolean {
+    return this.objetivo > this.angulo + 0.02;
+  }
+
   get enMovimiento(): boolean {
-    return Math.abs(this.objetivo - this.angulo) > 0.02;
+    return this.cerrandose || Math.abs(this.objetivo - this.angulo) > 0.02;
   }
 
   abrir(forma: FormaMovimiento = 'normal'): void {
     if (this.llave) return;
     this.objetivo = ANGULO_ABIERTA;
+    this.cerrandose = false;
     this.rapidez = VELOCIDAD[forma];
   }
 
-  cerrar(forma: FormaMovimiento = 'normal'): void {
+  /** Devuelvo cuántos segundos faltan para que la hoja toque el marco: ahí es donde suena. */
+  cerrar(forma: FormaMovimiento = 'normal'): number {
     this.objetivo = 0;
+    this.cerrandose = this.angulo > 0;
     this.rapidez = VELOCIDAD[forma];
+    return Math.log((this.angulo + IMPULSO_CIERRE) / IMPULSO_CIERRE) / this.rapidez;
   }
 
   /** Abro o cierro de golpe sin animación (lo usa el director cuando nadie mira). */
   fijarInstantaneo(abierta: boolean, fraccion = 1): void {
     this.angulo = abierta ? ANGULO_ABIERTA * fraccion : 0;
     this.objetivo = this.angulo;
+    this.cerrandose = false;
     this.aplicarRotacion();
   }
 
@@ -166,7 +200,10 @@ export class Puerta {
 
   actualizar(dt: number): void {
     if (!this.enMovimiento) return;
-    this.angulo = amortiguar(this.angulo, this.objetivo, this.rapidez, dt);
+    if (this.cerrandose) {
+      this.angulo = Math.max(0, amortiguar(this.angulo, -IMPULSO_CIERRE, this.rapidez, dt));
+      this.cerrandose = this.angulo > 0;
+    } else this.angulo = amortiguar(this.angulo, this.objetivo, this.rapidez, dt);
     if (Math.abs(this.objetivo - this.angulo) < 0.005) this.angulo = this.objetivo;
     this.aplicarRotacion();
   }

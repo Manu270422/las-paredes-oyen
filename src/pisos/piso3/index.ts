@@ -7,6 +7,7 @@
 // caminando al Piso 2. El ascensor sube al 4 desde el principio; al 2, solo después de haber bajado por la escalera.
 import { PARADA_AL_1_DESDE_ARRIBA, PARADA_AL_2 } from '../paradasAscensor';
 import type { PaquetePiso } from '../TiposPiso';
+import { INGLES_PISO_3 } from './ingles';
 import { DOCUMENTOS } from './documentos';
 import { EXAMINABLES } from './examinables';
 import { BAJAR_AL_2, CINTA_302, GuionPiso3, LIBRETA_COMPLETA, PISO_AVERIGUADO, REJA_ABAJO } from './guion';
@@ -16,6 +17,7 @@ import { MAPA_PISO_3 } from './mapa';
 export const PISO_3: PaquetePiso = {
   id: 'piso3',
   nombre: 'Piso 3',
+  ingles: INGLES_PISO_3,
   mapa: MAPA_PISO_3,
   // 'llegar' se cumple en silencio al llegar (banderasAlLlegar), así que su texto no se ve nunca: el primero que
   // se lee es 'averiguar'. Lo cumple el guion con la carta del 301 (el primer apartamento desde la escalera) o con

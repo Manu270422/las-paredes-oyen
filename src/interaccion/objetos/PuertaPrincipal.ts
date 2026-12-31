@@ -9,14 +9,20 @@
 // Cada cerradura abierta queda en una bandera ("cerradura:1", ":2", ":3"); al cargar, la puerta queda como diga el
 // progreso. Morir sin un punto de control en medio las vuelve a cerrar (sus banderas no alcanzaron a guardarse).
 // Abiertas las tres, se marca la bandera de salida del paquete: lo que pasa después (salir) es del guion del piso.
+// Abiertas las tres, las hojas quedan entreabiertas; el guion las abre del todo (`abrirDelTodo`) cuando se puede
+// salir: hasta entonces la puerta tapa el paso al portal que tiene detrás (C4: ahí empieza la calle).
 // Del paquete solo sé qué llave pide la última (`objeto`) y qué bandera marco al final (`bandera`).
-import { BoxGeometry, Group, Mesh, MeshStandardMaterial, type Object3D } from 'three';
+import { Group, type Object3D } from 'three';
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { IdSonido } from '../../audio/TiposAudio';
+import type { CajaColision } from '../../mundo/Colisiones';
+import type { Rejilla } from '../../mundo/Rejilla';
 import type { DefInteractuable } from '../../mundo/datos/TiposMapa';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
+import type { BibliotecaMateriales } from '../../render/Materiales';
 import { GRADOS } from '../../utilidades/Matematicas';
 import { crearZonaToque, vincular, type Interactuable } from '../Interactuable';
+import { construirPuertaPrincipal } from './ModeloPuertaPrincipal';
 
 /** Una cerradura: lo que dice el indicador, lo que se lee y suena al empezar y al ceder, lo que dura y su ruido. */
 interface Cerradura {
@@ -76,6 +82,10 @@ export const banderaCerradura = (i: number): string => `cerradura:${i}`;
 
 /** Medidas de la puerta, en metros. */
 const PUERTA = { hoja: 0.78, alto: 2.25, grosor: 0.06 } as const;
+/** Lo que mide la puerta entera (las dos hojas): el marco de la entrada se arma alrededor (mundo/Exterior.ts). */
+export const MEDIDAS_PUERTA_PRINCIPAL = { ancho: PUERTA.hoja * 2, alto: PUERTA.alto } as const;
+/** Cuánto giran las hojas (rad): entreabiertas al ceder la tercera y abiertas del todo para salir. */
+const GIRO = { entreabierta: 0.5, delTodo: 1.45, porSegundo: 1.1 } as const;
 
 export class PuertaPrincipal implements Interactuable {
   readonly id: string;
@@ -83,52 +93,76 @@ export class PuertaPrincipal implements Interactuable {
   private readonly llave: string | null;
   private readonly bandera: string;
   private readonly cadena: Object3D;
+  /** La misma cadena, ya en el piso. */
+  private readonly caida: Object3D;
   private readonly cerrojo: Object3D;
-  private readonly hojas: [Object3D, Object3D];
+  /** La llave en su chapa: se queda ahí cuando da la vuelta. */
+  private readonly puesta: Object3D;
+  private readonly hojas: readonly [Object3D, Object3D];
   /** Cuántas abrí (0 a 3). */
   private abiertas = 0;
   /** El momento de la cerradura que estoy abriendo: segundos que le quedan (≤ 0: ninguno). */
   private momento = 0;
   /** Dónde estaba yo al empezarla (si me alejo, la suelto). */
   private desde = { x: 0, z: 0 };
+  /** Abierta del todo (se puede pasar). */
+  private delTodo = false;
+  /** El giro actual de las hojas (rad). */
+  private giro = 0;
+  /** Lo que tapa mientras no esté abierta del todo: el hueco que deja entre las jambas. */
+  private readonly caja: CajaColision;
+  /** Hacia atrás de la puerta (el lado de afuera), en el piso. */
+  private readonly atras: { x: number; z: number };
 
-  constructor(def: DefInteractuable) {
+  constructor(def: DefInteractuable, materiales: BibliotecaMateriales | null = null) {
     this.id = def.id;
     this.llave = def.objeto ?? null;
     this.bandera = def.bandera ?? `abierta:${def.id}`;
-    const madera = new MeshStandardMaterial({ color: 0x4a3322, roughness: 0.8 });
-    const vidrio = new MeshStandardMaterial({ color: 0x8c9aa4, roughness: 0.25, metalness: 0.1, emissive: 0x1a2430, emissiveIntensity: 0.6 });
-    const hierro = new MeshStandardMaterial({ color: 0x3a3b3d, roughness: 0.5, metalness: 0.6 });
-    const caja = (ancho: number, alto: number, fondo: number, material: MeshStandardMaterial, x: number, y: number, z: number, padre: Object3D): Mesh => {
-      const m = new Mesh(new BoxGeometry(ancho, alto, fondo), material);
-      m.position.set(x, y, z);
-      padre.add(m);
-      return m;
-    };
-    // Cada hoja gira sobre su bisagra (en el borde de afuera): se abre hacia el vestíbulo.
-    const hoja = (lado: number): Object3D => {
-      const bisagra = new Group();
-      bisagra.position.set(lado * PUERTA.hoja, 0, PUERTA.grosor / 2);
-      caja(PUERTA.hoja - 0.01, PUERTA.alto, PUERTA.grosor, madera, -lado * (PUERTA.hoja / 2), PUERTA.alto / 2, 0, bisagra);
-      caja(PUERTA.hoja * 0.6, PUERTA.alto * 0.42, 0.012, vidrio, -lado * (PUERTA.hoja / 2), PUERTA.alto * 0.68, PUERTA.grosor / 2 + 0.002, bisagra);
-      this.objeto.add(bisagra);
-      return bisagra;
-    };
-    this.hojas = [hoja(-1), hoja(1)];
-    // Las cerraduras, en el centro: la cadena cruzada arriba, el cerrojo en el medio y la chapa de la llave abajo.
-    this.cadena = new Group();
-    caja(0.42, 0.02, 0.02, hierro, 0, 1.55, PUERTA.grosor + 0.02, this.cadena).rotation.z = 0.25;
-    this.objeto.add(this.cadena);
-    this.cerrojo = new Group();
-    caja(0.22, 0.05, 0.03, hierro, 0, 1.15, PUERTA.grosor + 0.02, this.cerrojo);
-    this.objeto.add(this.cerrojo);
-    caja(0.08, 0.16, 0.02, hierro, 0.1, 0.98, PUERTA.grosor + 0.015, this.objeto);
+    const { hojas, cadena, caida, cerrojo, llave } = construirPuertaPrincipal(PUERTA, materiales);
+    [this.hojas, this.cadena, this.caida, this.cerrojo, this.puesta] = [hojas, cadena, caida, cerrojo, llave];
+    this.objeto.add(...hojas, cadena, caida);
     const zona = crearZonaToque(0.4);
     zona.position.set(0, 1.2, PUERTA.grosor + 0.1);
     this.objeto.add(zona);
     this.objeto.position.set(def.x * CONFIG.celda, 0, def.y * CONFIG.celda);
     this.objeto.rotation.y = (def.rot ?? 0) * GRADOS;
     vincular(this.objeto, this);
+    this.posar();
+    const r = (def.rot ?? 0) * GRADOS;
+    this.atras = { x: -Math.sin(r), z: -Math.cos(r) };
+    const p = this.objeto.position;
+    const [cx, cz] = [p.x + this.atras.x * 0.15, p.z + this.atras.z * 0.15];
+    const hx = Math.abs(Math.cos(r)) * PUERTA.hoja + Math.abs(Math.sin(r)) * 0.15;
+    const hz = Math.abs(Math.sin(r)) * PUERTA.hoja + Math.abs(Math.cos(r)) * 0.15;
+    this.caja = { minX: cx - hx, maxX: cx + hx, minZ: cz - hz, maxZ: cz + hz };
+  }
+
+  /** ¿Se puede pasar? (Abierta del todo.) */
+  get pasable(): boolean {
+    return this.delTodo;
+  }
+
+  /** Abro las hojas del todo para salir (lo pide el guion). Solo con las tres cerraduras abiertas. */
+  abrirDelTodo(): void {
+    if (this.abiertas >= CERRADURAS.length) this.delTodo = true;
+  }
+
+  /** Lo que tapa (null si ya se puede pasar). */
+  cajaColision(): CajaColision | null {
+    return this.delTodo ? null : this.caja;
+  }
+
+  /** Las celdas que tengo detrás (el portal): mientras no me abra del todo, para la vista y el sonido las tapo. */
+  celdasDetras(rejilla: Rejilla): Array<{ gx: number; gy: number }> {
+    const p = this.objeto.position;
+    const lado = { x: -this.atras.z, z: this.atras.x };
+    const celdas = new Map<string, { gx: number; gy: number }>();
+    for (const t of [-0.45, 0, 0.45]) {
+      const gx = rejilla.aCelda(p.x + this.atras.x * 0.4 + lado.x * t);
+      const gy = rejilla.aCelda(p.z + this.atras.z * 0.4 + lado.z * t);
+      celdas.set(`${gx},${gy}`, { gx, gy });
+    }
+    return [...celdas.values()];
   }
 
   /** Mientras dura el momento de una cerradura, o ya abierta del todo, no respondo. */
@@ -173,6 +207,7 @@ export class PuertaPrincipal implements Interactuable {
 
   /** Cada fotograma: si estoy en el momento de una cerradura, la suelto si me alejé o, cuando cede, queda abierta. */
   actualizar(dt: number, ctx: ContextoJuego): void {
+    this.moverHojas(dt);
     if (this.momento <= 0) return;
     const c = CERRADURAS[this.abiertas];
     const j = ctx.jugador.posicion;
@@ -211,6 +246,7 @@ export class PuertaPrincipal implements Interactuable {
   restablecer(ctx: ContextoJuego): void {
     this.momento = 0;
     this.abiertas = 0;
+    this.delTodo = false;
     while (this.abiertas < CERRADURAS.length && ctx.progreso.tiene(banderaCerradura(this.abiertas + 1))) this.abiertas++;
     this.posar();
   }
@@ -226,10 +262,30 @@ export class PuertaPrincipal implements Interactuable {
   /** Cada pieza donde va según las cerraduras abiertas: la cadena en el piso, el cerrojo corrido, las hojas abiertas. */
   private posar(): void {
     this.cadena.visible = this.abiertas < 1;
+    this.caida.visible = this.abiertas >= 1;
+    this.puesta.visible = this.abiertas >= CERRADURAS.length;
     this.cerrojo.position.x = this.abiertas >= 2 ? 0.2 : 0;
-    const abierta = this.abiertas >= CERRADURAS.length ? 0.5 : 0;
+    this.giro = this.giroBuscado();
+    this.girarHojas();
+  }
+
+  private giroBuscado(): number {
+    if (this.delTodo) return GIRO.delTodo;
+    return this.abiertas >= CERRADURAS.length ? GIRO.entreabierta : 0;
+  }
+
+  /** Las hojas van hacia donde deben, sin saltos (abrirse del todo tarda casi un segundo). */
+  private moverHojas(dt: number): void {
+    const buscado = this.giroBuscado();
+    if (this.giro === buscado) return;
+    const paso = GIRO.porSegundo * dt;
+    this.giro = Math.abs(buscado - this.giro) <= paso ? buscado : this.giro + Math.sign(buscado - this.giro) * paso;
+    this.girarHojas();
+  }
+
+  private girarHojas(): void {
     // La de la izquierda gira hacia un lado y la de la derecha hacia el otro: las dos hacia el vestíbulo.
-    this.hojas[0].rotation.y = -abierta;
-    this.hojas[1].rotation.y = abierta;
+    this.hojas[0].rotation.y = -this.giro;
+    this.hojas[1].rotation.y = this.giro;
   }
 }

@@ -1,6 +1,8 @@
 // Aquí está el menú de pausa: muestra el objetivo actual (para quien
 // retoma la partida después de un rato) y las opciones.
 import { crearBoton } from '../componentes/Boton';
+import { crearSelector } from '../componentes/Selector';
+import { IDIOMAS, NOMBRE_IDIOMA, type Idioma } from '../../i18n/Idioma';
 import type { PuenteTelemetria } from '../PuenteTelemetria';
 import { Pantalla } from './Pantalla';
 
@@ -15,12 +17,16 @@ export interface AccionesPausa {
   salirAlMenu(): void;
   /** Para los probadores: exportar el registro desde aquí, sin buscar en Ajustes ni esperar un final. */
   telemetria: PuenteTelemetria;
+  /** El idioma, que se cambia aquí mismo sin salir de la partida: la interfaz y lo que se diga después cambian al instante. */
+  idioma(): Idioma;
+  cambiarIdioma(idioma: Idioma): void;
 }
 
 export class MenuPausa extends Pantalla {
   private readonly objetivo: HTMLDivElement;
   private readonly reiniciar: HTMLButtonElement;
   private readonly exportar: HTMLButtonElement;
+  private readonly idioma: HTMLDivElement;
 
   constructor(private readonly acciones: AccionesPausa) {
     super('pausa');
@@ -31,6 +37,9 @@ export class MenuPausa extends Pantalla {
     this.objetivo = document.createElement('div');
     this.objetivo.className = 'pausa__objetivo';
     izquierda.appendChild(this.objetivo);
+    this.idioma = document.createElement('div');
+    this.idioma.className = 'pausa__idioma';
+    izquierda.appendChild(this.idioma);
     const opciones = document.createElement('nav');
     opciones.className = 'pausa__opciones';
     opciones.append(
@@ -55,5 +64,14 @@ export class MenuPausa extends Pantalla {
     this.reiniciar.textContent = this.acciones.reinicioDesdeCero() ? 'Empezar de nuevo' : 'Volver al último punto de control';
     this.exportar.hidden = !this.acciones.telemetria.activa();
     this.exportar.textContent = 'Exportar registro de la prueba';
+    // El selector de idioma se rehace al mostrarse, con el idioma actual marcado.
+    this.idioma.replaceChildren(
+      crearSelector<Idioma>({
+        etiqueta: 'Idioma',
+        opciones: IDIOMAS.map((i) => ({ valor: i, texto: NOMBRE_IDIOMA[i] })),
+        valor: this.acciones.idioma(),
+        alCambiar: (i) => this.acciones.cambiarIdioma(i),
+      }),
+    );
   }
 }

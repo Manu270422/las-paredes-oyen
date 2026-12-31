@@ -198,6 +198,8 @@ test('el pozo no es refugio: si ella caza, baja por mi tramo hasta el descanso y
       masHonda = Math.min(masHonda, ctx.entidad.posicion.y);
       await P.esperarReal(30);
     }
+    // El último paso, el que me alcanza, cae después de la última mirada.
+    masHonda = Math.min(masHonda, ctx.entidad.posicion.y);
     return { estado: J.estado, piso: ctx.piso.id, masHonda };
   });
   expect(r.estado, 'me alcanzó en el descanso').toBe('muerte');

@@ -18,7 +18,7 @@ import {
   REJA_ABAJO,
   REJA_SOLA,
 } from '../../src/pisos/piso3/guion';
-import { crearContextoFalso } from './contextoFalso';
+import { crearContextoFalso, directorFalso } from './contextoFalso';
 
 function armar(leidos: readonly string[] = [], otras: readonly string[] = []) {
   const falso = crearContextoFalso();
@@ -49,6 +49,7 @@ function armar(leidos: readonly string[] = [], otras: readonly string[] = []) {
     buscarPuntoSalida: () => null,
     manifestar(x: number, z: number) {
       this.donde = { x, z };
+      return true;
     },
     cambiarEstado(e: string) {
       this.estado = e;
@@ -61,16 +62,18 @@ function armar(leidos: readonly string[] = [], otras: readonly string[] = []) {
     progreso,
     memoria,
     entidad,
-    jugador: { posicion: { x: 14.5 * 1.3, y: 0, z: 10.5 * 1.3 }, yaw: 0 },
+    jugador: { posicion: { x: 14.5 * 1.3, y: 0, z: 10.5 * 1.3 }, yaw: 0, sumarEstres: () => undefined },
     programador: {
       ahora: 0,
       despues: (_t: number, f: () => void) => agendado.push(f),
       secuencia: (lista: Array<[number, () => void]>) => lista.forEach(([, f]) => agendado.push(f)),
     },
-    director: { bloquear: () => undefined, activo: true },
+    director: directorFalso(),
     linterna: { forzarApagada: () => undefined },
-    grabadora: { captura: { lineas: () => [] } },
+    grabadora: { midiendo: null, captura: { lineas: () => [] } },
     nivel: {
+      ocupado: false,
+      enEscena: () => false,
       lamparas: [emergencia],
       aplicarLuzDe: (b: string) => {
         luces.push(b);

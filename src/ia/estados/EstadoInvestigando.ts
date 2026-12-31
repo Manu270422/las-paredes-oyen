@@ -10,6 +10,8 @@
 // - Si contiene la respiración y no se mueve, me voy (me hundo en la pared).
 // - Si hace el menor ruido (respirar agitado, jadear), lo cazo.
 // - Si se mueve cerca de mí, lo siento aunque no haga ruido: la excepción.
+// - Si toca algo a su lado (una puerta, un cajón), no me voy a ninguna parte: el ruido es donde está él. La primera vez giro
+//   la cabeza; la segunda ya sé que ahí hay alguien (M28: agitar un cajón trabado renovaba la gracia para siempre).
 // Es el momento que quiero que recuerde: "estaba a dos metros, respirando".
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
@@ -17,9 +19,12 @@ import type { Ruido } from '../../nucleo/Eventos';
 import type { Entidad } from '../Entidad';
 import type { EstadoIA } from '../TiposIA';
 import { aleatorio } from '../../utilidades/Matematicas';
+import { ApagarRadio } from './ApagarRadio';
 
 /** A esta distancia de un jugador quieto dejo de caminar y escucho (igual en todas las dificultades). */
 export const RADIO_ENCUENTRO = 2.6;
+/** Dos toques a menos de esto (s) son un solo gesto: que un dedo nervioso no cuente doble. */
+const MISMO_GESTO = 0.5;
 // Cuánto dura el encuentro (ctx.dificultad.duracionEncuentro): lo justo para que contener el aire sea posible
 // pero angustioso. Y la gracia (ctx.dificultad.graciaEncuentro): mientras ella inhala para escuchar, su propia
 // respiración tapa la mía. Es la ventana para reaccionar (contener el aire): sin ella, con mucho miedo exhalo
@@ -34,20 +39,40 @@ export class EstadoInvestigando implements EstadoIA {
   private gracia = 0;
   /** Recién salida del muro: me quedo quieta escuchando antes de caminar hacia el ruido. */
   private pausa = 0;
+  /**
+   * Un ruido ajeno me sacó de un encuentro y voy hacia él: no empiezo otro con el jugador hasta alejarme, llegar, o volver a
+   * atenderlo a él. Sin esto lo empezaba de nuevo en el mismo instante y no me iba nunca (M26).
+   */
+  private distraida = false;
+  /** Ya inhalé para escuchar a este jugador y no me he alejado de él: la gracia no se da dos veces, y el encuentro sigue por
+   *  donde iba (`resto`, s). */
+  private inhalo = false;
+  private resto = 0;
+  /** Cuántas veces tocó algo a su lado mientras lo escucho, cuál fue la última (su gesto: van en orden) y cuándo. */
+  private toques = 0;
+  private gesto = 0;
+  private ultimoToque = -1;
+  /** Lo que hace al llegar a una radio que suena (M28). */
+  private readonly radio = new ApagarRadio();
 
   entrar(entidad: Entidad, ctx: ContextoJuego): void {
     this.busquedas = 0;
     this.escuchando = 0;
     this.encuentro = 0;
+    this.distraida = false;
+    this.inhalo = false;
+    this.radio.olvidar();
     entidad.enEncuentro = false;
     this.pausa = entidad.pausaSalida;
     entidad.pausaSalida = 0;
     const r = entidad.memoria.ultimoRuido;
-    if (r) entidad.irHacia(r.x, r.z, ctx);
+    // Si viene de donde no puedo entrar, escucho desde lo más cerca que haya.
+    if (r) entidad.acercarse(r.x, r.z, ctx);
   }
 
   salir(entidad: Entidad): void {
     this.encuentro = 0;
+    this.radio.interrumpir(entidad);
     entidad.enEncuentro = false;
   }
 
@@ -64,7 +89,9 @@ export class EstadoInvestigando implements EstadoIA {
       this.actualizarEncuentro(entidad, ctx, dt, distancia);
       return;
     }
-    if (distancia < RADIO_ENCUENTRO) {
+    if (distancia >= RADIO_ENCUENTRO) this.distraida = this.inhalo = false;
+    else if (!this.distraida) {
+      this.radio.interrumpir(entidad);
       this.iniciarEncuentro(entidad, ctx, distancia);
       return;
     }
@@ -76,21 +103,31 @@ export class EstadoInvestigando implements EstadoIA {
       return;
     }
 
+    if (this.radio.enCurso) {
+      if (!this.radio.actualizar(entidad, ctx, dt)) this.siguientePunto(entidad, ctx);
+      return;
+    }
+
     if (this.escuchando > 0) {
       this.escuchando -= dt;
       entidad.pose = 'escuchar';
       entidad.velocidadActual = 0;
-      if (this.escuchando <= 0) this.siguientePunto(entidad, ctx);
+      // Si mientras escuchaba oí algo en otra parte, ya sé por dónde ir: voy allá. Antes elegía un punto cualquiera y lo olvidaba,
+      // desde la v0.1 (M31, D-059). Si suena aquí mismo no me quedo pegada: sigo buscando.
+      if (this.escuchando <= 0 && !entidad.vaAOtraParte) this.siguientePunto(entidad, ctx);
       return;
     }
 
     entidad.pose = 'caminar';
     const resultado = entidad.avanzar(dt, CONFIG.entidad.velocidadInvestigar, ctx);
     if (resultado === 'llego' || resultado === 'sin-camino') {
+      this.distraida = false;
+      if (this.radio.empezar(entidad, ctx)) return;
       this.escuchando = aleatorio(2.5, 5);
       entidad.pose = 'escuchar';
       if (Math.random() < 0.5) {
         const p = entidad.posicion;
+        entidad.modelo.inhalar();
         ctx.audio.reproducir('respira_entidad', { bus: 'entidad', posicion: { x: p.x, y: 2, z: p.z }, volumen: 0.7 });
       }
     }
@@ -98,11 +135,20 @@ export class EstadoInvestigando implements EstadoIA {
 
   /** Me detengo a pocos metros y escucho. Mi firma: inhalo despacio... y contengo el aire, como él. */
   private iniciarEncuentro(entidad: Entidad, ctx: ContextoJuego, distancia: number): void {
-    this.encuentro = aleatorio(...ctx.dificultad.duracionEncuentro);
-    this.gracia = ctx.dificultad.graciaEncuentro;
     entidad.enEncuentro = true;
     entidad.pose = 'escuchar';
     entidad.velocidadActual = 0;
+    if (this.inhalo) {
+      // Algo me distrajo y no llegué a irme: lo sigo escuchando, sin volver a taparlo con mi aire.
+      this.encuentro = this.resto;
+      return;
+    }
+    this.inhalo = true;
+    this.toques = 0;
+    this.ultimoToque = -1;
+    this.encuentro = aleatorio(...ctx.dificultad.duracionEncuentro);
+    this.gracia = ctx.dificultad.graciaEncuentro;
+    entidad.modelo.inhalar();
     const p = entidad.posicion;
     ctx.audio.reproducir('respira_entidad', { bus: 'entidad', posicion: { x: p.x, y: 2, z: p.z }, volumen: 0.5, tono: 0.78, distanciaReferencia: 0.9 });
     ctx.bus.emit('sonido-relevante', { descripcion: 'algo se detiene muy cerca y escucha', x: p.x, z: p.z });
@@ -129,6 +175,24 @@ export class EstadoInvestigando implements EstadoIA {
     if (this.encuentro <= 0 && estado === 'fallido') return;
     this.encuentro = 0;
     ctx.bus.emit('encuentro', { estado, distancia });
+  }
+
+  /** Tocó algo a mi lado. La primera vez pudo ser la casa: solo giro la cabeza. Dos veces, no. */
+  private sentirMano(entidad: Entidad, ctx: ContextoJuego, ruido: Ruido, gesto: number): void {
+    // Lo que sigue sonando por una pulsación que ya conté (el contacto de una palanca, un segundo después) no es otra (CX-39).
+    if (gesto <= this.gesto) return;
+    this.gesto = gesto;
+    const { ahora } = ctx.programador;
+    if (this.ultimoToque >= 0 && ahora - this.ultimoToque < MISMO_GESTO) return;
+    this.ultimoToque = ahora;
+    if (++this.toques > 1) {
+      this.terminarEncuentro(ctx, 'fallido', entidad.distanciaAlJugador(ctx));
+      entidad.cazar(ruido.causa, ctx);
+      return;
+    }
+    entidad.modelo.crujir();
+    const p = entidad.posicion;
+    ctx.bus.emit('sonido-relevante', { descripcion: 'gira la cabeza hacia lo que tocaste', x: p.x, z: p.z });
   }
 
   private siguientePunto(entidad: Entidad, ctx: ContextoJuego): void {
@@ -163,8 +227,16 @@ export class EstadoInvestigando implements EstadoIA {
         entidad.cazar(ruido.causa, ctx, ruido.pared);
         return;
       }
-      // Un ruido ajeno (la radio, el señuelo, una puerta) me distrae: voy hacia allá.
+      const j = ctx.jugador.posicion;
+      if (Math.hypot(ruido.x - j.x, ruido.z - j.z) < RADIO_ENCUENTRO) {
+        // Suena donde está él: no hay otro lado adonde ir. Sigo escuchando, y si lo mueve su mano, ato cabos.
+        if (ruido.mano) this.sentirMano(entidad, ctx, ruido, ruido.mano);
+        return;
+      }
+      // Un ruido ajeno, lejos de él (la radio, el señuelo, el teléfono) me distrae: voy hacia allá.
+      this.resto = Math.max(1, this.encuentro);
       this.encuentro = 0;
+      this.distraida = true;
       entidad.enEncuentro = false;
       ctx.bus.emit('encuentro', { estado: 'superado', distancia: entidad.distanciaAlJugador(ctx) });
     }
@@ -174,9 +246,20 @@ export class EstadoInvestigando implements EstadoIA {
     }
     // Un timbre del citófono me tiene ocupada: lo más débil no me saca de ahí (lo decide la memoria al oírlo).
     if (!entidad.memoria.atendioUltimo) return;
+    if (this.radio.enCurso) {
+      // Es lo que vine a callar: ya estoy en ello. Cualquier otra cosa que oiga, primero.
+      if (this.radio.esSuyo(ruido, ctx)) return;
+      this.radio.interrumpir(entidad);
+    }
+    if (ruido.origen === 'jugador') this.distraida = false;
+    // Sale de donde no puedo entrar: lo escucho desde la puerta, sin reiniciar la cuenta. No lo asedio para siempre.
+    if (entidad.vedado(ruido.x, ruido.z, ctx)) {
+      if (this.escuchando <= 0) entidad.acercarse(ruido.x, ruido.z, ctx);
+      return;
+    }
     // Un ruido nuevo reinicia la búsqueda hacia allá.
     this.busquedas = 0;
     this.escuchando = Math.min(this.escuchando, 0.4);
-    entidad.irHacia(ruido.x, ruido.z, ctx);
+    entidad.acercarse(ruido.x, ruido.z, ctx);
   }
 }

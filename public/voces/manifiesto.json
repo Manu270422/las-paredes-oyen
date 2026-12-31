@@ -1,0 +1,510 @@
+{
+  "version": 1,
+  "voces": [
+    {
+      "id": "intro-01",
+      "es": "En el Edificio Almendros todo se oía. Los platos del 301. El televisor del 401. Los gritos del 402.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-01.mp3"
+      }
+    },
+    {
+      "id": "intro-02",
+      "es": "Durante años, todos oyeron. Y todos subieron el volumen del televisor.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-02.mp3"
+      }
+    },
+    {
+      "id": "intro-03",
+      "es": "Lo que nadie dijo no se fue a ningún lado. Se quedó en las paredes.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-03.mp3"
+      }
+    },
+    {
+      "id": "intro-04",
+      "es": "Escuchando. Aprendiendo.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-04.mp3"
+      }
+    },
+    {
+      "id": "intro-05",
+      "es": "Hoy el edificio está vacío. Te contrataron para medir su silencio antes de la demolición.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-05.mp3"
+      }
+    },
+    {
+      "id": "intro-06",
+      "es": "Pero algo vive dentro de los muros. No ve. Solo oye. Y aprende de todo lo que escucha.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-06.mp3"
+      }
+    },
+    {
+      "id": "intro-07",
+      "es": "No le contestes.",
+      "trato": "imitacion",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/intro-07.mp3"
+      }
+    },
+    {
+      "id": "p4-cinta-401",
+      "es": "...no le contestes...",
+      "trato": "cinta",
+      "prioridad": 3,
+      "archivos": {
+        "es": "es/p4-cinta-401.mp3"
+      }
+    },
+    {
+      "id": "p4-cinta-403",
+      "es": "¿Quién es?",
+      "trato": "cinta",
+      "prioridad": 3,
+      "archivos": {
+        "es": "es/p4-cinta-403.mp3"
+      }
+    },
+    {
+      "id": "p3-cinta-nino",
+      "es": "Hoy mi mamá me midió.",
+      "trato": "cinta",
+      "prioridad": 3,
+      "archivos": {
+        "es": "es/p3-cinta-nino.mp3"
+      }
+    },
+    {
+      "id": "p3-cinta-crecido",
+      "es": "Ya casi estoy completo.",
+      "trato": "crecido",
+      "prioridad": 3,
+      "archivos": {
+        "es": "es/p3-cinta-crecido.mp3"
+      }
+    },
+    {
+      "id": "p2-colchones",
+      "es": "Son las tuberías.",
+      "trato": "pared",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/p2-colchones.mp3"
+      }
+    },
+    {
+      "id": "p1-citofono",
+      "es": "Don Aurelio. Ábrame, que aquí adentro no se oye nada.",
+      "trato": "citofono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/p1-citofono.mp3"
+      }
+    },
+    {
+      "id": "radio-01",
+      "es": "…y en Bucaramanga, los rescatistas terminaron de remover los escombros del Edificio Almendros.",
+      "trato": "radio",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/radio-01.mp3"
+      }
+    },
+    {
+      "id": "radio-02",
+      "es": "No encontraron a nadie. Del portero, don Aurelio, todavía no se sabe nada.",
+      "trato": "radio",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/radio-02.mp3"
+      }
+    },
+    {
+      "id": "radio-03",
+      "es": "La demolición estaba programada para el lunes. Ya no hará falta.",
+      "trato": "radio",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/radio-03.mp3"
+      }
+    },
+    {
+      "id": "radio-04",
+      "es": "…¿Sigues ahí?",
+      "trato": "imitacion",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/radio-04.mp3"
+      }
+    },
+    {
+      "id": "andres-hoja-301",
+      "es": "No le estoy pidiendo nada. Solo que no lo prenda tan duro.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/andres-hoja-301.mp3"
+      }
+    },
+    {
+      "id": "andres-pared",
+      "es": "En la pared de mi cuarto vive uno. Yo no le tengo miedo. Él no grita.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/andres-pared.mp3"
+      }
+    },
+    {
+      "id": "andres-habla-por-mi",
+      "es": "Ya no hablo en la casa. No hace falta. Él habla por mí.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/andres-habla-por-mi.mp3"
+      }
+    },
+    {
+      "id": "andres-cuenta",
+      "es": "Uno. Dos. Tres. ...Tú golpeas ahora.",
+      "trato": "pared",
+      "prioridad": 1,
+      "archivos": {
+        "es": "es/andres-cuenta.mp3"
+      }
+    },
+    {
+      "id": "aurelio-conteste",
+      "es": "Hoy contesté. Era la voz de mi señora, que se murió hace seis años. Me dijo que bajara a abrirle.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/aurelio-conteste.mp3"
+      }
+    },
+    {
+      "id": "aurelio-no-le-abri",
+      "es": "No le abrí. Cerré la puerta con cadena, cerrojo y llave. Que nadie salga y que nadie entre. Yo me quedo aquí, contestando.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/aurelio-no-le-abri.mp3"
+      }
+    },
+    {
+      "id": "aurelio-tuberias",
+      "es": "Las tuberías no dicen mi nombre.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/aurelio-tuberias.mp3"
+      }
+    },
+    {
+      "id": "aurelio-citofono",
+      "es": "Portería, a la orden. ...¿Aló? ...Lo oigo respirar, joven.",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/aurelio-citofono.mp3"
+      }
+    },
+    {
+      "id": "aurelio-senuelo",
+      "es": "Truco de portero: cuando los muchachos se meten a jugar al vestíbulo, les timbro a los contadores. Van a ver qué suena y me dejan la entrada en paz.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/aurelio-senuelo.mp3"
+      }
+    },
+    {
+      "id": "rosalba-centro",
+      "es": "Aprendí a caminar por el centro de la casa. Por el centro no me oye. Pegada a las paredes, sí. Las paredes le llevan todo.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/rosalba-centro.mp3"
+      }
+    },
+    {
+      "id": "rosalba-repite",
+      "es": "Si hablo, al rato lo repite. Con mi voz. Y lo repite mejor que yo.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/rosalba-repite.mp3"
+      }
+    },
+    {
+      "id": "rosalba-imitada",
+      "es": "Mijo, venga. Aquí no se oye nada.",
+      "trato": "pared",
+      "prioridad": 1,
+      "archivos": {
+        "es": "es/rosalba-imitada.mp3"
+      }
+    },
+    {
+      "id": "ines-tuberias",
+      "es": "No eran las tuberías. Nunca fueron las tuberías.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/ines-tuberias.mp3"
+      }
+    },
+    {
+      "id": "ines-mijo",
+      "es": "Mijo, yo no me puedo meter en",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/ines-mijo.mp3"
+      }
+    },
+    {
+      "id": "ines-si-podia",
+      "es": "Sí podía.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/ines-si-podia.mp3"
+      }
+    },
+    {
+      "id": "ines-cita",
+      "es": "La pared no adivina. Cita.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/ines-cita.mp3"
+      }
+    },
+    {
+      "id": "ines-ya-me-meti",
+      "es": "Mijo... Ya me metí.",
+      "trato": "pared",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/ines-ya-me-meti.mp3"
+      }
+    },
+    {
+      "id": "luzdary-cama",
+      "es": "Él estaba ahí, contra la pared. Y la voz salió de la cama.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/luzdary-cama.mp3"
+      }
+    },
+    {
+      "id": "luzdary-imitada",
+      "es": "Párese derechito, que lo voy a medir.",
+      "trato": "imitacion",
+      "prioridad": 1,
+      "archivos": {
+        "es": "es/luzdary-imitada.mp3"
+      }
+    },
+    {
+      "id": "gustavo-prueba",
+      "es": "Prueba. Catorce de noviembre, once y veinte de la noche. Voy a golpear tres veces.",
+      "trato": "cinta",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/gustavo-prueba.mp3"
+      }
+    },
+    {
+      "id": "gustavo-nudillos",
+      "es": "No es Rosalba. Ella golpea con los nudillos. Esto no tiene nudillos.",
+      "trato": "cinta",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/gustavo-nudillos.mp3"
+      }
+    },
+    {
+      "id": "gustavo-mi-voz",
+      "es": "Esa fue mi voz. Pero yo no lo dije. Yo no lo dije.",
+      "trato": "cinta",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/gustavo-mi-voz.mp3"
+      }
+    },
+    {
+      "id": "hernando-cobro",
+      "es": "Doña Rosalba. Es por lo de este mes.",
+      "trato": "pared",
+      "prioridad": 1,
+      "archivos": {
+        "es": "es/hernando-cobro.mp3"
+      }
+    },
+    {
+      "id": "hernando-colchones",
+      "es": "Aquí adentro no se oye nada. Ni mi respiración. Lo malo es que yo tampoco lo oigo a él.",
+      "trato": "natural",
+      "prioridad": 2,
+      "lectura": true,
+      "archivos": {
+        "es": "es/hernando-colchones.mp3"
+      }
+    },
+    {
+      "id": "llamada-obra",
+      "es": "Ingeniero, ¿ya midió el 402? ...No, no, yo no lo he llamado. ¿Quién lo llamó?",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/llamada-obra.mp3"
+      }
+    },
+    {
+      "id": "llamada-senora",
+      "es": "¿Aló? ...¿Ya se fue? ...No hable, que lo oye.",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/llamada-senora.mp3"
+      }
+    },
+    {
+      "id": "llamada-tu",
+      "es": "Tú caminas pegado a la pared cuando tienes miedo.",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/llamada-tu.mp3"
+      }
+    },
+    {
+      "id": "tel-no-cuelgue",
+      "es": "No cuelgue. Si deja de escucharme, va a empezar a escucharla a ella.",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/tel-no-cuelgue.mp3"
+      }
+    },
+    {
+      "id": "tel-alrededor",
+      "es": "Escúcheme bien. Eso no vive dentro del edificio. El edificio vive alrededor de eso.",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/tel-alrededor.mp3"
+      }
+    },
+    {
+      "id": "tel-mismas",
+      "es": "El Almendros no fue el primer edificio. Encontramos otro. Tiene exactamente las mismas grabaciones.",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/tel-mismas.mp3"
+      }
+    },
+    {
+      "id": "tel-respirar",
+      "es": "¿Por qué dejaste de respirar?",
+      "trato": "telefono",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/tel-respirar.mp3"
+      }
+    },
+    {
+      "id": "inquilino-respira",
+      "es": "Respire.",
+      "trato": "pared",
+      "prioridad": 1,
+      "archivos": {
+        "es": "es/inquilino-respira.mp3"
+      }
+    },
+    {
+      "id": "sg-prueba",
+      "es": "Prueba. Catorce de noviembre, once y veinte de la noche. Voy a golpear tres veces.",
+      "trato": "cinta",
+      "prioridad": 2,
+      "hablante": "mujer",
+      "archivos": {
+        "es": "es/sg-prueba.mp3"
+      }
+    },
+    {
+      "id": "sg-otro-lado",
+      "es": "Del otro lado ya no hay clínica. Hay una sala. Se oye un televisor... y alguien está oyendo esta cinta.",
+      "trato": "cinta",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/sg-otro-lado.mp3"
+      }
+    },
+    {
+      "id": "sg-muro",
+      "es": "Alguien está oyendo esta cinta.",
+      "trato": "pared",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/sg-muro.mp3"
+      }
+    },
+    {
+      "id": "rosalba-mirilla",
+      "es": "No mire por la mirilla. Por favor, no mire.",
+      "trato": "natural",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/rosalba-mirilla.mp3"
+      }
+    },
+    {
+      "id": "rosalba-no-mirara",
+      "es": "Le dije que no mirara.",
+      "trato": "pared",
+      "prioridad": 2,
+      "archivos": {
+        "es": "es/rosalba-no-mirara.mp3"
+      }
+    }
+  ]
+}

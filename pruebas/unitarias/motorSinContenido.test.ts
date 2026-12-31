@@ -18,6 +18,9 @@ const RAIZ = fileURLToPath(new URL('../..', import.meta.url));
 const COINCIDENCIAS: Record<string, Record<string, number>> = {
   // Ids de SONIDO ('llave' = girar una llave, 'tablero' = palanca del tablero eléctrico).
   'src/audio/TiposAudio.ts': { llave: 1, tablero: 1 },
+  // (M29) El sonido de la llave, con las demás recetas de una puerta; y el aire de un 'pasillo', que es un tipo de reverberación.
+  'src/audio/sintesis/RecetasPuertas.ts': { llave: 1 },
+  'src/audio/AmbienteSonoro.ts': { pasillo: 1 },
   'src/interaccion/objetos/InteractuablePuerta.ts': { llave: 1 },
   'src/mundo/RejaEscalera.ts': { llave: 1 },
   // 'llave': el sonido de la llave al empezar a girarla y al ceder (tanda 3).
@@ -33,6 +36,9 @@ const COINCIDENCIAS: Record<string, Record<string, number>> = {
   // 'tablero': el sonido de la palanca y la CAUSA de ruido de un tablero, y el TIPO de interactuable.
   'src/interaccion/objetos/Tablero.ts': { tablero: 2 },
   'src/nucleo/Eventos.ts': { tablero: 1 },
+  // (M28) Los mismos sonidos: el breaker y la válvula de un mueble con partes, y las llaves que se oyen en la portería.
+  'src/mundo/PartesDeMueble.ts': { tablero: 4 },
+  'src/mundo/recuerdos/UltimoTurno.ts': { llave: 1 },
   'src/mundo/Nivel.ts': { tablero: 1 },
   // Uniones de tipos: TipoLampara ('emergencia'), TipoReverb ('escalera', 'pasillo'), TipoInteractuable ('tablero').
   'src/mundo/datos/TiposMapa.ts': { emergencia: 1, escalera: 1, pasillo: 1, tablero: 1 },

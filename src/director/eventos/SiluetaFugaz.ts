@@ -8,7 +8,10 @@ import { celdaAlAzar, type Punto } from './Ayudas';
 
 function buscarPunto(ctx: ContextoJuego): Punto | null {
   const campo = mitadCampoHorizontal(ctx);
+  const { rejilla } = ctx.nivel;
   return celdaAlAzar(ctx, 5, 11, (p) => {
+    // Es su cuerpo: donde ella no puede estar todavía, tampoco se la ve pasar.
+    if (ctx.nivel.zonaCerradaEn(rejilla.aCelda(p.x), rejilla.aCelda(p.z))) return false;
     const angulo = anguloDesdeMirada(ctx, p.x, 1.5, p.z);
     // En la periferia de la vista: ni al centro ni fuera.
     return angulo > campo * 0.35 && angulo < campo * 0.85 && puntoEnVista(ctx, p.x, 1.5, p.z, 0) && puntoIluminado(ctx, p.x, 1.4, p.z);

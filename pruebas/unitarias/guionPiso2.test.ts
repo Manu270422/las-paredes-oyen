@@ -33,6 +33,7 @@ function armar(banderas: readonly string[] = []) {
     director: { bloquear: () => undefined, activo: true },
     nivel: { ascensor: { marco: { cx: 6.5, cz: 14.3 } } },
     grabadora: { captura: { lineas: () => [] } },
+    memoria: { habitacionActual: 'sala202' },
   } as unknown as ContextoJuego;
   const anotar = (n: string) => () => acciones.push(n);
   const guion = new GuionPiso2({

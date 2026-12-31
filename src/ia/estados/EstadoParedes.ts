@@ -11,6 +11,10 @@
 //   siquiera escuchar (medir ahí no me atrae), y no salgo de un muro
 //   acolchado. Pero no es refugio: si se queda mucho adentro, salgo AFUERA y
 //   entro caminando por la puerta a buscarlo. Adentro solo me delatan las luces.
+// - UNA RADIO QUE SUENA LA LLAMA (M28): la escucha un rato desde adentro del muro y sale a callarla (ApagarRadio.ts). Antes se
+//   quedaba ahí adentro mientras sonara, sin hacer nada.
+// - CUANDO EL EDIFICIO SE CALLA (director/Ritmo.ts) y no he oído nada, yo también: me quedo donde estoy, escuchando. No me
+//   deslizo sin sonar, que sería engañarlo. Un ruido suyo, una medición o las ganas del director de que salga lo rompen.
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { Ruido } from '../../nucleo/Eventos';
@@ -55,6 +59,8 @@ export const LLEGADA_PUERTA = 3;
 export const DISTANCIA_SALIDA_PUERTA = 3.5;
 /** Y escucho menos antes de caminar (s): ya sé dónde está. */
 const PAUSA_SALIDA_PUERTA = 0.8;
+/** Lo que escucha una radio desde adentro del muro antes de salir a callarla (s). */
+const HARTA = 6;
 /** Cada cuánto rasco mientras voy hacia la puerta (s). */
 const RASGUNO_PUERTA = 0.8;
 
@@ -71,6 +77,8 @@ export class EstadoParedes implements EstadoIA {
   private puertaOida = -1;
   private velocidadPuerta = 0;
   private puertaAtendida = -1;
+  /** Lo que lleva junto a una radio que suena (s). */
+  private conLaRadio = 0;
 
   entrar(entidad: Entidad): void {
     entidad.desvanecer();
@@ -79,6 +87,7 @@ export class EstadoParedes implements EstadoIA {
     this.deriva = null;
     this.atraidaAntes = false;
     this.enSordo = 0;
+    this.conLaRadio = 0;
   }
 
   actualizar(entidad: Entidad, ctx: ContextoJuego, dt: number): void {
@@ -126,12 +135,13 @@ export class EstadoParedes implements EstadoIA {
       : porLaPuerta
         ? this.velocidadPuerta
         : CONFIG.entidad.velocidadParedes * (ruidoReciente ? 1 : 0.5);
-    entidad.deslizarHacia(objetivo.x, objetivo.z, velocidad, dt);
+    const escucho = ctx.director.ritmo.callado && !ruidoReciente && !atraidaPorMedicion;
+    if (!escucho) entidad.deslizarHacia(objetivo.x, objetivo.z, velocidad, dt);
     const cercaDelObjetivo = distancia2D(entidad.posicion.x, entidad.posicion.z, objetivo.x, objetivo.z) < 3;
 
     // Pistas sonoras de dónde estoy (solo si estoy cerca del jugador).
     const distancia = entidad.distanciaAlJugador(ctx);
-    this.temporizadorPista -= dt;
+    if (!escucho) this.temporizadorPista -= dt;
     if (porLaPuerta && !cercaDelObjetivo) {
       // Voy hacia la puerta: rasguños seguidos, que se acercan.
       if (this.temporizadorPista <= 0) {
@@ -146,7 +156,8 @@ export class EstadoParedes implements EstadoIA {
       } else if (distancia <= DISTANCIA_LLEGADA_MEDICION) {
         this.temporizadorPista = Math.max(this.temporizadorPista, 4);
       }
-    } else if (this.temporizadorPista <= 0 && distancia < 14 && ctx.director.permitePresencia) {
+    } else if (!escucho && this.temporizadorPista <= 0 && distancia < 14 && ctx.director.permitePresencia && !ctx.nivel.recuerdos?.sonando) {
+      // (Si alguien más está golpeando un muro, me callo: que se sepa quién es quién.)
       this.temporizadorPista = aleatorio(7, 16);
       if (Math.random() < 0.6) entidad.sonarEnPared('rasguno', ctx, 0.5, 'algo rasca dentro de la pared');
       else entidad.sonarEnPared('golpe', ctx, 0.6, 'un golpe en la pared');
@@ -162,30 +173,28 @@ export class EstadoParedes implements EstadoIA {
     // si vuelvo al muro (la busqué y no la oí), no salgo otra vez por la misma, me quedo cerca vigilando.
     if (porLaPuerta && cercaDelObjetivo && ruidoReciente.tiempo !== this.puertaAtendida) {
       const salida = entidad.buscarPuntoSalida(objetivo.x, objetivo.z, ctx, DISTANCIA_SALIDA_PUERTA, 6);
-      if (salida) {
+      if (salida && entidad.manifestar(salida.x, salida.z, ctx)) {
         this.puertaAtendida = ruidoReciente.tiempo;
-        entidad.manifestar(salida.x, salida.z, ctx);
         entidad.pausaSalida = PAUSA_SALIDA_PUERTA;
         ctx.bus.emit('sonido-relevante', { descripcion: 'algo se desprende del muro, cerca de la puerta', x: salida.x, z: salida.z });
         entidad.cambiarEstado('investigando', ctx);
         return;
       }
     }
+    if (this.saleACallarla(entidad, ctx, ruidoReciente, cercaDelObjetivo, dt)) return;
     if (entidad.solicitudAcecho && distancia < 14) {
       // El director quiere presión: salgo detrás del jugador, fuera de su vista.
       const atras = { x: j.x + Math.sin(ctx.jugador.yaw) * 7, z: j.z + Math.cos(ctx.jugador.yaw) * 7 };
       const salida = entidad.buscarPuntoSalida(atras.x, atras.z, ctx, 5, 5);
-      if (salida) {
+      if (salida && entidad.manifestar(salida.x, salida.z, ctx)) {
         entidad.solicitudAcecho = false;
-        entidad.manifestar(salida.x, salida.z, ctx);
         entidad.cambiarEstado('acechando', ctx);
       }
       return;
     }
     if (memoria.sospecha >= 0.75 && ruidoReciente && cercaDelObjetivo && ctx.director.permiteManifestacion) {
       const salida = entidad.buscarPuntoSalida(ruidoReciente.x, ruidoReciente.z, ctx, DISTANCIA_SALIDA, 6);
-      if (salida) {
-        entidad.manifestar(salida.x, salida.z, ctx);
+      if (salida && entidad.manifestar(salida.x, salida.z, ctx)) {
         entidad.pausaSalida = PAUSA_SALIDA;
         // NUNCA salgo cazando: salgo a BUSCAR. Antes, con sospecha alta salía a
         // 3.5 m ya cazando y mataba en 1.3 s: el jugador no tenía ninguna
@@ -194,6 +203,20 @@ export class EstadoParedes implements EstadoIA {
         entidad.cambiarEstado('investigando', ctx);
       }
     }
+  }
+
+  /** La radio: ya la oyó bastante desde el muro. Sale lejos de él y donde no la vea, si el director no está dándole un respiro. */
+  private saleACallarla(entidad: Entidad, ctx: ContextoJuego, ruido: { x: number; z: number } | null, llego: boolean, dt: number): boolean {
+    const { radio } = ctx.nivel;
+    const p = radio?.objeto.position;
+    const suena = radio?.estaEncendida && p && ruido && llego && distancia2D(ruido.x, ruido.z, p.x, p.z) < 0.3;
+    this.conLaRadio = suena ? this.conLaRadio + dt : 0;
+    if (!suena || this.conLaRadio < HARTA || !ctx.director.permitePresencia || entidad.vedado(p.x, p.z, ctx)) return false;
+    const salida = entidad.buscarPuntoSalida(p.x, p.z, ctx, DISTANCIA_SALIDA, 6);
+    if (!salida || !entidad.manifestar(salida.x, salida.z, ctx)) return false;
+    entidad.pausaSalida = PAUSA_SALIDA;
+    entidad.cambiarEstado('investigando', ctx);
+    return true;
   }
 
   /**
@@ -205,10 +228,9 @@ export class EstadoParedes implements EstadoIA {
     const j = ctx.jugador.posicion;
     const cuarto = ctx.nivel.habitacionEn(j.x, j.z);
     const salida = entidad.buscarPuntoSalida(j.x, j.z, ctx, DISTANCIA_SALIDA, RADIO_SALIDA_SORDO);
-    if (!cuarto || !salida) return;
+    if (!cuarto || !salida || !entidad.manifestar(salida.x, salida.z, ctx)) return;
     this.enSordo = 0;
     const C = CONFIG.celda;
-    entidad.manifestar(salida.x, salida.z, ctx);
     entidad.pausaSalida = PAUSA_SALIDA;
     entidad.cambiarEstado('investigando', ctx);
     entidad.irHacia(((cuarto.x0 + cuarto.x1) / 2 + 0.5) * C, ((cuarto.y0 + cuarto.y1) / 2 + 0.5) * C, ctx);

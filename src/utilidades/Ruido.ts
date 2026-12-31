@@ -13,17 +13,11 @@ export class Ruido2D {
     for (let i = 0; i < this.tabla.length; i++) this.tabla[i] = aleatorio();
   }
 
-  /** Leo el valor de la red en una esquina entera, envolviendo según el periodo. */
-  private red(ix: number, iy: number, periodo: number): number {
-    // Si el periodo es múltiplo de 256, envolver por él y luego por la tabla es lo mismo que el `& 255` solo
-    // (también con negativos: -1 & 255 = 255). Me salto los cuatro módulos: es la llamada más repetida al pintar.
-    if ((periodo & 255) === 0) return this.tabla[(iy & 255) * 256 + (ix & 255)];
-    const x = ((ix % periodo) + periodo) % periodo;
-    const y = ((iy % periodo) + periodo) % periodo;
-    return this.tabla[(y & 255) * 256 + (x & 255)];
-  }
-
-  /** Ruido de valor suavizado entre 0 y 1. */
+  /**
+   * Ruido de valor suavizado entre 0 y 1. Es la función que más se repite al pintar (millones de veces por textura):
+   * envuelvo cada coordenada UNA vez, no una por esquina, y sin módulos cuando el periodo es múltiplo de 256 (envolver
+   * por él y luego por la tabla es lo mismo que el `& 255` solo, también con negativos: -1 & 255 = 255).
+   */
   valor(x: number, y: number, periodo = 256): number {
     const ix = Math.floor(x);
     const iy = Math.floor(y);
@@ -32,10 +26,27 @@ export class Ruido2D {
     // Suavizo la interpolación para evitar el aspecto "cuadriculado".
     const sx = fx * fx * (3 - 2 * fx);
     const sy = fy * fy * (3 - 2 * fy);
-    const a = this.red(ix, iy, periodo);
-    const b = this.red(ix + 1, iy, periodo);
-    const c = this.red(ix, iy + 1, periodo);
-    const d = this.red(ix + 1, iy + 1, periodo);
+    let x0 = ix;
+    let y0 = iy;
+    let x1 = ix + 1;
+    let y1 = iy + 1;
+    if ((periodo & 255) !== 0) {
+      if (ix < 0 || x1 >= periodo) {
+        x0 = ((ix % periodo) + periodo) % periodo;
+        x1 = ((x1 % periodo) + periodo) % periodo;
+      }
+      if (iy < 0 || y1 >= periodo) {
+        y0 = ((iy % periodo) + periodo) % periodo;
+        y1 = ((y1 % periodo) + periodo) % periodo;
+      }
+    }
+    const t = this.tabla;
+    const fila0 = (y0 & 255) * 256;
+    const fila1 = (y1 & 255) * 256;
+    const a = t[fila0 + (x0 & 255)];
+    const b = t[fila0 + (x1 & 255)];
+    const c = t[fila1 + (x0 & 255)];
+    const d = t[fila1 + (x1 & 255)];
     return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
   }
 

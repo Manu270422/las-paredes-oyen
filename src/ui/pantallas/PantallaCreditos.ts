@@ -34,8 +34,11 @@ export class PantallaCreditos extends Pantalla {
       <p>Construido sin motor comercial: TypeScript, WebGL 2 (Three.js como librería de dibujo) y Web Audio API.</p>
       <p>${CREDITOS.ayudaIA}</p>
 
-      <h3>Contenido procedural</h3>
-      <p>Todas las texturas y todos los sonidos del vertical slice se generan por código al iniciar el juego.</p>
+      <h3>Voces, modelos y sonidos</h3>
+      <p>${CREDITOS.voces}</p>
+      <p>${CREDITOS.modelos}</p>
+      <p>Casi todos los sonidos y muchas texturas se generan por código al iniciar el juego.</p>
+      <p><a href="./licencias.html" target="_blank" rel="noopener noreferrer" class="enlace-externo">Licencias de terceros</a></p>
 
       <h3>Gracias</h3>
       <p>A quien juega con audífonos, a oscuras y hasta el final.</p>
