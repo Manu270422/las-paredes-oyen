@@ -24,12 +24,19 @@ jobs:
           java-version: '21'
 
       - name: Install dependencies & Build Web
+        env:
+          # Para que el menú diga «1.1.0+<commit>» y no «+local», como en la web.
+          VERCEL_GIT_COMMIT_SHA: ${{ github.sha }}
         run: |
           npm install
           npm run build
 
       - name: Sync Capacitor Android
         run: npx cap sync android
+
+      # Antes de firmar: la versión, que el código no esté usado y que no vaya ningún prototipo. Si algo falla, no hay paquete.
+      - name: Check version, code and contents
+        run: node herramientas/android/revisarPublicacion.mjs
 
       - name: Decode Keystore
         run: |

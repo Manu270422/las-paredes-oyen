@@ -87,3 +87,8 @@ pone siempre a la vista. Sin `VITE_MANOS`, el APK no lleva ni una línea de ella
 - En un **emulador** solo sirve para comprobar que las herramientas funcionan: sus FPS son los de la GPU del PC.
 - El sonido y la respuesta táctil se comprueban por dentro (el motor de audio corre, la cámara gira). Si **se oye bien**
   y si **se siente bien** solo lo puede decir una persona.
+
+## Antes de publicar en Google Play
+
+`revisarPublicacion.mjs` es aparte: no mide ni necesita teléfono. Mira, después de `npm run android`, que la versión coincida en todas partes, que el código no esté usado y que
+no vaya ningún prototipo. GitHub la corre antes de firmar (ver [LANZAMIENTO-1.1.0 §6](../../docs/lanzamiento/LANZAMIENTO-1.1.0.md)).
