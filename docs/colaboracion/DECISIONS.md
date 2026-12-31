@@ -1197,3 +1197,16 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
   Se conservan `estructura.txt`, el stash y los respaldos.
 - **Pendiente de él:** lo de la sección 6 de `CLAUDE-REPORT.md` R30.
 - **Estado:** ver `CLAUDE-REPORT.md` R30 y [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md).
+
+### D-066
+
+- **Fecha:** 2026-12-31 · **Referencia:** M38, verificación directa del AAB 1.1.0 (código 4), con Codex R19 y ChatGPT
+- **Decidido:**
+  - **La portada para compartir está aprobada.** La web 1.1.0 (`a3ec6e6`) se mantiene publicada.
+  - **Se aprovecha el AAB que ya existe,** el de la corrida 52920800150, si pasa la verificación directa. «Si el AAB es correcto, no generes otro.»
+  - **CX-52 queda abierto** para corregir el verificador después. El aviso de Node.js 20 en GitHub Actions queda como mantenimiento futuro, sin tocar ahora el flujo.
+  - **Camino:** subir ese AAB a la prueba interna, probarlo en un teléfono y promover **ese mismo paquete** a producción.
+- **Autorizado:** localizar el ZIP en Descargas y conservarlo; extraer el AAB en los respaldos; verificar huella, firma, manifiesto, recursos y los casos de CX-52.
+- **Restricciones:** «No hagas commits, push, publicaciones, cambios de firma ni intervenciones en D:.»
+- **Pendiente de él:** confirmar que el código 4 está libre (en Play Console ve 1, 2 y 3; la publicada es la 3), comparar el certificado y decir en qué teléfono se prueba.
+- **Estado:** el AAB pasó la verificación. Ver `CLAUDE-REPORT.md` R31 y [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md).

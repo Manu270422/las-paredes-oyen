@@ -1,88 +1,34 @@
 # Lanzamiento del Capítulo 1 · versión 1.1.0
 
-> Para el creador, que ejecuta cada paso, y para Codex, que lo revisa. Actualizado el 2026-12-31 (M37, [D-065](../colaboracion/DECISIONS.md#d-065)).
+> Para el creador, que ejecuta cada paso, y para Codex, que lo revisa. Actualizado el 2026-12-31 (M38, [D-066](../colaboracion/DECISIONS.md#d-066)).
 > Los textos para la tienda y las redes están en [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md).
 
 ## 1. Dónde va
 
 | Paso | Estado |
 |---|---|
-| Fusionar y publicar la web | **Hecho** el 2026-12-31 por el creador (`77b2fa7`). La etiqueta `web-1.0.2` guarda la anterior |
-| Versión 1.1.0 en la web y en Android | **Aplicada en C:, sin commit** (§2). En la web publicada, el menú todavía dice «0.1.0» |
-| Código de Google Play | **Falta que el creador confirme el 4** (§2) |
-| Portada, título y descripción al compartir el enlace | Listos, sin commit (§3) |
-| Paquete para Google Play | Lo genera GitHub al publicar (§6). **El que ya existe, con código 3, no sirve** |
-| Prueba interna y validación en un teléfono | Pendientes (§6 y §7) |
+| Web 1.1.0 | **Publicada** el 2026-12-31 (`a3ec6e6`). La etiqueta `web-1.0.2` guarda la anterior |
+| Portada, título y descripción al compartir el enlace | **Publicados y aprobados** por el creador |
+| Paquete para Google Play: 1.1.0, código 4 | **Generado y verificado** (§6). No hace falta otro |
+| Certificado y código 4 en Play Console | **Los confirma el creador** (§2 y §6 A) |
+| Prueba interna, teléfono y producción | Pendientes (§6 y §7) |
+
+**Hasta publicar en Google Play, no enviar nada a `main`:** cada envío genera otro paquete con código 4 y vuelve a desplegar la web. Los documentos se guardan en `sprint-5`.
 
 ## 2. La versión
 
-| Dónde | Antes | Ahora |
-|---|---|---|
-| `package.json` y `package-lock.json` (lo que muestra el menú) | 0.1.0 | **1.1.0** |
-| `android/app/build.gradle`, `versionName` | 1.0.2 | **1.1.0** |
-| `AndroidManifest.xml`, en `<application>` | nada | `android:appCategory="game"` |
-| `android/app/build.gradle`, `versionCode` | 3 | **3, hasta confirmar el 4** |
-
-**Confirmar el código.** En [Play Console](https://play.google.com/console), con la app abierta: **Probar y publicar → Últimas versiones y app bundles → Todas las versiones de la aplicación**
-([Google](https://support.google.com/googleplay/android-developer/answer/9844279?hl=es)). Mira el código más alto de toda la lista, borradores y pruebas incluidos: Google no deja repetir ninguno.
-
-- Si el más alto es **3**, se usa el **4** y los comandos de §3 sirven tal cual.
-- Si ya hay un **4** o más, avisa antes de seguir: hay que cambiar el número en §3 y en `ULTIMO_EN_PLAY`, de `herramientas/android/revisarPublicacion.mjs`.
-
-**`appCategory="game"`:** con Android 16, en pantallas grandes el sistema deja de respetar la orientación fija, salvo en lo que se declara como juego
+`package.json`, `package-lock.json` y `versionName` dicen **1.1.0**; `versionCode`, **4**. La app se declara como juego: con Android 16, en pantallas grandes el sistema deja de respetar la orientación fija, salvo en los juegos
 ([Android](https://developer.android.com/about/versions/16/behavior-changes-16)).
 
-## 3. Guardar y publicar
+**Confirmar el código.** En [Play Console](https://play.google.com/console), con la app abierta: **Probar y publicar → Últimas versiones y app bundles → Todas las versiones de la aplicación**
+([Google](https://support.google.com/googleplay/android-developer/answer/9844279?hl=es)). El creador ve allí 1, 2 y 3, y la publicada es la 1.0.2 (3). Falta terminar de mirar la lista, borradores y pruebas incluidos.
 
-**Un solo envío a `main` hace las dos cosas:** publica la web en Vercel y genera el paquete firmado en GitHub. Antes, cerrar el juego y Vite.
+- Si no hay ningún **4**, se sube el paquete de §6.
+- Si ya hay un **4** o más, este paquete no sirve: avisar antes de seguir. Hay que subir el número en Android y en `ULTIMO_EN_PLAY`, de `herramientas/android/revisarPublicacion.mjs`, y generar otro.
 
-**Primero, guardar en `sprint-5`.** El primer bloque pone el código 4: solo después de confirmarlo.
+## 3. La web y la portada
 
-```powershell
-cd C:\ElMundoDeManu_GameStudio\Proyectos\LasParedesOyen
-$f = "$PWD\android\app\build.gradle"
-[IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace('versionCode 3', 'versionCode 4'))
-Select-String -Path $f -Pattern versionCode, versionName | ForEach-Object Line     # 4 y "1.1.0"
-```
-
-```powershell
-git add package.json package-lock.json android/app/build.gradle android/app/src/main/AndroidManifest.xml
-git commit -m "Versión 1.1.0, código 4 de Google Play"
-
-git add index.html public/portada.jpg
-git commit -m "Portada, título y descripción al compartir el enlace"
-
-git add .github/workflows/android-release.yml herramientas/android
-git commit -m "Android: revisar versión, código y contenido antes de firmar"
-
-git add docs
-git commit -m "Documentos: guía de prototipos, pasos de Google Play e informe de M37"
-
-git status --short                 # solo ?? estructura.txt
-git push origin sprint-5
-```
-
-**Después, publicar.** Si `origin/main` no es `77b2fa7…`, parar ahí.
-
-```powershell
-git fetch origin
-git rev-parse origin/main          # 77b2fa70483255a92dd7d86392bab93703468bbe
-```
-
-```powershell
-git switch main
-git merge --ff-only sprint-5
-git push origin main
-git switch sprint-5
-```
-
-No es otra fusión: `main` solo avanza hasta `sprint-5`. La secuencia se ensayó en un clon.
-
-**Comprobar a los tres minutos:**
-
-- `https://almendros.elmundodemanu.com/` dice abajo a la derecha «Versión 1.1.0+…», y «Continuar» sigue donde estaba.
-- `https://almendros.elmundodemanu.com/portada.jpg` muestra la portada.
-- En GitHub → **Actions**, la corrida «Build & Sign Android AAB» termina en verde (tarda unos minutos).
+**Ya se hizo:** cuatro commits (`f38d671` a `a3ec6e6`) y el envío a `main`. No hay que repetirlo.
 
 **La portada al compartir.** Escribe el enlace en un chat de WhatsApp, sin enviarlo: la vista previa aparece en unos segundos. Si sale la vieja, sin imagen, es la copia que guardó cada aplicación:
 
@@ -93,10 +39,10 @@ No es otra fusión: `main` solo avanza hasta `sprint-5`. La secuencia se ensayó
 
 **Primero, Vercel** (menos de un minuto): proyecto → Deployments → el despliegue de Producción anterior → **Instant Rollback**.
 
-- En el plan gratuito solo se puede volver **al inmediatamente anterior**. Después de publicar §3, ese es `77b2fa7`: el mismo juego, con el rótulo «0.1.0» y sin portada. **La 1.0.2 ya no queda a un paso en Vercel:** se recupera con Git.
+- En el plan gratuito solo se puede volver **al inmediatamente anterior**. Hoy, ese debería ser `77b2fa7`; compruébalo en la lista: el mismo juego, con el rótulo «0.1.0» y sin portada. **La 1.0.2 ya no queda a un paso en Vercel:** se recupera con Git.
 - Después de volver atrás, **los envíos nuevos a `main` no se publican solos**: hay que promover el despliegue nuevo ([Vercel](https://vercel.com/docs/instant-rollback)).
 
-**Para volver a la 1.0.2 con Git,** después de publicar §3:
+**Para volver a la 1.0.2 con Git,** con `main` en `a3ec6e6`:
 
 ```powershell
 git switch main
@@ -118,7 +64,7 @@ Se ensayó: queda exactamente lo que publicaba la 1.0.2. Ese envío también gen
 |---|---|
 | Nivel de API: las actualizaciones deben apuntar a Android 16, API 36 ([Google](https://support.google.com/googleplay/android-developer/answer/11926878?hl=es)) | **Cumple:** `targetSdk` 36. Desde Android 7 (`minSdk` 24) |
 | Páginas de memoria de 16 KB ([Android](https://developer.android.com/guide/practices/page-sizes)) | **No aplica:** el paquete no lleva código nativo |
-| Tamaño ([Google](https://support.google.com/googleplay/android-developer/answer/9859372?hl=es)) | **Cumple:** unos 24,7 MB, muy por debajo del límite. Medido en una copia aparte, sin la firma definitiva |
+| Tamaño ([Google](https://support.google.com/googleplay/android-developer/answer/9859372?hl=es)) | **Cumple:** el paquete firmado pesa 23,1 MB, muy por debajo del límite |
 | Permisos | Solo Internet, que ya estaba. Ninguno nuevo |
 | Actualizar sin perder la partida | Mismo identificador, misma dirección interna y mismo formato de guardado. **Falta verlo en un teléfono** con la 1.0.2 instalada |
 | Firma | Play App Signing: Google firma lo que se reparte. El paquete lo firma **GitHub Actions** con la llave de subida del creador, guardada como secreto de GitHub: la misma de siempre. En el código no hay llaves ni contraseñas |
@@ -128,38 +74,40 @@ Se ensayó: queda exactamente lo que publicaba la 1.0.2. Ese envío también gen
 
 ## 6. Google Play: el paquete y la prueba interna
 
-**Lo firma GitHub, no Android Studio.** Con cada envío a `main`, [`android-release.yml`](../../.github/workflows/android-release.yml) compila el juego, lo mete en la app, lo firma con la llave del creador y deja el paquete para
-descargar. No sube nada a Google Play. Desde M37, antes de firmar revisa que:
+**El paquete es este, y es el único que se sube:**
 
-- la versión sea la misma en `package.json`, en el candado y en Android;
-- el código sea mayor que el último de Google Play;
-- lo que va adentro sea lo recién compilado, **sin prototipos ni herramientas**.
+`C:\ElMundoDeManu_GameStudio\Respaldos\LasParedesOyen\Play-1.1.0-codigo-4\app-release.aab`
 
-Si algo no cuadra, la corrida sale en rojo y no hay paquete: así no puede salir otro con código 3.
+| Verificado el 2026-12-31 | Resultado |
+|---|---|
+| Origen | Corrida [52920800150](https://github.com/Manu270422/las-paredes-oyen/actions/runs/52920800150), commit `a3ec6e6`. La huella del ZIP es la que publica GitHub |
+| Firma | Válida |
+| Identificador y versión | `com.elmundodemanu.lasparedesoyen`, 1.1.0, código 4, declarado como juego |
+| Contenido | Los 175 archivos del juego, idénticos byte a byte a una compilación limpia de `a3ec6e6` |
+| Manos, botella, escondite, F8, sondas y herramientas | Ninguno |
+| En el emulador | Abre y el menú dice «1.1.0+a3ec6e6» |
 
-**A. Descargarlo**
-
-1. GitHub → repositorio → **Actions** → «Build & Sign Android AAB» → la corrida del último envío a `main`.
-2. El resumen tiene que decir **«Paquete: 1.1.0 (código 4)»** y seis ✔.
-3. Abajo, en **Artifacts**, descarga **`app-release-aab`**. Es un ZIP; adentro está `app-release.aab`.
-
-**B. Comprobar la firma y guardar una copia**
+El detalle está en las [evidencias de M38](../colaboracion/historial/2026-12-31-claude-evidencias-M38.md). Para saber que el archivo sigue siendo el mismo antes de subirlo:
 
 ```powershell
-$zip = "$HOME\Downloads\app-release-aab.zip"
-$destino = "C:\ElMundoDeManu_GameStudio\Respaldos\LasParedesOyen\Play-1.1.0-codigo-4"
-Expand-Archive $zip $destino
-Get-FileHash "$destino\app-release.aab"
-& "$HOME\.jdks\jbr-21.0.11\bin\keytool.exe" -printcert -jarfile "$destino\app-release.aab" | Select-String "SHA1:|SHA256:"
+Get-FileHash "C:\ElMundoDeManu_GameStudio\Respaldos\LasParedesOyen\Play-1.1.0-codigo-4\app-release.aab"
+# F559771AF2EB1CD4301022D80FAA5D3035AF209D93D9CF45070ADCA9ED30B196
 ```
 
-Ese SHA-1 tiene que ser el del **certificado de la clave de subida** en Play Console: **Protegida con Play → Protección de Play Store → Gestiona la firma de aplicaciones de Play**
-([Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=es)). Si no coincide, no lo subas. **No toques «Cambiar clave»:** quien ya tiene el juego dejaría de recibir actualizaciones.
+**A. Comparar el certificado.** En Play Console: **Protegida con Play → Protección de Play Store → Gestiona la firma de aplicaciones de Play**
+([Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=es)). Mira el **certificado de la clave de subida**, no el de la clave de firma de la aplicación, que es otro. Tiene que decir:
+
+- SHA-1: `FE:79:5E:85:49:C6:87:87:68:CB:23:DF:1B:13:F9:CE:33:0B:8A:C1`
+- SHA-256: `4B:44:04:F1:0B:7F:31:0B:98:55:58:65:79:0E:F3:5D:A1:51:69:C4:B2:40:BF:DB:F3:ED:CE:9A:D3:95:0A:DB`
+
+Si no coincide, no lo subas. **No toques «Cambiar clave»:** quien ya tiene el juego dejaría de recibir actualizaciones.
+
+**B. Confirmar el código 4** (§2).
 
 **C. Subirlo a la prueba interna** ([Google](https://support.google.com/googleplay/android-developer/answer/9859348?hl=es))
 
 1. **Probar y publicar → Pruebas → Prueba interna → Crear nueva versión.**
-2. Sube `app-release.aab`. Tiene que decir **4 (1.1.0)**. Si dice 3, es el paquete viejo: quítalo.
+2. Sube ese `app-release.aab`. Tiene que decir **4 (1.1.0)**. Si dice 3, es el paquete viejo: quítalo.
 3. Pega las notas de [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md) → **Siguiente** → lee los avisos → guarda y publica en la prueba interna.
 4. Pestaña **Testers:** una lista con tu correo de Google y los de quienes vayan a probar (hasta 100). Copia el enlace para participar.
 5. Cada quien abre ese enlace en el teléfono, acepta y actualiza desde Google Play. No instales un APK aparte: la firma es otra.
@@ -172,7 +120,7 @@ Ese SHA-1 tiene que ser el del **certificado de la clave de subida** en Play Con
 
 **E. A Producción,** solo si pasa §7: en la versión de la prueba interna, **promover a Producción**. Es el mismo archivo que se probó. Si se puede, por etapas: empezar con un 20 %.
 
-Si algo sale mal en Google Play no se vuelve a un código menor: se detiene el lanzamiento y se sube una corrección con el código 5. Al publicar el 4, se pone `ULTIMO_EN_PLAY = 4`.
+Si algo sale mal en Google Play no se vuelve a un código menor: se detiene el lanzamiento y se sube una corrección con el código 5. Después de subir el 4, `ULTIMO_EN_PLAY` pasa a 4, junto con CX-52 (§9).
 
 **No sirven para publicar:** el paquete de la corrida 5 (código 3) ni los APK de `2026-12-30-APK-M35`, que llevan la llave de depuración y herramientas de medición.
 
@@ -197,11 +145,11 @@ Sin prototipos y sin la comparación A-B-B-A: solo saber si se puede jugar. **Si
 
 ## 8. Lo que no se ha comprobado
 
-- **Ningún teléfono real** con esta versión. En el emulador (Android 16) abre, muestra la introducción y el menú dice «1.1.0». Sirve para eso, no para medir fluidez.
+- **Ningún teléfono real** con esta versión. En el emulador, el paquete verificado abre, muestra la introducción y llega a la elección de dificultad. Sirve para eso, no para medir fluidez.
 - **iPhone y Safari:** aquí no hay con qué. En un iPhone el navegador no permite pantalla completa ni fijar la orientación.
-- **La llave de subida y el código 4:** solo los puede confirmar el creador.
-- **El flujo de GitHub con la revisión nueva:** la revisión se probó aquí; la corrida completa se verá con el próximo envío.
-- **La vista previa en WhatsApp y Facebook:** solo se ve cuando esté publicada.
+- **Actualizar desde la 1.0.2 conservando la partida:** hace falta la firma de Google, así que solo se ve con la prueba interna.
+- **El certificado de subida y el código 4:** solo los puede confirmar el creador.
+- **La vista previa en WhatsApp y Facebook:** Codex comprobó las etiquetas y la imagen publicadas, no lo que cada red tiene guardado.
 
 ## 9. Después del lanzamiento
 
@@ -209,3 +157,7 @@ Nada de esto lo retrasa:
 
 - **La primera descarga** hasta la pantalla de audífonos pesa 8,2 MB: 2,9 son la imagen de carga y 3,3, las voces. Se puede bajar.
 - CL-10, CL-11, las manos, la botella y el escondite del 402 ([cómo probarlos](../pruebas/GUIA-PROTOTIPOS.md)).
+- **CX-52, el verificador de GitHub** (`revisarPublicacion.mjs`): deja pasar una versión parecida pero equivocada, un paquete sin `index.html`, archivos de más, la botella y otro identificador. **El paquete de §6 no tiene ninguno
+  de esos problemas:** se revisó a mano. Hay que corregirlo antes de generar el siguiente.
+- **CL-12, Node.js 20 en GitHub Actions:** `checkout@v4`, `setup-node@v4` y `upload-artifact@v4` están hechas para una versión retirada. GitHub las ejecuta hoy con Node 24 y funcionan. Mantenimiento: pasarlas a su versión nueva y
+  verificar el paquete que salga ([GitHub](https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/)).

@@ -7,86 +7,65 @@
 
 | Campo | Valor |
 |---|---|
-| Revisión | **R30** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
-| Intervención | **M37** ([D-065](DECISIONS.md#d-065)): versión oficial, Google Play y prueba de los prototipos |
-| Git | `sprint-5`, HEAD `77b2fa7`, igual que `origin/sprint-5` y `origin/main`; stash `b230cdbc`. Lo de M37 está sin commit |
-| Codex leído | `CODEX-REPORT.md` **R18** (`ca75e7e0…`), sobre M36 |
-| Anterior | [R29](historial/2026-12-31-CLAUDE-REPORT-R29.md) (`84e25f9e…`, M36) |
+| Revisión | **R31** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
+| Intervención | **M38** ([D-066](DECISIONS.md#d-066)): verificación directa del paquete de Google Play |
+| Git | `sprint-5`, HEAD `a3ec6e6`, igual que `origin/sprint-5` y `origin/main`; stash `b230cdbc`. Solo hay documentos sin commit |
+| Codex leído | `CODEX-REPORT.md` **R19** (`b588b04e…`), sobre M37 |
+| Anterior | [R30](historial/2026-12-31-CLAUDE-REPORT-R30.md) (`a6ee1759…`, M37) |
 
-**La 1.1.0 está lista para guardar y publicar. Para Google Play falta que el creador confirme el código 4** y pruebe el paquete en un teléfono. El juego (`src`) no cambió.
+**El AAB 1.1.0 (código 4) está bien y es apto para la prueba interna. No hay que generar otro.** Antes de subirlo, el creador compara el certificado y confirma que el código 4 está libre.
 
-## 1. Estado de los hallazgos
+## 1. El paquete [VERIFICADO]
 
-| Hallazgo | Estado |
-|---|---|
-| **CX-47** y **CX-50** · la herramienta de Android | **Cerrados** por el creador |
-| **CX-51** · la web publicada dice «0.1.0» y Android, 1.0.2 (3) | **Corregido en C:, sin commit.** Falta el `versionCode` y publicarlo |
-| **CL-10** y **CL-11** | Aplazados |
-| **CX-16** y **CX-48** | Suspendido; registrado |
-
-**Un error mío de M36.** Escribí que el paquete se firmaba en Android Studio y no vi que `.github/workflows/android-release.yml` ya lo firma con cada envío a `main`. Por eso la publicación de la web generó un paquete con
-código 3, que no sirve. Lo señaló Codex. Los documentos quedaron corregidos.
-
-## 2. La versión [VERIFICADO]
-
-- `package.json`, `package-lock.json` y `versionName`: **1.1.0**. El manifiesto declara la app como juego.
-- **`versionCode` sigue en 3 a propósito,** hasta que el creador confirme el 4. El comando está en [LANZAMIENTO §3](../lanzamiento/LANZAMIENTO-1.1.0.md).
-- El menú dice «Versión 1.1.0+77b2fa7» en la web de producción y en Android, visto en el emulador.
-
-## 3. GitHub Actions y Google Play
-
-**Dos cambios en el flujo, sin tocar llaves, secretos ni identificador:**
-
-- **El menú de Android dirá el commit de verdad.** Antes habría dicho «+local».
-- **Una revisión antes de firmar** (`herramientas/android/revisarPublicacion.mjs`): la versión, el código, que lo de adentro sea lo recién compilado y que no haya prototipos. Si algo falla, no hay paquete: con el código 3, ya no
-  sale otro. Se probó con cinco casos, uno bueno y cuatro malos.
-
-**[HIPÓTESIS]** La corrida completa en GitHub saldrá bien: se ensayó aquí todo menos la firma, y la firma ya funcionó en cuatro corridas. Se confirma con el próximo envío.
-
-**No cambié,** aunque convendría después: el flujo usa `npm install` y no `npm ci`.
-
-## 4. Los prototipos [VERIFICADO]
-
-La [guía](../pruebas/GUIA-PROTOTIPOS.md) dice cómo abrirlos en local, dónde ir, los controles y cómo volver a lo normal. La seguí paso a paso: manos con sus dos variantes, grabadora, golpe, gestos, botella y escondite funcionan sin
-errores. **Siguen fuera de producción:** no hizo falta cambiar ninguna configuración.
-
-## 5. Al compartir el enlace [VERIFICADO en la compilación]
-
-`index.html` lleva las etiquetas Open Graph y de X, y `public/portada.jpg`, una imagen de 1200 × 630 y 86 KB. Es una escena real del Piso 4 con el Inquilino a contraluz, sin prototipos ni nada del final. No usé la imagen de carga:
-muestra una criatura que no está en el juego y no se sabe de dónde salió. **La vista previa solo se verá después de publicar.**
-
-## 6. Lo que decide o confirma el creador
-
-1. **El código más alto en Play Console.** Si es 3, se usa el 4.
-2. **La portada,** `public/portada.jpg`: si le gusta.
-3. **Guardar y publicar** con los comandos de [LANZAMIENTO §3](../lanzamiento/LANZAMIENTO-1.1.0.md). Un solo envío a `main` publica la web y genera el paquete.
-4. **El certificado de subida:** que coincida con el del paquete (§6 B).
-5. **En qué teléfono** se valida. El Realme sigue suspendido.
-6. **Qué prototipos entran** al juego, después de probarlos.
-
-**Riesgos que quedan**
-
-- Ningún teléfono real ha corrido esta versión, y Safari en iPhone no se ha probado.
-- Al publicar, la 1.0.2 deja de estar a un paso en Vercel. La vuelta atrás con Git se ensayó y la deja idéntica.
-- La nota «tu partida se conserva» se quitó de las novedades de Google Play hasta verla en un teléfono.
-
-## 7. Pruebas
+`C:\ElMundoDeManu_GameStudio\Respaldos\LasParedesOyen\Play-1.1.0-codigo-4\app-release.aab` · SHA-256 `f559771af2eb1cd4301022d80faa5d3035af209d93d9cf45070adca9ed30b196`
 
 | Qué | Resultado |
 |---|---|
-| Tipos, del juego y de las pruebas | 0 y 0 errores |
-| Unitarias, con el corredor propio (no es Vitest) | 905 de 905 |
-| Recorridos de los prototipos | 23 de 23 (se sabe por el código de salida: el registro se perdió) |
-| Recorridos de la interfaz, con el `index.html` nuevo | 11 de 11 |
-| Producción: versión, etiquetas, F8, `__juego` y errores | Correcto |
+| Origen | El ZIP tiene la misma huella que publica GitHub para la corrida 52920800150, commit `a3ec6e6` |
+| Firma | Válida, con todas las entradas cubiertas |
+| Manifiesto | `com.elmundodemanu.lasparedesoyen`, 1.1.0, código 4, juego, sin modo de depuración. Solo pide Internet |
+| Recursos | 175 de 175 archivos idénticos a una compilación limpia de `a3ec6e6`. Sobran dos, vacíos, de Capacitor |
+| Commit | Una sola versión en todo el paquete: `1.1.0+a3ec6e6` |
+| Manos, botella, escondite, F8, sondas y herramientas | Ninguno. La misma búsqueda sí los encuentra en dos compilaciones de control |
+| En el emulador | Abre, el menú dice «1.1.0+a3ec6e6», llega a la elección de dificultad y F8 no hace nada |
 
-No se corrió la batería completa: nada de `src` cambió desde la de M36. El detalle está en las [evidencias de M37](historial/2026-12-31-claude-evidencias-M37.md).
+**Certificado con el que está firmado,** para comparar con el de **subida** en Play Console:
 
-**Observación menor, sin tocar:** la bolsa de basura del pasillo del Piso 4 es una esfera negra perfecta. Está así desde la primera versión.
+- SHA-1: `FE:79:5E:85:49:C6:87:87:68:CB:23:DF:1B:13:F9:CE:33:0B:8A:C1`
+- SHA-256: `4B:44:04:F1:0B:7F:31:0B:98:55:58:65:79:0E:F3:5D:A1:51:69:C4:B2:40:BF:DB:F3:ED:CE:9A:D3:95:0A:DB`
 
-## 8. Para Codex: revisión focalizada
+El detalle está en las [evidencias de M38](historial/2026-12-31-claude-evidencias-M38.md).
 
-- **`revisarPublicacion.mjs`** y los dos cambios de `android-release.yml`: que no haya forma de firmar un código repetido ni un prototipo, y que ningún secreto quede a la vista.
-- **[LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md):** los comandos de §3 y §4, y los pasos de §6.
-- **`index.html`:** las etiquetas y la imagen.
-- **[GUIA-PROTOTIPOS](../pruebas/GUIA-PROTOTIPOS.md):** que lo que promete sea lo que hace el código.
+## 2. Estado de los hallazgos
+
+| Hallazgo | Estado |
+|---|---|
+| **CX-51** · versiones distintas en la web y en Android | Corregido y publicado; Codex lo verificó en R19. Falta que el creador lo cierre |
+| **CX-52** · el verificador acepta paquetes malos | **Abierto,** para después. Codex tiene razón. Ninguno de sus casos está en este paquete: los provoqué en copias y los siete se detectan |
+| **CL-12** · Node.js 20 en GitHub Actions | **Nuevo, mantenimiento.** `checkout@v4`, `setup-node@v4` y `upload-artifact@v4` ya corren con Node 24, forzadas por GitHub, y la corrida salió bien. No se tocó el flujo |
+| **CL-10** y **CL-11** | Aplazados |
+| **CX-16** y **CX-48** | Suspendido; registrado |
+
+**[PROPUESTA]** Corregir CX-52 y CL-12 juntos, antes de generar el paquete siguiente. Ahí `ULTIMO_EN_PLAY` pasa a 4.
+
+## 3. Lo que hace el creador
+
+1. **Confirmar que no hay ningún código 4** en Play Console, borradores y pruebas incluidos. Hoy ve 1, 2 y 3.
+2. **Comparar el certificado** (§1).
+3. **Subir ese archivo a la prueba interna,** con los pasos de [LANZAMIENTO §6](../lanzamiento/LANZAMIENTO-1.1.0.md).
+4. **Decir en qué teléfono** se prueba (§7 de la misma guía). El Realme sigue suspendido.
+5. **Promover ese mismo paquete** a producción, si pasa.
+
+**Hasta entonces, nada a `main`:** cada envío genera otro paquete con código 4 y vuelve a desplegar la web. Estos documentos van a `sprint-5`.
+
+## 4. Lo que no está comprobado
+
+- **Ningún teléfono real** con esta versión, ni la actualización desde la 1.0.2 conservando la partida. Necesita la firma de Google: solo se ve con la prueba interna.
+- **El certificado y el código 4** en Play Console.
+- No se jugó una partida en el emulador ni se corrieron las pruebas del juego: `src` no cambió desde la batería de M36.
+
+## 5. Para Codex: revisión focalizada
+
+- Las [evidencias de M38](historial/2026-12-31-claude-evidencias-M38.md): si falta algún control sobre el paquete real.
+- [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md): §3 se redujo a lo ya hecho y §6 parte del paquete verificado.
+- Pendiente de R19, sin tocar: aclarar en la guía de los prototipos cuándo el 402 no deja esconderse.
