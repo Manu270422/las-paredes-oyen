@@ -1164,3 +1164,20 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
   presentes las mediciones del emulador como resultados del Realme C55.» Pruebas focalizadas, tipos y compilación. Sin Vitest, B8, mediciones
   restringidas, dependencias nuevas, commits, push, merge, publicación, versión de Android ni llaves. Se conservan el stash y `estructura.txt`.
 - **Estado:** ver `CLAUDE-REPORT.md` R28.
+
+### D-064
+
+- **Fecha:** 2026-12-30 · **Referencia:** M36, «Preparación del lanzamiento oficial», con Codex R17 y ChatGPT
+- **Decidido:**
+  - **Cerrar CL-09,** según la recomendación de Codex. Se conservan los cierres anteriores.
+  - **CL-10 se aplaza.** CX-16 sigue suspendido y CX-48, registrado.
+  - **Las manos, la botella y el escondite del 402, fuera de producción.** «No quiero que las funcionalidades experimentales retrasen el lanzamiento.»
+  - **La prioridad es publicar** una versión estable, segura, jugable y profesional del Capítulo 1, en la web y en Google Play.
+- **Autorizado:** corregir CX-47, CX-50 y los controles secundarios de Codex R17, sin usar el Realme; congelar el contenido y revisar la versión de producción; correr
+  la batería completa final sobre una instantánea estable; preparar los comandos para respaldar, fusionar `sprint-5` con `main` y volver atrás; proponer la 1.1.0
+  (código 4), un plan breve de validación física sin prototipos y el material promocional, sin revelar el desenlace.
+- **Restricciones:** solo desde `C:`; nada en `D:`. Sin mecánicas nuevas, dependencias, Vitest, B8 ni mediciones restringidas. Sin commits, push, merge ni publicaciones.
+  «No modifiques todavía la versión, las llaves ni la firma hasta que revisemos tu propuesta.» «No ejecutes todavía la fusión ni el despliegue.» Los APK
+  experimentales no se publican. Se conservan el stash, los respaldos y `estructura.txt`. Sin coautorías automáticas.
+- **Pendiente de él:** lo de la sección 6 de `CLAUDE-REPORT.md` R29.
+- **Estado:** ver `CLAUDE-REPORT.md` R29 y [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md).

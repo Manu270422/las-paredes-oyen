@@ -7,85 +7,96 @@
 
 | Campo | Valor |
 |---|---|
-| Revisión | **R28** · 2026-12-30 · Claude Code (Claude Opus 5.6) |
-| Intervención | **M35** ([D-063](DECISIONS.md#d-063)): compatibilidad gráfica y preparación de la validación móvil |
-| Git | `sprint-5`, HEAD `451a592`, igual que `origin/sprint-5`; stash `b230cdbc`. Lo de M35 está sin commit |
-| Codex leído | `CODEX-REPORT.md` **R16** (`f7d348c4…`), sobre M34 |
-| Anterior | [R27](historial/2026-12-30-CLAUDE-REPORT-R27.md) (`b1899670…`, M34) |
+| Revisión | **R29** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
+| Intervención | **M36** ([D-064](DECISIONS.md#d-064)): preparación del lanzamiento oficial del Capítulo 1 |
+| Git | `sprint-5`, HEAD `b6d357b`, igual que `origin/sprint-5`; stash `b230cdbc`. Lo de M36 está sin commit |
+| Codex leído | `CODEX-REPORT.md` **R17** (`5fdadbfd…`), sobre M35 |
+| Anterior | [R28](historial/2026-12-30-CLAUDE-REPORT-R28.md) (`380b9319…`, M35) |
+
+**No encontré ningún bloqueante en el juego: por mi parte, la web se puede publicar.** Faltan la aprobación del creador y, para Google Play, probar el paquete en un teléfono.
 
 ## 1. Estado de los hallazgos
 
 | Hallazgo | Estado |
 |---|---|
-| **CX-49** · las luces de los cerros | **Cerrado** por el creador |
-| **CX-45**, **CX-46** y la recuperación gráfica | Cerrados |
-| **CX-47** · la comparación de Android | Los casos de R16, **corregidos. Abierto hasta que lo revise Codex** |
-| **CL-09** · diez `smoothstep` al revés | **Corregidos. Abierto hasta que lo revise Codex** |
+| **CL-09** · diez `smoothstep` al revés | **Cerrado** por el creador |
+| **CX-47** y **CX-50** · la herramienta de Android | **Corregidos. Abiertos hasta que los revise Codex.** No tocan el juego |
+| **CL-10** · los escombros a través del polvo | Aplazado por el creador |
+| **CL-11** · la linterna pegada a la pared | **Nuevo, sin tocar.** Baja (§3) |
 | **CX-16** y **CX-48** | Suspendido; registrado |
-| **CL-10** · en Ultra se ven los escombros a través del polvo | **Nuevo, sin tocar** (§3) |
 
-## 2. CX-47 [VERIFICADO]
+## 2. La herramienta de Android, Codex R17 [VERIFICADO]
 
-Los casos de R16 concluían y ya no concluyen. La causa de fondo era que la comparación le creía al resumen de cada archivo. Ahora **vuelve a juzgar con los datos**:
+- **Los cuadros, por intervalo:** en cada muestra, los que cuenta la sonda de las manos tienen que ser los cronometrados. Se revisa antes del 95 %.
+- **El calor:** todas las lecturas pasan por la misma parada, también la que se guarda en la muestra, y la app se cierra. Un paseo con un aviso de 3 o más no se compara.
+- **Los puntos:** tienen que ser vueltas completas más lo recorrido de la que va, enteros y sin retroceder.
+- **Los tiempos negativos** invalidan la apertura, `cargaMs` incluido.
+- **La memoria:** si a una muestra le falta la app o la página, dice «medida a medias» y no compara ese total. Los cuadros por segundo siguen valiendo.
 
-- **Las doce aperturas juntas:** 2 °C como mucho entre todas, antes de separar la primera de las demás. Los cuatro paseos, igual entre ellos.
-- **Cada bloque:** la primera apertura recién instalada y dos más, en ese orden. Dos bloques de cada APK, en A-B-B-A.
-- **`conManos`:** sí o no. Cualquier otra cosa invalida el bloque.
-- **Los paseos:** recorrido y manos se juzgan otra vez con las muestras; el total tiene que salir de ellas y durar lo pedido. En `auto` no se compara.
+Los casos de R17 concluían con M35 y ya no concluyen. Las pruebas nuevas no necesitan teléfono, y la tanda guardada del emulador se juzga igual que antes. **No se usó el Realme.**
 
-**Para no volver sobre esto,** una prueba daña cada dato de los archivos de una tanda, uno por uno y también en los cuatro bloques a la vez. Con la versión de M34 seguía concluyendo con
-41 datos que importan; ahora, con ninguno. Los que no cuentan están en una lista a la vista. Los 132 controles anteriores se conservan, ya escritos en el proyecto.
+## 3. La web [VERIFICADO]
 
-**Aperturas y paseos se miran por separado,** y es a propósito: nunca se comparan entre sí, y cada paseo empieza algo más caliente por las tres aperturas de antes, igual en A que en B.
-Juntarlos tumbaría tandas buenas. Quedó escrito en el [plan](../pruebas/plan-android-M35.md).
+- **La versión de producción:** 174 archivos, 26,6 MB. Sin F8, sondas, manos, botella, escondite ni direcciones locales. El juego es el de M35: solo cambia la política de privacidad.
+- **Las partidas:** 19 de 19 de la versión publicada siguen en la nueva, y 20 de 20 al revés, en cada punto de control de los cuatro pisos. Si hay que volver atrás, nadie pierde la suya.
+- **Abierta como la abre un jugador, seis de seis sin errores del juego:** escritorio, escritorio con una partida de la versión publicada, dos celulares, vertical («Gira tu dispositivo») y tableta. Todo simulado en
+  Chrome. Los botones táctiles caben en 640 × 360, «Continuar» funciona, y los Créditos abren licencias y privacidad.
+- **Abre más rápido:** unos 10 s contra 28 a 29 s de la publicada, en este computador. A 10 Mbps, 13 contra 30.
+- **Recargar doce veces y entrar a jugar no cierra la pestaña ni acumula memoria.**
+- **La caché:** no hay service worker y el sitio pide revisar cada archivo. La actualización llega al recargar.
+- **Vercel:** `main` publica sola. La vista previa de `b6d357b` compiló bien.
+- **La fusión y la reversión** se ensayaron en un clon: sin conflictos, y al revertir vuelve exactamente lo publicado hoy.
 
-**Añadido a la herramienta:** si después de descansar el teléfono sigue a más de 2 °C de como empezó, la tanda para. Ya no podría concluir y solo gastaría una batería que está mal.
+**CL-11 · Baja · [PROPUESTA].** Con la linterna encendida y la cara contra una pared, el círculo de luz sale con los bordes partidos. **Ya pasa en la versión publicada.** Lo vi en las capturas de M36 y es el resto de algo que M29
+corrigió para distancias normales. **[HIPÓTESIS]** El margen de las sombras (`normalBias`, en `Linterna.ts:42`) deja corto el dibujo de la luz a menos de medio metro. Tocarlo cambia cómo alumbra la linterna en todo
+el juego: por eso no lo hice con el contenido congelado.
 
-## 3. CL-09 [VERIFICADO]
+**Política de privacidad 1.2, por revisar.** Le faltaban dos cosas ciertas: el juego guarda en el dispositivo un registro técnico de las últimas cinco sesiones, y las frases sin grabar las lee la voz
+del sistema. **La publica el creador a su nombre: va en un commit aparte para que la lea.**
 
-Los diez, con `1.0 - smoothstep(menor, mayor, x)`: la camioneta, las salpicaduras, tres del asfalto y cinco de la mirilla.
+## 4. Google Play
 
-- **La imagen es la misma** en Baja, Media y Alta: lluvia, camioneta, asfalto mojado, mirilla y derrumbe (cayendo, con polvo y asentado). Como mucho cambia algún píxel suelto, un
-  nivel de 255: es redondeo.
-- **La comparación los ve:** al apagar cada uno, la imagen cambia.
-- **No queda ninguno al revés** en `src` ni en lo que el juego manda a compilar. Una prueba unitaria lo vigila.
-- **En Baja solo se usan los tres del asfalto.** No lleva salpicaduras ni gotas, y su mirilla es un círculo de CSS.
-- **Falta** verlo en un celular. Aquí la imagen ya salía bien antes: esto evita que otra tarjeta gráfica pinte otra cosa, y eso el PC no lo puede demostrar.
+- **Propuesta:** 1.1.0, código 4, y declarar la app como juego en el manifiesto. **No se cambió nada.** Nota: el menú de la web dice hoy «0.1.0».
+- **Requisitos:** API 36, sin código nativo, un solo permiso (Internet) y ninguno nuevo.
+- **El tamaño:** No es para publicar: el definitivo lo genera y lo firma el creador. El de prueba, compilado en una copia aparte con la versión propuesta, pesa 24,7 MB.
+- **Falta** lo que solo puede hacer el creador: confirmar el código y la llave de subida, firmar, y actualizar un teléfono que tenga la 1.0.2 y una partida.
 
-**CL-10 · Baja · [PROPUESTA].** Mirando las capturas: en calidad Ultra (`alta`), cuando el polvo es más espeso, se dibujan los escombros a través de él. Ya pasaba. **[HIPÓTESIS]** Las sombras de los
-rincones (SSAO) se suman después del polvo. No lo toqué: es de aspecto y no estaba autorizado.
+Los pasos, los comandos y la validación física están en [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md); los textos, en [MATERIAL-1.1.0](../lanzamiento/MATERIAL-1.1.0.md).
 
-## 4. Resultados
+## 5. Batería completa [VERIFICADO]
 
-- **Navegador: 32 de 32** (`medicionAndroid` 12, `calleM32` 6, `mirilla` 8, `sombreadoresM35` 6).
-- **Unitarias, con el corredor propio que no es Vitest:** 905 de 905. **Tipos:** 0 y 0.
-- **Compilación de producción:** correcta, sin nada experimental. Frente a M34 solo cambian esas diez expresiones. `dist` quedó actualizado.
-- **No repetí la batería completa:** el resto del juego no cambió.
+Sobre una instantánea fija: la huella de `src`, `public`, `pruebas`, `herramientas` y `android` es la misma antes y después (`55a06f6bd4af6b0b`).
 
-Las salidas están en [evidencias de M35](historial/2026-12-30-claude-evidencias-M35.md).
+| Qué | Resultado |
+|---|---|
+| Tipos, del juego y de las pruebas | 0 errores y 0 errores |
+| Unitarias, con el corredor propio (no es Vitest) | 905 de 905, en 59 archivos |
+| Compilación de producción | Correcta |
+| Recorridos en el juego real, 298 en 57,6 min | **294 pasan, 2 fallan y 2 se saltan** (las mediciones restringidas) |
 
-## 5. Lista para medir, sin medir
+**Los dos fallos son de las pruebas, no del juego:**
 
-- **Dos APK nuevos** del mismo código, `M35-sin-manos` y `M35-con-manos`, en los respaldos del creador (`2026-12-30-APK-M35`). Los de M31 no traían la calle nueva.
-- **El [plan de M35](../pruebas/plan-android-M35.md)** dice qué preparar, qué se corre y con qué se decide.
-- **La herramienta se ensayó en un emulador** con la tanda completa: los ocho archivos se juzgaron bien, sin reparos falsos. No concluyó, y es lo correcto: ahí el mismo APK varía más de lo
-  que se quiere medir. De esos números no se saca nada sobre las manos ni sobre el Realme.
-- **De ahí salió un arreglo:** si el juego no cargaba, la herramienta se iba y lo dejaba abierto, calentando el teléfono. Ahora lo cierra siempre que se detiene.
-- **En el Realme C55 no se ha medido nada.** CX-16 sigue suspendido. Hacen falta la autorización del creador y con qué cargar el teléfono: tiene la batería gastada.
+- **`robustezM20`, «una excepción suelta no congela el juego»:** el juego siguió dibujando. La prueba a veces se adelantaba: su error caía en el dibujo de preparación de la carga (`calentar`), que lo atrapa a
+  propósito. Volvió a fallar 1 de 3 veces. **Ajusté la prueba** para que dañe un fotograma del bucle; pasa 6 de 6. Es el único cambio después de la batería, con la guía de la herramienta.
+- **`porteriaM28`, «no deja geometrías atrás»:** contó 114, 109 y 114, con tope 113. No hay fuga: en seis visitas seguidas son siempre 114 y ninguna queda fuera de la escena. La segunda cuenta se tomó antes de que se
+  dibujaran cinco objetos. Repetida sola, 3 de 3. **No la toqué.**
 
-Las manos, la botella y el escondite siguen fuera de producción.
+Las salidas están en [evidencias de M36](historial/2026-12-30-claude-evidencias-M36.md).
 
-## 6. Lo que falta
+## 6. Lo que decide el creador
 
-1. **Codex** revisa CX-47 y CL-09.
-2. **El creador:** los commits de M35, jugar la versión de producción, revisar textos y voces, y la recuperación con `npm ci`.
-3. **El creador decide:** cuándo se mide en el teléfono, CL-10, si el repositorio pasa a privado (hoy sigue público) y, después de medir, las manos, la botella y el escondite.
-4. **Con permiso:** la versión de Android (hoy 1.0.2, código 3), el paquete firmado, `main` y publicar.
+1. **Aprobar la 1.1.0**, el código 4 y la línea del manifiesto.
+2. **Leer la política de privacidad 1.2.**
+3. **Jugar la vista previa** en un celular y dar el visto bueno para fusionar.
+4. **Con qué Android** se valida el paquete. El Realme sigue suspendido.
+5. Si CL-11 y la imagen al compartir el enlace van en esta versión o en la siguiente. **Recomiendo la siguiente.**
+
+**Riesgos que quedan:** ningún teléfono real ha corrido esta versión, y Safari en iPhone no se ha probado.
 
 ## 7. Para Codex: revisión focalizada
 
-- **`sondas.mjs`:** `juzgarArchivo`, `juzgarArranques`, `juzgarPaseo`, `corridasDe` y `comparar`. Tus casos y el barrido están en `medicionAndroid.spec.ts`; la tanda inventada, en `tandaAndroid.ts`.
-  Lo que más sirve: si algo de la lista `LIBRES` debería contar.
-- **Los diez de CL-09:** `Camioneta.ts:192`, `SalpicadurasLluvia.ts:61`, `SueloMojado.ts:162, 167 y 168`, `postproceso.frag.glsl:123, 124, 125, 131 y 132`. Se comparan con
-  `sombreadoresM35.spec.ts` (menos de un minuto con tres navegadores).
-- `calleM32.spec.ts` solo cambia de sitio: lo común pasó a `ayudasCalle.ts`.
+- **`sondas.mjs`:** `juzgarArranque`, `juzgarApertura`, `juzgarRecorrido`, `juzgarPaseo`, `paradaTermica` y `vigilante`. En `medirAndroid.mjs`, que ninguna lectura de temperatura se escape de `vigilarTemperatura`: quedan
+  directas las de antes de empezar, el final del descanso y las que solo se anotan.
+- **[LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md):** los comandos de §2, §3 y §4, y los requisitos de §5.
+- **`public/privacidad.html`:** que diga lo que hace el código (`src/telemetria`, `src/voz`).
+- **[MATERIAL-1.1.0](../lanzamiento/MATERIAL-1.1.0.md):** que nada prometa lo que no está ni cuente el final.

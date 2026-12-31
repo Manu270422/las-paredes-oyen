@@ -4,7 +4,10 @@
 > traen la calle de M32 ni las correcciones que vinieron después. La sesión sin cable y los criterios del juego solo siguen en el
 > [plan de M29](plan-android-M29.md).
 
-> **Listo, pero sin ejecutar: la medición sigue suspendida (D-060, D-063).** En el teléfono no se ha medido nada de esto. La herramienta se ensayó
+> **Esta medición es para decidir lo de las manos. No hace falta para publicar el Capítulo 1:** para eso está la validación corta de
+> [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md), con el paquete de Google Play.
+
+> **Listo, pero sin ejecutar: la medición sigue suspendida (D-060, D-063, D-064).** En el teléfono no se ha medido nada de esto. La herramienta se ensayó
 > en un emulador, con la tanda completa, solo para comprobar que funciona: sus números no son del Realme. Antes de empezar, el creador tiene que
 > autorizarla y tener con qué cargar el teléfono: la batería está gastada y falta el cargador original.
 
@@ -41,7 +44,7 @@ Están en la carpeta de respaldos del creador, en `2026-12-30-APK-M35`. Si despu
 
 `tanda` hace sola el orden **A-B-B-A**. En cada bloque, lo mismo: quita la app de prueba y la instala de cero, abre el juego tres veces
 (la primera es de verdad la primera: lo confirma Android) y pasea. Entre bloques descansa con la pantalla apagada hasta volver a la
-temperatura del primero, quince minutos a lo más. **Si Android da un aviso térmico severo, o si algo falla, cierra la app y para.**
+temperatura del primero, quince minutos a lo más. **Si Android da un aviso térmico severo en cualquier lectura, o si algo falla, cierra la app y para.** Un paseo que registre ese aviso no se compara (M36).
 Las sesiones pueden ir en días distintos: cada `tanda` se compara solo consigo misma.
 
 ## Qué mide cada número
@@ -53,7 +56,8 @@ Las sesiones pueden ir en días distintos: cada `tanda` se compara solo consigo 
 | Las manos | que se piden | que se cargan, y el primer cuadro que las dibuja |
 
 En los paseos, además de los cuadros por segundo, la memoria y la temperatura, cuenta en cuántos cuadros se dibujaron las manos y cuál de
-los dos modelos fue. **Sin el modelo que toca en el 95 % de los cuadros, la corrida no vale**; tampoco si se mezclan los dos. Si faltan desde el principio, ni empieza.
+los dos modelos fue. **Sin el modelo que toca en el 95 % de los cuadros, la corrida no vale**; tampoco si se mezclan los dos, ni si en algún
+tramo la cuenta de las manos no coincide con los cuadros dibujados (M36). Si faltan desde el principio, ni empieza.
 
 **El calor.** Cada apertura y cada paseo tienen que empezar por debajo de 34 °C y sin aviso térmico. Además, **las doce aperturas de la tanda no pueden
 diferir en más de 2 °C entre sí**, contando juntas las primeras y las siguientes (M35); los cuatro paseos, lo mismo entre ellos. Aperturas y paseos se miran
