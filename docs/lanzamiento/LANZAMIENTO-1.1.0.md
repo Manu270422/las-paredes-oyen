@@ -1,132 +1,116 @@
 # Lanzamiento del Capítulo 1 · versión 1.1.0
 
-> Para el creador, que ejecuta cada paso, y para Codex, que lo revisa. **Es una propuesta: no se ha fusionado, publicado ni firmado nada, y la versión no
-> se ha cambiado.** Preparado el 2026-12-30 (M36, [D-064](../colaboracion/DECISIONS.md#d-064)). Los textos para la tienda y las redes están en
-> [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md).
+> Para el creador, que ejecuta cada paso, y para Codex, que lo revisa. Actualizado el 2026-12-31 (M37, [D-065](../colaboracion/DECISIONS.md#d-065)).
+> Los textos para la tienda y las redes están en [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md).
 
-## 1. Orden
+## 1. Dónde va
 
-1. Guardar en `sprint-5` lo de M36 (los comandos están al final de esta sección).
-2. Aprobar la versión y aplicarla (§2).
-3. Jugar la vista previa de Vercel en un celular y en el computador.
-4. Fusionar y publicar la web (§3). Un solo envío a `main`.
-5. Generar el paquete para Google Play, probarlo en la prueba interna y pasarlo a producción (§5 y §6).
+| Paso | Estado |
+|---|---|
+| Fusionar y publicar la web | **Hecho** el 2026-12-31 por el creador (`77b2fa7`). La etiqueta `web-1.0.2` guarda la anterior |
+| Versión 1.1.0 en la web y en Android | **Aplicada en C:, sin commit** (§2). En la web publicada, el menú todavía dice «0.1.0» |
+| Código de Google Play | **Falta que el creador confirme el 4** (§2) |
+| Portada, título y descripción al compartir el enlace | Listos, sin commit (§3) |
+| Paquete para Google Play | Lo genera GitHub al publicar (§6). **El que ya existe, con código 3, no sirve** |
+| Prueba interna y validación en un teléfono | Pendientes (§6 y §7) |
 
-La web y Google Play son independientes: la web puede salir primero.
+## 2. La versión
 
-**Paso 1, en tres commits.** La política de privacidad va aparte para leerla antes:
-
-```powershell
-cd C:\ElMundoDeManu_GameStudio\Proyectos\LasParedesOyen
-git add herramientas/android pruebas/recorridos/medicionAndroid.spec.ts pruebas/recorridos/tandaAndroid.ts pruebas/recorridos/robustezM20.spec.ts
-git commit -m "Medición en Android: cuadros cotejados, parada térmica en cada lectura y datos imposibles"
-
-git --no-pager diff public/privacidad.html    # leerla antes de guardarla
-git add public/privacidad.html
-git commit -m "Política de privacidad 1.2: registro técnico local y voz del dispositivo"
-
-git add docs
-git commit -m "Documentos: preparación del lanzamiento 1.1.0 e informe de M36"
-
-git status --short                 # solo ?? estructura.txt
-git push origin sprint-5
-```
-
-## 2. La versión que propongo
-
-| Dónde | Hoy | Propuesta |
+| Dónde | Antes | Ahora |
 |---|---|---|
 | `package.json` y `package-lock.json` (lo que muestra el menú) | 0.1.0 | **1.1.0** |
 | `android/app/build.gradle`, `versionName` | 1.0.2 | **1.1.0** |
-| `android/app/build.gradle`, `versionCode` | 3 | **4** |
 | `AndroidManifest.xml`, en `<application>` | nada | `android:appCategory="game"` |
+| `android/app/build.gradle`, `versionCode` | 3 | **3, hasta confirmar el 4** |
 
-- **1.1.0 es correcto:** trae contenido nuevo y conserva las partidas.
-- **El 4 hay que confirmarlo** en Play Console → Explorador de app bundles. Google no deja repetir un código, ni siquiera el de un borrador que ya se subió. Si el 4 aparece, se usa el siguiente.
-- **`appCategory="game"`:** con Android 16, en pantallas grandes el sistema deja de respetar la orientación fija, salvo en lo que se declara como juego
-  ([Android](https://developer.android.com/about/versions/16/behavior-changes-16)). Sin esa línea, una tableta puede abrir el juego en vertical y mostrar «Gira tu dispositivo».
+**Confirmar el código.** En [Play Console](https://play.google.com/console), con la app abierta: **Probar y publicar → Últimas versiones y app bundles → Todas las versiones de la aplicación**
+([Google](https://support.google.com/googleplay/android-developer/answer/9844279?hl=es)). Mira el código más alto de toda la lista, borradores y pruebas incluidos: Google no deja repetir ninguno.
 
-Los comandos, cuando se apruebe:
+- Si el más alto es **3**, se usa el **4** y los comandos de §3 sirven tal cual.
+- Si ya hay un **4** o más, avisa antes de seguir: hay que cambiar el número en §3 y en `ULTIMO_EN_PLAY`, de `herramientas/android/revisarPublicacion.mjs`.
 
-```powershell
-npm version 1.1.0 --no-git-tag-version
-$f = "$PWD\android\app\build.gradle"
-$t = [IO.File]::ReadAllText($f).Replace('versionCode 3', 'versionCode 4').Replace('versionName "1.0.2"', 'versionName "1.1.0"')
-[IO.File]::WriteAllText($f, $t)
-$f = "$PWD\android\app\src\main\AndroidManifest.xml"
-$t = [IO.File]::ReadAllText($f).Replace('android:allowBackup="true"', "android:allowBackup=`"true`"`n        android:appCategory=`"game`"")
-[IO.File]::WriteAllText($f, $t)
-git --no-pager diff --stat      # cuatro archivos: package.json, package-lock.json, build.gradle y AndroidManifest.xml
-git add package.json package-lock.json android/app/build.gradle android/app/src/main/AndroidManifest.xml
-git commit -m "Versión 1.1.0"
-git push origin sprint-5
-```
+**`appCategory="game"`:** con Android 16, en pantallas grandes el sistema deja de respetar la orientación fija, salvo en lo que se declara como juego
+([Android](https://developer.android.com/about/versions/16/behavior-changes-16)).
 
-## 3. Publicar la web
+## 3. Guardar y publicar
 
-`main` publica en `almendros.elmundodemanu.com` por medio de Vercel: **el `git push origin main` es la publicación.** Antes, cerrar el juego y Vite.
+**Un solo envío a `main` hace las dos cosas:** publica la web en Vercel y genera el paquete firmado en GitHub. Antes, cerrar el juego y Vite.
+
+**Primero, guardar en `sprint-5`.** El primer bloque pone el código 4: solo después de confirmarlo.
 
 ```powershell
 cd C:\ElMundoDeManu_GameStudio\Proyectos\LasParedesOyen
+$f = "$PWD\android\app\build.gradle"
+[IO.File]::WriteAllText($f, [IO.File]::ReadAllText($f).Replace('versionCode 3', 'versionCode 4'))
+Select-String -Path $f -Pattern versionCode, versionName | ForEach-Object Line     # 4 y "1.1.0"
+```
+
+```powershell
+git add package.json package-lock.json android/app/build.gradle android/app/src/main/AndroidManifest.xml
+git commit -m "Versión 1.1.0, código 4 de Google Play"
+
+git add index.html public/portada.jpg
+git commit -m "Portada, título y descripción al compartir el enlace"
+
+git add .github/workflows/android-release.yml herramientas/android
+git commit -m "Android: revisar versión, código y contenido antes de firmar"
+
+git add docs
+git commit -m "Documentos: guía de prototipos, pasos de Google Play e informe de M37"
+
 git status --short                 # solo ?? estructura.txt
-git fetch origin
-git rev-parse origin/main          # c3e6392ee5f39a961dec8a4e0d343c7db339eb8f; si es otro, parar
-
-# Respaldo de lo que está publicado
-git tag -a web-1.0.2 c3e6392ee5f39a961dec8a4e0d343c7db339eb8f -m "La web publicada antes de la 1.1.0"
-git push origin web-1.0.2
-
-# Fusionar
-git switch main
-git merge --ff-only origin/main
-git merge --no-ff sprint-5 -m "Capítulo 1, versión 1.1.0"
-git --no-pager diff --stat sprint-5           # no debe salir nada
-
-# Publicar
-git push origin main
-
-# Volver a la rama de trabajo
-git switch sprint-5
-git merge --ff-only main
 git push origin sprint-5
 ```
 
-La secuencia se ensayó en un clon desde `c3e6392`: `main` queda idéntico a `sprint-5`, sin conflictos. También sirve hacerlo con un pull request en GitHub, como las veces anteriores.
+**Después, publicar.** Si `origin/main` no es `77b2fa7…`, parar ahí.
 
-**Comprobar después (dos o tres minutos):**
+```powershell
+git fetch origin
+git rev-parse origin/main          # 77b2fa70483255a92dd7d86392bab93703468bbe
+```
 
-- En Vercel, el despliegue de Producción dice «Ready» y es el commit de la fusión.
-- `https://almendros.elmundodemanu.com/` muestra abajo a la derecha «Versión 1.1.0+…», y `/licencias.html` abre. Hoy da 404: sirve para saber que ya es la nueva.
-- En el navegador donde ya se había jugado aparece «Continuar», y sigue donde estaba.
-- Se oye, y en un celular los controles responden.
+```powershell
+git switch main
+git merge --ff-only sprint-5
+git push origin main
+git switch sprint-5
+```
 
-No hay que borrar la caché: el sitio no guarda copias propias y el navegador pregunta cada vez si hay algo nuevo. Quien esté jugando en ese momento sigue en la versión vieja hasta recargar. Si
-algo no le carga, se arregla recargando.
+No es otra fusión: `main` solo avanza hasta `sprint-5`. La secuencia se ensayó en un clon.
+
+**Comprobar a los tres minutos:**
+
+- `https://almendros.elmundodemanu.com/` dice abajo a la derecha «Versión 1.1.0+…», y «Continuar» sigue donde estaba.
+- `https://almendros.elmundodemanu.com/portada.jpg` muestra la portada.
+- En GitHub → **Actions**, la corrida «Build & Sign Android AAB» termina en verde (tarda unos minutos).
+
+**La portada al compartir.** Escribe el enlace en un chat de WhatsApp, sin enviarlo: la vista previa aparece en unos segundos. Si sale la vieja, sin imagen, es la copia que guardó cada aplicación:
+
+- Facebook y WhatsApp: pega el enlace en el [Depurador de Facebook](https://developers.facebook.com/tools/debug/) y pulsa «Volver a extraer».
+- Mientras tanto, compartir `https://almendros.elmundodemanu.com/?v=2` obliga a leerla de nuevo. Abre el mismo juego.
 
 ## 4. Si algo sale mal en la web
 
-**Primero, Vercel** (menos de un minuto): proyecto → Deployments → el despliegue de Producción de `c3e6392` → **Instant Rollback**.
+**Primero, Vercel** (menos de un minuto): proyecto → Deployments → el despliegue de Producción anterior → **Instant Rollback**.
 
-- En el plan gratuito solo se puede volver **al despliegue inmediatamente anterior**. Por eso conviene un solo envío a `main`: con dos, la 1.0.2 ya no queda a un paso.
-- Después de volver atrás, **los envíos nuevos a `main` no se publican solos**. Para retomar, en Vercel se promueve el despliegue nuevo
-  ([Vercel](https://vercel.com/docs/instant-rollback)).
+- En el plan gratuito solo se puede volver **al inmediatamente anterior**. Después de publicar §3, ese es `77b2fa7`: el mismo juego, con el rótulo «0.1.0» y sin portada. **La 1.0.2 ya no queda a un paso en Vercel:** se recupera con Git.
+- Después de volver atrás, **los envíos nuevos a `main` no se publican solos**: hay que promover el despliegue nuevo ([Vercel](https://vercel.com/docs/instant-rollback)).
 
-**Después, Git,** para que `main` diga lo mismo que el sitio:
+**Para volver a la 1.0.2 con Git,** después de publicar §3:
 
 ```powershell
 git switch main
 git pull --ff-only origin main
-git --no-pager log --oneline -1               # la fusión «Capítulo 1, versión 1.1.0»
-git revert -m 1 --no-edit HEAD
+git revert --no-edit 77b2fa7..HEAD
+git revert -m 1 --no-edit 77b2fa7
 git --no-pager diff --stat web-1.0.2          # no debe salir nada
 git push origin main
 git switch sprint-5
 ```
 
-Cuando esté corregido, hay que revertir esa reversión antes de fusionar otra vez: Git cree que `sprint-5` ya entró. `git revert --no-edit <commit de la reversión>` lo devuelve todo. Las dos cosas se ensayaron.
+Se ensayó: queda exactamente lo que publicaba la 1.0.2. Ese envío también genera un paquete de Android con código 3: **no se usa.** Antes de volver a fusionar `sprint-5` hay que revertir esas reversiones.
 
-**Las partidas sobreviven en los dos sentidos.** Se probó en cada punto de control de los cuatro pisos: 19 de 19 partidas de la versión publicada siguen en la nueva, y 20 de 20 de la nueva siguen
-en la publicada.
+**Las partidas sobreviven en los dos sentidos.** Se probó en Chrome en cada punto de control de los cuatro pisos: 19 de 19 partidas de la 1.0.2 siguen en la nueva, y 20 de 20 de la nueva siguen en la 1.0.2.
 
 ## 5. Google Play: requisitos
 
@@ -137,38 +121,60 @@ en la publicada.
 | Tamaño ([Google](https://support.google.com/googleplay/android-developer/answer/9859372?hl=es)) | **Cumple:** unos 24,7 MB, muy por debajo del límite. Medido en una copia aparte, sin la firma definitiva |
 | Permisos | Solo Internet, que ya estaba. Ninguno nuevo |
 | Actualizar sin perder la partida | Mismo identificador, misma dirección interna y mismo formato de guardado. **Falta verlo en un teléfono** con la 1.0.2 instalada |
-| Firma | Play App Signing: Google firma lo que se reparte. El creador firma el paquete con **su llave de subida, la misma de siempre**. El proyecto no guarda llaves ni contraseñas |
+| Firma | Play App Signing: Google firma lo que se reparte. El paquete lo firma **GitHub Actions** con la llave de subida del creador, guardada como secreto de GitHub: la misma de siempre. En el código no hay llaves ni contraseñas |
 | Seguridad de los datos | Sigue siendo cierto «no se recopilan ni se comparten datos»: el registro queda en el teléfono y solo sale si la persona lo exporta |
 | Política de privacidad | **Versión 1.2, por revisar:** ahora cuenta el registro técnico local y que las frases sin grabar las lee la voz del dispositivo |
 | Clasificación de contenido | Hoy, «Adolescentes · Violencia». Hay voces y escenas nuevas: conviene releer el cuestionario y responderlo otra vez si alguna respuesta cambió |
 
-## 6. Google Play: generar y probar el paquete
+## 6. Google Play: el paquete y la prueba interna
 
-**Los APK de `2026-12-30-APK-M35` no sirven para publicar:** llevan la llave de depuración y herramientas de medición. El paquete se genera de cero, desde `main` o desde el mismo commit de `sprint-5`:
+**Lo firma GitHub, no Android Studio.** Con cada envío a `main`, [`android-release.yml`](../../.github/workflows/android-release.yml) compila el juego, lo mete en la app, lo firma con la llave del creador y deja el paquete para
+descargar. No sube nada a Google Play. Desde M37, antes de firmar revisa que:
+
+- la versión sea la misma en `package.json`, en el candado y en Android;
+- el código sea mayor que el último de Google Play;
+- lo que va adentro sea lo recién compilado, **sin prototipos ni herramientas**.
+
+Si algo no cuadra, la corrida sale en rojo y no hay paquete: así no puede salir otro con código 3.
+
+**A. Descargarlo**
+
+1. GitHub → repositorio → **Actions** → «Build & Sign Android AAB» → la corrida del último envío a `main`.
+2. El resumen tiene que decir **«Paquete: 1.1.0 (código 4)»** y seis ✔.
+3. Abajo, en **Artifacts**, descarga **`app-release-aab`**. Es un ZIP; adentro está `app-release.aab`.
+
+**B. Comprobar la firma y guardar una copia**
 
 ```powershell
-git status --short                 # solo ?? estructura.txt
-Get-ChildItem Env:VITE_*           # no debe salir nada: esas variables activan prototipos
-$env:VERCEL_GIT_COMMIT_SHA = (git rev-parse HEAD)   # para que el menú diga «1.1.0+commit» y no «+local»
-npm run android
-git status --short                 # igual que antes
-npx cap open android
+$zip = "$HOME\Downloads\app-release-aab.zip"
+$destino = "C:\ElMundoDeManu_GameStudio\Respaldos\LasParedesOyen\Play-1.1.0-codigo-4"
+Expand-Archive $zip $destino
+Get-FileHash "$destino\app-release.aab"
+& "$HOME\.jdks\jbr-21.0.11\bin\keytool.exe" -printcert -jarfile "$destino\app-release.aab" | Select-String "SHA1:|SHA256:"
 ```
 
-En Android Studio:
+Ese SHA-1 tiene que ser el del **certificado de la clave de subida** en Play Console: **Protegida con Play → Protección de Play Store → Gestiona la firma de aplicaciones de Play**
+([Google](https://support.google.com/googleplay/android-developer/answer/9842756?hl=es)). Si no coincide, no lo subas. **No toques «Cambiar clave»:** quien ya tiene el juego dejaría de recibir actualizaciones.
 
-1. Hace falta internet: la variante de publicación baja una pieza de Android (`core-splashscreen`) que aquí no está. Si se queja de Java 25: Settings → Build Tools → Gradle → Gradle JDK → **jbr-21**.
-2. Build → **Generate Signed App Bundle or APK** → **Android App Bundle** → la llave de siempre → **release**.
-3. Sale en `android/app/release/app-release.aab`. Git lo ignora; se guarda una copia en Respaldos.
+**C. Subirlo a la prueba interna** ([Google](https://support.google.com/googleplay/android-developer/answer/9859348?hl=es))
 
-**Probarlo antes de que lo reciba el público:**
+1. **Probar y publicar → Pruebas → Prueba interna → Crear nueva versión.**
+2. Sube `app-release.aab`. Tiene que decir **4 (1.1.0)**. Si dice 3, es el paquete viejo: quítalo.
+3. Pega las notas de [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md) → **Siguiente** → lee los avisos → guarda y publica en la prueba interna.
+4. Pestaña **Testers:** una lista con tu correo de Google y los de quienes vayan a probar (hasta 100). Copia el enlace para participar.
+5. Cada quien abre ese enlace en el teléfono, acepta y actualiza desde Google Play. No instales un APK aparte: la firma es otra.
 
-1. Play Console → Pruebas → **Prueba interna** → crear versión → subir el `.aab`. Llega en minutos, hasta a cien personas de una lista.
-2. En un teléfono **con la 1.0.2 instalada y una partida empezada**, aceptar la invitación y actualizar desde Google Play. No instalar un APK aparte: la firma sería otra.
-3. Hacer la validación de §7.
-4. Si pasa, **promover esa misma versión a Producción**, con las notas de [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md). Es el mismo archivo que se probó.
+**D. Mientras se prueba, en Play Console**
 
-**Si algo sale mal en Google Play,** no se puede volver a un código menor: se detiene el lanzamiento y se sube una corrección con el código 5. Por eso vale la pena un lanzamiento por etapas.
+- **Seguridad de los datos:** «no se recopilan datos» sigue siendo cierto.
+- **Clasificación de contenido:** relee el cuestionario; hay voces y escenas nuevas.
+- **Ficha:** la descripción y las capturas de [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md).
+
+**E. A Producción,** solo si pasa §7: en la versión de la prueba interna, **promover a Producción**. Es el mismo archivo que se probó. Si se puede, por etapas: empezar con un 20 %.
+
+Si algo sale mal en Google Play no se vuelve a un código menor: se detiene el lanzamiento y se sube una corrección con el código 5. Al publicar el 4, se pone `ULTIMO_EN_PLAY = 4`.
+
+**No sirven para publicar:** el paquete de la corrida 5 (código 3) ni los APK de `2026-12-30-APK-M35`, que llevan la llave de depuración y herramientas de medición.
 
 ## 7. Validación en un teléfono (unos 30 minutos)
 
@@ -191,14 +197,15 @@ Sin prototipos y sin la comparación A-B-B-A: solo saber si se puede jugar. **Si
 
 ## 8. Lo que no se ha comprobado
 
+- **Ningún teléfono real** con esta versión. En el emulador (Android 16) abre, muestra la introducción y el menú dice «1.1.0». Sirve para eso, no para medir fluidez.
 - **iPhone y Safari:** aquí no hay con qué. En un iPhone el navegador no permite pantalla completa ni fijar la orientación.
-- **Ningún teléfono real** con esta versión. El táctil se probó simulado, en Chrome del computador.
 - **La llave de subida y el código 4:** solo los puede confirmar el creador.
+- **El flujo de GitHub con la revisión nueva:** la revisión se probó aquí; la corrida completa se verá con el próximo envío.
+- **La vista previa en WhatsApp y Facebook:** solo se ve cuando esté publicada.
 
 ## 9. Después del lanzamiento
 
 Nada de esto lo retrasa:
 
-- **La imagen al compartir el enlace.** `index.html` no trae etiquetas Open Graph: en WhatsApp o Facebook el enlace sale sin imagen. Son unas seis líneas y una imagen de 1200 × 630.
 - **La primera descarga** hasta la pantalla de audífonos pesa 8,2 MB: 2,9 son la imagen de carga y 3,3, las voces. Se puede bajar.
-- CL-10, CL-11, las manos, la botella y el escondite del 402.
+- CL-10, CL-11, las manos, la botella y el escondite del 402 ([cómo probarlos](../pruebas/GUIA-PROTOTIPOS.md)).

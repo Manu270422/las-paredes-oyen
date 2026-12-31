@@ -1181,3 +1181,19 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
   experimentales no se publican. Se conservan el stash, los respaldos y `estructura.txt`. Sin coautorías automáticas.
 - **Pendiente de él:** lo de la sección 6 de `CLAUDE-REPORT.md` R29.
 - **Estado:** ver `CLAUDE-REPORT.md` R29 y [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md).
+
+### D-065
+
+- **Fecha:** 2026-12-31 · **Referencia:** M37, «Versionado oficial, Google Play y prueba de nuevas mecánicas», con Codex R18 y ChatGPT
+- **Decidido:**
+  - **La web está publicada** por el creador (`77b2fa7`) y se mantiene. No se repite la fusión.
+  - **Cerrar CX-47 y CX-50.** Se conservan los cierres anteriores. CL-10 y CL-11 siguen aplazados.
+  - **La versión oficial es la 1.1.0:** `package.json`, `package-lock.json` y `versionName`. También `android:appCategory="game"`.
+  - **`versionCode`:** «primero debo confirmar en Play Console cuál es el mayor código utilizado. Si el 4 está disponible y es superior al anterior, utilizaremos ese».
+- **Autorizado:** corregir CX-51; preparar el paquete 1.1.0 para la prueba interna y verificar GitHub Actions; preparar cómo probar las manos, la botella y el escondite en local; la imagen, el título y la
+  descripción al compartir el enlace, sin el desenlace ni lo experimental.
+- **Restricciones:** solo desde `C:`. Sin commits, push, merge ni despliegues; sin tocar las llaves de firma; sin instalar dependencias; sin Vitest, B8 ni mediciones restringidas; sin otra etapa general de
+  estabilización; sin usar el Realme. «No habilites todavía los prototipos en producción ni modifiques permanentemente la configuración de lanzamiento.» «No utilizar el AAB anterior con código 3.»
+  Se conservan `estructura.txt`, el stash y los respaldos.
+- **Pendiente de él:** lo de la sección 6 de `CLAUDE-REPORT.md` R30.
+- **Estado:** ver `CLAUDE-REPORT.md` R30 y [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md).

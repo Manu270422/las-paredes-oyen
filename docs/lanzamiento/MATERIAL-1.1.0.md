@@ -18,8 +18,10 @@ El Edificio Almendros cambió.
 • El juego, también en inglés.
 • Mejor sonido y controles táctiles más precisos.
 
-Tu partida guardada se conserva. Usa audífonos.
+Usa audífonos.
 ```
+
+Cuando se compruebe en un teléfono (la validación de LANZAMIENTO §7), se puede añadir: «Tu partida guardada se conserva.»
 
 ### Descripción breve (hasta 80 caracteres)
 

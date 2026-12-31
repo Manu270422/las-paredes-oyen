@@ -7,96 +7,86 @@
 
 | Campo | Valor |
 |---|---|
-| Revisión | **R29** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
-| Intervención | **M36** ([D-064](DECISIONS.md#d-064)): preparación del lanzamiento oficial del Capítulo 1 |
-| Git | `sprint-5`, HEAD `b6d357b`, igual que `origin/sprint-5`; stash `b230cdbc`. Lo de M36 está sin commit |
-| Codex leído | `CODEX-REPORT.md` **R17** (`5fdadbfd…`), sobre M35 |
-| Anterior | [R28](historial/2026-12-30-CLAUDE-REPORT-R28.md) (`380b9319…`, M35) |
+| Revisión | **R30** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
+| Intervención | **M37** ([D-065](DECISIONS.md#d-065)): versión oficial, Google Play y prueba de los prototipos |
+| Git | `sprint-5`, HEAD `77b2fa7`, igual que `origin/sprint-5` y `origin/main`; stash `b230cdbc`. Lo de M37 está sin commit |
+| Codex leído | `CODEX-REPORT.md` **R18** (`ca75e7e0…`), sobre M36 |
+| Anterior | [R29](historial/2026-12-31-CLAUDE-REPORT-R29.md) (`84e25f9e…`, M36) |
 
-**No encontré ningún bloqueante en el juego: por mi parte, la web se puede publicar.** Faltan la aprobación del creador y, para Google Play, probar el paquete en un teléfono.
+**La 1.1.0 está lista para guardar y publicar. Para Google Play falta que el creador confirme el código 4** y pruebe el paquete en un teléfono. El juego (`src`) no cambió.
 
 ## 1. Estado de los hallazgos
 
 | Hallazgo | Estado |
 |---|---|
-| **CL-09** · diez `smoothstep` al revés | **Cerrado** por el creador |
-| **CX-47** y **CX-50** · la herramienta de Android | **Corregidos. Abiertos hasta que los revise Codex.** No tocan el juego |
-| **CL-10** · los escombros a través del polvo | Aplazado por el creador |
-| **CL-11** · la linterna pegada a la pared | **Nuevo, sin tocar.** Baja (§3) |
+| **CX-47** y **CX-50** · la herramienta de Android | **Cerrados** por el creador |
+| **CX-51** · la web publicada dice «0.1.0» y Android, 1.0.2 (3) | **Corregido en C:, sin commit.** Falta el `versionCode` y publicarlo |
+| **CL-10** y **CL-11** | Aplazados |
 | **CX-16** y **CX-48** | Suspendido; registrado |
 
-## 2. La herramienta de Android, Codex R17 [VERIFICADO]
+**Un error mío de M36.** Escribí que el paquete se firmaba en Android Studio y no vi que `.github/workflows/android-release.yml` ya lo firma con cada envío a `main`. Por eso la publicación de la web generó un paquete con
+código 3, que no sirve. Lo señaló Codex. Los documentos quedaron corregidos.
 
-- **Los cuadros, por intervalo:** en cada muestra, los que cuenta la sonda de las manos tienen que ser los cronometrados. Se revisa antes del 95 %.
-- **El calor:** todas las lecturas pasan por la misma parada, también la que se guarda en la muestra, y la app se cierra. Un paseo con un aviso de 3 o más no se compara.
-- **Los puntos:** tienen que ser vueltas completas más lo recorrido de la que va, enteros y sin retroceder.
-- **Los tiempos negativos** invalidan la apertura, `cargaMs` incluido.
-- **La memoria:** si a una muestra le falta la app o la página, dice «medida a medias» y no compara ese total. Los cuadros por segundo siguen valiendo.
+## 2. La versión [VERIFICADO]
 
-Los casos de R17 concluían con M35 y ya no concluyen. Las pruebas nuevas no necesitan teléfono, y la tanda guardada del emulador se juzga igual que antes. **No se usó el Realme.**
+- `package.json`, `package-lock.json` y `versionName`: **1.1.0**. El manifiesto declara la app como juego.
+- **`versionCode` sigue en 3 a propósito,** hasta que el creador confirme el 4. El comando está en [LANZAMIENTO §3](../lanzamiento/LANZAMIENTO-1.1.0.md).
+- El menú dice «Versión 1.1.0+77b2fa7» en la web de producción y en Android, visto en el emulador.
 
-## 3. La web [VERIFICADO]
+## 3. GitHub Actions y Google Play
 
-- **La versión de producción:** 174 archivos, 26,6 MB. Sin F8, sondas, manos, botella, escondite ni direcciones locales. El juego es el de M35: solo cambia la política de privacidad.
-- **Las partidas:** 19 de 19 de la versión publicada siguen en la nueva, y 20 de 20 al revés, en cada punto de control de los cuatro pisos. Si hay que volver atrás, nadie pierde la suya.
-- **Abierta como la abre un jugador, seis de seis sin errores del juego:** escritorio, escritorio con una partida de la versión publicada, dos celulares, vertical («Gira tu dispositivo») y tableta. Todo simulado en
-  Chrome. Los botones táctiles caben en 640 × 360, «Continuar» funciona, y los Créditos abren licencias y privacidad.
-- **Abre más rápido:** unos 10 s contra 28 a 29 s de la publicada, en este computador. A 10 Mbps, 13 contra 30.
-- **Recargar doce veces y entrar a jugar no cierra la pestaña ni acumula memoria.**
-- **La caché:** no hay service worker y el sitio pide revisar cada archivo. La actualización llega al recargar.
-- **Vercel:** `main` publica sola. La vista previa de `b6d357b` compiló bien.
-- **La fusión y la reversión** se ensayaron en un clon: sin conflictos, y al revertir vuelve exactamente lo publicado hoy.
+**Dos cambios en el flujo, sin tocar llaves, secretos ni identificador:**
 
-**CL-11 · Baja · [PROPUESTA].** Con la linterna encendida y la cara contra una pared, el círculo de luz sale con los bordes partidos. **Ya pasa en la versión publicada.** Lo vi en las capturas de M36 y es el resto de algo que M29
-corrigió para distancias normales. **[HIPÓTESIS]** El margen de las sombras (`normalBias`, en `Linterna.ts:42`) deja corto el dibujo de la luz a menos de medio metro. Tocarlo cambia cómo alumbra la linterna en todo
-el juego: por eso no lo hice con el contenido congelado.
+- **El menú de Android dirá el commit de verdad.** Antes habría dicho «+local».
+- **Una revisión antes de firmar** (`herramientas/android/revisarPublicacion.mjs`): la versión, el código, que lo de adentro sea lo recién compilado y que no haya prototipos. Si algo falla, no hay paquete: con el código 3, ya no
+  sale otro. Se probó con cinco casos, uno bueno y cuatro malos.
 
-**Política de privacidad 1.2, por revisar.** Le faltaban dos cosas ciertas: el juego guarda en el dispositivo un registro técnico de las últimas cinco sesiones, y las frases sin grabar las lee la voz
-del sistema. **La publica el creador a su nombre: va en un commit aparte para que la lea.**
+**[HIPÓTESIS]** La corrida completa en GitHub saldrá bien: se ensayó aquí todo menos la firma, y la firma ya funcionó en cuatro corridas. Se confirma con el próximo envío.
 
-## 4. Google Play
+**No cambié,** aunque convendría después: el flujo usa `npm install` y no `npm ci`.
 
-- **Propuesta:** 1.1.0, código 4, y declarar la app como juego en el manifiesto. **No se cambió nada.** Nota: el menú de la web dice hoy «0.1.0».
-- **Requisitos:** API 36, sin código nativo, un solo permiso (Internet) y ninguno nuevo.
-- **El tamaño:** No es para publicar: el definitivo lo genera y lo firma el creador. El de prueba, compilado en una copia aparte con la versión propuesta, pesa 24,7 MB.
-- **Falta** lo que solo puede hacer el creador: confirmar el código y la llave de subida, firmar, y actualizar un teléfono que tenga la 1.0.2 y una partida.
+## 4. Los prototipos [VERIFICADO]
 
-Los pasos, los comandos y la validación física están en [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md); los textos, en [MATERIAL-1.1.0](../lanzamiento/MATERIAL-1.1.0.md).
+La [guía](../pruebas/GUIA-PROTOTIPOS.md) dice cómo abrirlos en local, dónde ir, los controles y cómo volver a lo normal. La seguí paso a paso: manos con sus dos variantes, grabadora, golpe, gestos, botella y escondite funcionan sin
+errores. **Siguen fuera de producción:** no hizo falta cambiar ninguna configuración.
 
-## 5. Batería completa [VERIFICADO]
+## 5. Al compartir el enlace [VERIFICADO en la compilación]
 
-Sobre una instantánea fija: la huella de `src`, `public`, `pruebas`, `herramientas` y `android` es la misma antes y después (`55a06f6bd4af6b0b`).
+`index.html` lleva las etiquetas Open Graph y de X, y `public/portada.jpg`, una imagen de 1200 × 630 y 86 KB. Es una escena real del Piso 4 con el Inquilino a contraluz, sin prototipos ni nada del final. No usé la imagen de carga:
+muestra una criatura que no está en el juego y no se sabe de dónde salió. **La vista previa solo se verá después de publicar.**
+
+## 6. Lo que decide o confirma el creador
+
+1. **El código más alto en Play Console.** Si es 3, se usa el 4.
+2. **La portada,** `public/portada.jpg`: si le gusta.
+3. **Guardar y publicar** con los comandos de [LANZAMIENTO §3](../lanzamiento/LANZAMIENTO-1.1.0.md). Un solo envío a `main` publica la web y genera el paquete.
+4. **El certificado de subida:** que coincida con el del paquete (§6 B).
+5. **En qué teléfono** se valida. El Realme sigue suspendido.
+6. **Qué prototipos entran** al juego, después de probarlos.
+
+**Riesgos que quedan**
+
+- Ningún teléfono real ha corrido esta versión, y Safari en iPhone no se ha probado.
+- Al publicar, la 1.0.2 deja de estar a un paso en Vercel. La vuelta atrás con Git se ensayó y la deja idéntica.
+- La nota «tu partida se conserva» se quitó de las novedades de Google Play hasta verla en un teléfono.
+
+## 7. Pruebas
 
 | Qué | Resultado |
 |---|---|
-| Tipos, del juego y de las pruebas | 0 errores y 0 errores |
-| Unitarias, con el corredor propio (no es Vitest) | 905 de 905, en 59 archivos |
-| Compilación de producción | Correcta |
-| Recorridos en el juego real, 298 en 57,6 min | **294 pasan, 2 fallan y 2 se saltan** (las mediciones restringidas) |
+| Tipos, del juego y de las pruebas | 0 y 0 errores |
+| Unitarias, con el corredor propio (no es Vitest) | 905 de 905 |
+| Recorridos de los prototipos | 23 de 23 (se sabe por el código de salida: el registro se perdió) |
+| Recorridos de la interfaz, con el `index.html` nuevo | 11 de 11 |
+| Producción: versión, etiquetas, F8, `__juego` y errores | Correcto |
 
-**Los dos fallos son de las pruebas, no del juego:**
+No se corrió la batería completa: nada de `src` cambió desde la de M36. El detalle está en las [evidencias de M37](historial/2026-12-31-claude-evidencias-M37.md).
 
-- **`robustezM20`, «una excepción suelta no congela el juego»:** el juego siguió dibujando. La prueba a veces se adelantaba: su error caía en el dibujo de preparación de la carga (`calentar`), que lo atrapa a
-  propósito. Volvió a fallar 1 de 3 veces. **Ajusté la prueba** para que dañe un fotograma del bucle; pasa 6 de 6. Es el único cambio después de la batería, con la guía de la herramienta.
-- **`porteriaM28`, «no deja geometrías atrás»:** contó 114, 109 y 114, con tope 113. No hay fuga: en seis visitas seguidas son siempre 114 y ninguna queda fuera de la escena. La segunda cuenta se tomó antes de que se
-  dibujaran cinco objetos. Repetida sola, 3 de 3. **No la toqué.**
+**Observación menor, sin tocar:** la bolsa de basura del pasillo del Piso 4 es una esfera negra perfecta. Está así desde la primera versión.
 
-Las salidas están en [evidencias de M36](historial/2026-12-30-claude-evidencias-M36.md).
+## 8. Para Codex: revisión focalizada
 
-## 6. Lo que decide el creador
-
-1. **Aprobar la 1.1.0**, el código 4 y la línea del manifiesto.
-2. **Leer la política de privacidad 1.2.**
-3. **Jugar la vista previa** en un celular y dar el visto bueno para fusionar.
-4. **Con qué Android** se valida el paquete. El Realme sigue suspendido.
-5. Si CL-11 y la imagen al compartir el enlace van en esta versión o en la siguiente. **Recomiendo la siguiente.**
-
-**Riesgos que quedan:** ningún teléfono real ha corrido esta versión, y Safari en iPhone no se ha probado.
-
-## 7. Para Codex: revisión focalizada
-
-- **`sondas.mjs`:** `juzgarArranque`, `juzgarApertura`, `juzgarRecorrido`, `juzgarPaseo`, `paradaTermica` y `vigilante`. En `medirAndroid.mjs`, que ninguna lectura de temperatura se escape de `vigilarTemperatura`: quedan
-  directas las de antes de empezar, el final del descanso y las que solo se anotan.
-- **[LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md):** los comandos de §2, §3 y §4, y los requisitos de §5.
-- **`public/privacidad.html`:** que diga lo que hace el código (`src/telemetria`, `src/voz`).
-- **[MATERIAL-1.1.0](../lanzamiento/MATERIAL-1.1.0.md):** que nada prometa lo que no está ni cuente el final.
+- **`revisarPublicacion.mjs`** y los dos cambios de `android-release.yml`: que no haya forma de firmar un código repetido ni un prototipo, y que ningún secreto quede a la vista.
+- **[LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md):** los comandos de §3 y §4, y los pasos de §6.
+- **`index.html`:** las etiquetas y la imagen.
+- **[GUIA-PROTOTIPOS](../pruebas/GUIA-PROTOTIPOS.md):** que lo que promete sea lo que hace el código.

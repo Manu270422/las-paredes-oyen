@@ -77,7 +77,7 @@ para una persona es "muy difícil pero justo".
   incógnito** (sin tu sesión de Vercel): si pide iniciar sesión, los probadores no van a poder entrar; hay que
   quitar la protección de los previews en Vercel o publicar en `main`. Es otro dominio: las partidas y registros de
   ahí no se mezclan con los del enlace principal. La versión exacta queda en cada registro (`entorno.compilacion`,
-  "0.1.0+" y el commit) y en el pie del menú.
+  "1.1.0+" y el commit; "0.1.0+" hasta el 2026-12-31) y en el pie del menú.
 - **Ronda 2, versión congelada:** el enlace de arriba sigue a la rama, así que cada push a `sprint-4` cambia lo que
   juegan los probadores. La versión de la ronda es la de la etiqueta `ronda2`. Para que todos jueguen esa, manda la
   URL propia de su despliegue (Vercel → Deployments → el del commit de `ronda2` → su dominio, también probado en
@@ -152,7 +152,7 @@ En móvil no hay F9: anotar la hora a mano en la hoja.
 | ¿Juega terror seguido? | nunca / a veces / seguido |
 | ¿Ya conocía el juego? | no / vio videos / ya lo jugó |
 | Enlace usado | ¿termina en `?telemetria=1`? sí / no — ¿principal o preview de `sprint-4`? |
-| Versión del juego | la del pie del menú (ej. `0.1.0+9c3bd61`) |
+| Versión del juego | la del pie del menú (ej. `1.1.0+9c3bd61`) |
 | ¿Grabación con permiso? | pantalla / cara / voz / ninguna |
 
 ### 4.2 Escala de reacción (para no discutir después)
@@ -379,7 +379,7 @@ Cada sesión trae un bloque `resumen`. Lo primero que hay que mirar:
 
 | Evento | Qué trae | Para qué |
 |---|---|---|
-| `entorno.compilacion` (no es evento: va en la sesión) | La versión: `0.1.0+<commit>` (o `+local` en desarrollo) | Saber qué versión jugó cada probador |
+| `entorno.compilacion` (no es evento: va en la sesión) | La versión: `1.1.0+<commit>` (o `+local` en desarrollo) | Saber qué versión jugó cada probador |
 | `piso-cambiado` | `desde`, `hacia` y `por`: `caminando` (escalera caminada), `fundido` (escalera con E, la opción de accesibilidad), `cabina` (ascensor) o `despertar` (tras el final del 402) | H10, H11, H12 |
 | `ascensor-llamado` | `piso`, `respuesta` (`muerto`, `viene`, `abre`, `nada`) y el estado del peligro: cuarto, batería, estado de ella y distancia si tenía cuerpo | H12: ¿lo llamó con ella cerca? |
 | `muerte` con `motivo: "maquina"` | Lo atrapó por el ruido del ascensor (motor o campanilla) | H12, H5 |

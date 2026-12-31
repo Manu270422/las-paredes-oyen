@@ -61,6 +61,10 @@ por WhatsApp o Drive y abrirlo (Android pide permitir "instalar apps de origen d
 
 Para abrirlo en Android Studio: `npx cap open android`.
 
+**El paquete para Google Play lo firma GitHub Actions** ([`android-release.yml`](../.github/workflows/android-release.yml)) con cada envío a `main`, con la llave de subida guardada como secreto.
+Antes de firmar revisa la versión, que el código no esté usado y que no vaya ningún prototipo (`herramientas/android/revisarPublicacion.mjs`). No sube nada a Google Play:
+los pasos están en [LANZAMIENTO-1.1.0 §6](lanzamiento/LANZAMIENTO-1.1.0.md).
+
 ## Lo que faltaba para la Play Store (octubre)
 
 > Lista histórica, de antes de publicar. Se conserva como registro; lo vigente está en [LANZAMIENTO-1.1.0](lanzamiento/LANZAMIENTO-1.1.0.md).
