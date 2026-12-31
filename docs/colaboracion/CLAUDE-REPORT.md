@@ -9,11 +9,13 @@
 |---|---|
 | Revisión | **R31** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
 | Intervención | **M38** ([D-066](DECISIONS.md#d-066)): verificación directa del paquete de Google Play |
-| Git | `sprint-5`, HEAD `a3ec6e6`, igual que `origin/sprint-5` y `origin/main`; stash `b230cdbc`. Solo hay documentos sin commit |
+| Git | M38 está en `sprint-5` (`c48c0fa`), igual que `origin/sprint-5`; `origin/main`, en `a3ec6e6`; stash `b230cdbc`. Sin commit, solo el registro de D-067 |
 | Codex leído | `CODEX-REPORT.md` **R19** (`b588b04e…`), sobre M37 |
 | Anterior | [R30](historial/2026-12-31-CLAUDE-REPORT-R30.md) (`a6ee1759…`, M37) |
 
 **El AAB 1.1.0 (código 4) está bien y es apto para la prueba interna. No hay que generar otro.** Antes de subirlo, el creador compara el certificado y confirma que el código 4 está libre.
+
+**Nota posterior, [D-067](DECISIONS.md#d-067):** el creador puso en pausa Google Play y toda prueba física en Android. Él avisará cuándo y con qué teléfono. El paquete se conserva, la web sigue publicada, y CX-52 y CL-12 esperan.
 
 ## 1. El paquete [VERIFICADO]
 
@@ -48,12 +50,12 @@ El detalle está en las [evidencias de M38](historial/2026-12-31-claude-evidenci
 
 **[PROPUESTA]** Corregir CX-52 y CL-12 juntos, antes de generar el paquete siguiente. Ahí `ULTIMO_EN_PLAY` pasa a 4.
 
-## 3. Lo que hace el creador
+## 3. Lo que hace el creador, cuando decida retomar
 
 1. **Confirmar que no hay ningún código 4** en Play Console, borradores y pruebas incluidos. Hoy ve 1, 2 y 3.
 2. **Comparar el certificado** (§1).
 3. **Subir ese archivo a la prueba interna,** con los pasos de [LANZAMIENTO §6](../lanzamiento/LANZAMIENTO-1.1.0.md).
-4. **Decir en qué teléfono** se prueba (§7 de la misma guía). El Realme sigue suspendido.
+4. **Decir en qué teléfono** se prueba (§7 de la misma guía).
 5. **Promover ese mismo paquete** a producción, si pasa.
 
 **Hasta entonces, nada a `main`:** cada envío genera otro paquete con código 4 y vuelve a desplegar la web. Estos documentos van a `sprint-5`.

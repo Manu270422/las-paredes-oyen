@@ -1210,3 +1210,17 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
 - **Restricciones:** «No hagas commits, push, publicaciones, cambios de firma ni intervenciones en D:.»
 - **Pendiente de él:** confirmar que el código 4 está libre (en Play Console ve 1, 2 y 3; la publicada es la 3), comparar el certificado y decir en qué teléfono se prueba.
 - **Estado:** el AAB pasó la verificación. Ver `CLAUDE-REPORT.md` R31 y [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md).
+
+### D-067
+
+- **Fecha:** 2026-12-31 · **Referencia:** mensaje del creador tras la verificación del AAB (M38)
+- **Decidido:**
+  - **Google Play queda en pausa.** El creador quiere disfrutar del lanzamiento web, recibir comentarios de los jugadores y promocionar el juego en redes.
+  - **Las pruebas físicas en Android están suspendidas, en cualquier teléfono,** hasta que él lo autorice expresamente. Él avisará cuándo y con qué dispositivo.
+  - **Se conserva el AAB verificado** de la 1.1.0, código 4. No se genera otro.
+  - **La web 1.1.0 sigue publicada y operativa.**
+  - **CX-52 y el aviso de Node.js 20 (CL-12)** quedan para una intervención futura.
+- **Restricciones:** «No hagas cambios en main, la firma, las llaves, las versiones ni Google Play.» Sin otra etapa de estabilización ni repetir las baterías de pruebas.
+- **Autorizado:** solo la documentación necesaria para registrar estas decisiones.
+- **Al retomar:** confirmar que el código 4 está libre, comparar el certificado de subida y seguir [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md) §6 y §7.
+- **Estado:** en pausa, a la espera del aviso del creador.

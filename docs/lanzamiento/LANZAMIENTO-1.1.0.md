@@ -1,17 +1,19 @@
 # Lanzamiento del Capítulo 1 · versión 1.1.0
 
-> Para el creador, que ejecuta cada paso, y para Codex, que lo revisa. Actualizado el 2026-12-31 (M38, [D-066](../colaboracion/DECISIONS.md#d-066)).
+> Para el creador, que ejecuta cada paso, y para Codex, que lo revisa. Actualizado el 2026-12-31 ([D-067](../colaboracion/DECISIONS.md#d-067)).
 > Los textos para la tienda y las redes están en [MATERIAL-1.1.0.md](MATERIAL-1.1.0.md).
 
 ## 1. Dónde va
+
+**La web está publicada. Google Play está en pausa por decisión del creador:** él avisa cuándo se retoma y con qué teléfono. El paquete verificado se conserva y no se genera otro.
 
 | Paso | Estado |
 |---|---|
 | Web 1.1.0 | **Publicada** el 2026-12-31 (`a3ec6e6`). La etiqueta `web-1.0.2` guarda la anterior |
 | Portada, título y descripción al compartir el enlace | **Publicados y aprobados** por el creador |
 | Paquete para Google Play: 1.1.0, código 4 | **Generado y verificado** (§6). No hace falta otro |
-| Certificado y código 4 en Play Console | **Los confirma el creador** (§2 y §6 A) |
-| Prueba interna, teléfono y producción | Pendientes (§6 y §7) |
+| Certificado y código 4 en Play Console | En pausa. Los confirma el creador al retomar (§2 y §6 A) |
+| Prueba interna, teléfono y producción | En pausa (§6 y §7) |
 
 **Hasta publicar en Google Play, no enviar nada a `main`:** cada envío genera otro paquete con código 4 y vuelve a desplegar la web. Los documentos se guardan en `sprint-5`.
 
@@ -126,7 +128,7 @@ Si algo sale mal en Google Play no se vuelve a un código menor: se detiene el l
 
 ## 7. Validación en un teléfono (unos 30 minutos)
 
-Sin prototipos y sin la comparación A-B-B-A: solo saber si se puede jugar. **Sirve cualquier Android que el creador autorice.** El Realme C55 sigue suspendido. Todavía no se ha hecho.
+Sin prototipos y sin la comparación A-B-B-A: solo saber si se puede jugar. **Suspendida en cualquier teléfono hasta que el creador la autorice y diga con cuál.** Todavía no se ha hecho.
 
 | # | Qué hacer | Pasa si |
 |---|---|---|
