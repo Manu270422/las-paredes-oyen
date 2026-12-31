@@ -1,6 +1,6 @@
 {
   "name": "las-paredes-oyen",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "description": "Las Paredes Oyen — videojuego de terror psicológico construido sin motor comercial (TypeScript + WebGL2 + Web Audio).",
   "private": true,
   "type": "module",
