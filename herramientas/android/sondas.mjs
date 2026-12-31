@@ -99,7 +99,8 @@ export function juzgarArranque(l, conManos) {
   const falta = Object.entries({ ...r, ...r.manos, manos: 0 }).filter(([, v]) => v === null).map(([k]) => k);
   // Las que se cronometraron son las del primer cuadro, no las que haya al leer.
   const deManos = juzgarManos([{ cuadros: 1, conManos: l.manos ? 1 : 0, porModelo: (l.manos && l.primeras) || {}, ...l.modelo }], conManos, l.calidad);
-  const motivo = falta.length ? `falta medir ${falta.join(', ')}` : deManos.motivo;
+  const alReves = Object.entries({ ...r, ...r.manos, manos: 0 }).filter(([, v]) => v < 0).map(([k]) => k);
+  const motivo = falta.length ? `falta medir ${falta.join(', ')}` : alReves.length ? `dan negativo ${alReves.join(', ')}` : deManos.motivo;
   return { ...r, variante: l.modelo?.variante ?? null, calidad: l.calidad, valido: motivo === null, motivo };
 }
 
@@ -251,15 +252,19 @@ export const AL_PISO = `async (piso, banderas) => { const J = window.__juego;
   const t0 = performance.now(); while (!(J.estado === 'jugando' && J.ctx.piso.id === piso)) { if (performance.now() - t0 > 40000) throw new Error('No llegué a ' + piso); await new Promise((r) => setTimeout(r, 50)); }
   await new Promise((r) => setTimeout(r, 4000)); }`;
 
-/** ¿Fue un paseo de verdad? Solo así sus FPS hablan de recorrer el apartamento. */
-export function juzgarRecorrido(muestras, atascos) {
+/**
+ * ¿Fue un paseo de verdad? Solo así sus FPS hablan de recorrer el apartamento. `porVuelta`: los puntos que tiene la ruta. Sin trabarse, los
+ * que lleva son siempre los de sus vueltas más los de la que va andando (`haciaPunto`): si no, alguno de los tres no es verdad (R17).
+ */
+export function juzgarRecorrido(muestras, atascos, porVuelta) {
   const u = muestras.at(-1);
   if (!u) return { valido: false, motivo: 'sin muestras' };
-  if (!Array.isArray(atascos) || !muestras.every((m) => [m.vuelta, m.puntos, m.metros, m.atascos].every((n) => esNumero(n) && n >= 0))) return { valido: false, motivo: 'faltan datos del recorrido' };
+  if (!Array.isArray(atascos) || !muestras.every((m) => esNumero(m.metros) && m.metros >= 0 && [m.vuelta, m.puntos, m.haciaPunto, m.atascos].every((n) => Number.isInteger(n) && n >= 0))) return { valido: false, motivo: 'faltan datos del recorrido' };
   // En cada muestra tengo que haber andado: quieto, el dibujo cuesta otra cosa.
   const quietas = muestras.filter((m, i) => m.metros - (muestras[i - 1]?.metros ?? 0) < 3).length;
   const trabas = Math.max(atascos.length, ...muestras.map((m) => m.atascos));
-  const motivo = u.vuelta < 1 ? 'no completó ni una vuelta' : trabas ? `se trabó ${trabas === 1 ? 'una vez' : `${trabas} veces`}` : quietas ? `${quietas} muestras casi sin moverse` : null;
+  const noCuadran = !Number.isInteger(porVuelta) || muestras.some((m, i) => m.haciaPunto >= porVuelta || m.puntos !== m.vuelta * porVuelta + m.haciaPunto || m.puntos < (muestras[i - 1]?.puntos ?? 0));
+  const motivo = u.vuelta < 1 ? 'no completó ni una vuelta' : trabas ? `se trabó ${trabas === 1 ? 'una vez' : `${trabas} veces`}` : noCuadran ? 'los puntos no cuadran con las vueltas' : quietas ? `${quietas} muestras casi sin moverse` : null;
   return { valido: motivo === null, motivo, vueltas: u.vuelta, puntosDeControl: u.puntos, metros: u.metros, atascos };
 }
 
@@ -299,6 +304,33 @@ const esHuella = (v) => typeof v === 'string' && /^[0-9a-f]{64}$/.test(v);
 
 /** Lo que se le pide al teléfono para empezar (medirAndroid.mjs no arranca desde aquí) y para comparar: sin aviso térmico y por debajo de esto. */
 const CALIENTE = { bateriaC: 34, avisoTermico: 1 };
+/** Desde aquí se para todo: el aviso «severo» de Android. */
+const AVISO_SEVERO = 3;
+const esAviso = (v) => Number.isInteger(v) && v >= 0 && v <= 6;
+
+/** Por qué no se puede seguir midiendo con esta lectura, o null: el teléfono avisa «severo» o dejé de verlo (sin su temperatura no lo cuido). */
+export function paradaTermica({ bateriaC, avisoTermico } = {}) {
+  return !esAviso(avisoTermico) ? 'Perdí el celular (¿se soltó el cable?): sin su temperatura no sigo'
+    : avisoTermico >= AVISO_SEVERO ? `Aviso térmico severo (${avisoTermico}, batería ${bateriaC} °C): cerré la app para que el celular se enfríe`
+    : null;
+}
+
+/**
+ * La única forma de leer la temperatura mientras se mide (CX-50): cada lectura pasa por la parada, también la que se guarda en la muestra.
+ * Antes esa no la miraba nadie. `anotar` recibe la lectura antes de parar, para que quede escrito por qué. `leer` y `cerrar` vienen de fuera
+ * para poder probarlo sin teléfono.
+ */
+export const vigilante = (leer, cerrar) => (anotar) => {
+  const t = leer();
+  anotar?.(t);
+  const malo = paradaTermica(t);
+  if (malo) {
+    cerrar();
+    throw new Error(malo);
+  }
+  return t;
+};
+
 /** La parte de los minutos pedidos que un paseo tiene que haber medido: entre muestra y muestra se va un momento preguntando la memoria. */
 const COMPLETO = 0.9;
 /** Los tiempos de cada apertura que entran en la mediana. */
@@ -311,7 +343,7 @@ export function juzgarCalor(t) {
   return !esNumero(bateriaC) ? 'falta la temperatura al empezar'
     : bateriaC <= 0 || bateriaC > 70 ? `la temperatura no es posible (${bateriaC} °C)`
     : !esNumero(avisoTermico) ? 'falta el aviso térmico al empezar'
-    : !Number.isInteger(avisoTermico) || avisoTermico < 0 || avisoTermico > 6 ? `el aviso térmico no es posible (${avisoTermico})`
+    : !esAviso(avisoTermico) ? `el aviso térmico no es posible (${avisoTermico})`
     : avisoTermico >= CALIENTE.avisoTermico ? `empezó con aviso térmico ${avisoTermico}`
     : bateriaC >= CALIENTE.bateriaC ? `empezó caliente (${bateriaC} °C; tiene que ser menos de ${CALIENTE.bateriaC})`
     : null;
@@ -330,6 +362,8 @@ export function juzgarApertura(a, conManos, calidad) {
   if (a.gestoAMenuMs + a.empezarAJugableMs !== a.deMaquinaMs || a.desdeElIconoMs < a.hastaInicioMs) return 'sus tiempos no cuadran entre sí';
   if (a.calidad !== calidad) return `se abrió en «${a.calidad}» y se pidió «${calidad}»`;
   const deManos = conManos ? a.variante === variantePara(calidad) && TIEMPOS_MANOS.every((k) => esNumero(a.manos?.[k])) : (a.variante ?? a.manos ?? null) === null;
+  const alReves = conManos ? TIEMPOS_MANOS.filter((k) => a.manos?.[k] < 0) : [];
+  if (alReves.length) return `dan negativo ${alReves.join(', ')}`;
   if (!deManos) return 'no lleva las manos que dice la compilación';
   return juzgarCalor(a.termico);
 }
@@ -359,7 +393,14 @@ function juzgarPaseo(r, conManos, calidad) {
   if (recorrido.motivo || manos.motivo || r.valida !== true || r.cierres !== 0) return 'dice que vale y también que no (o que la app se cerró)';
   if (!muestras.length || !muestras.every((m) => m && [m.cuadros, m.segundos, m['pct>50ms']].every(esNumero) && /^[1-9]\d*x[1-9]\d*$/.test(m.lienzo))) return 'faltan datos en alguna muestra';
   if (muestras.some((m) => m.estado !== 'jugando' || m.calidadEfectiva !== calidad || m.limiteFps !== (r.calidad.endsWith('30') ? 30 : 0))) return `no estuvo todo el tiempo jugando en «${r.calidad}»`;
-  const otraVez = juzgarRecorrido(muestras, recorrido.atascos).motivo ?? juzgarManos(muestras.map((m) => m.manos), conManos, calidad).motivo;
+  if (!muestras.every((m) => esAviso(m.avisoTermico))) return 'falta el aviso térmico en alguna muestra';
+  const peor = Math.max(...muestras.map((m) => m.avisoTermico));
+  if (peor >= AVISO_SEVERO) return `el teléfono dio aviso térmico severo (${peor}) durante el paseo`;
+  // Los dibujos se cuentan dos veces, por separado: en el cronómetro y en la sonda de las manos. Se vacían a la vez, así que en cada muestra
+  // tienen que dar lo mismo; si no, el porcentaje de manos saldría de menos cuadros de los que hubo (R17).
+  const sinCotejar = muestras.findIndex((m) => m.manos && m.manos.cuadros !== m.cuadros);
+  if (sinCotejar >= 0) return `en la muestra ${sinCotejar + 1} se cronometraron ${muestras[sinCotejar].cuadros} cuadros y la sonda de las manos contó ${muestras[sinCotejar].manos.cuadros}`;
+  const otraVez = juzgarRecorrido(muestras, recorrido.atascos, PASEOS[r.lugar].ruta.length).motivo ?? juzgarManos(muestras.map((m) => m.manos), conManos, calidad).motivo;
   if (otraVez) return otraVez;
   const suma = (de) => muestras.reduce((a, m) => a + de(m), 0);
   const cuadros = suma((m) => m.cuadros);
@@ -396,10 +437,17 @@ export function corridasDe(r) {
     const motivo = juzgarArchivo(r) ?? juzgarPaseo(r, de?.conManos, calidad);
     const fila = { ...base, que: `Paseo por ${r.lugar}, ${r.calidad}, ${r.minutosPedidos} min`, motivo, termicos: [calor(r.termicoAntes)] };
     if (motivo) return [{ ...fila, valores: {} }];
-    // Con una sola muestra sin el dato, la mediana de las demás lo escondería.
-    const central = (k) => (r.muestras.every((m) => esNumero(m[k])) ? mediana(r.muestras.map((m) => m[k])) : null);
+    // La memoria se juzga aparte: no decide los FPS, pero con una sola muestra a medias no se dice ningún número (la mediana de las demás lo
+    // escondería). El total solo vale con sus dos partes, la app y la página: sin una, parece que gasta la mitad.
+    const conMemoria = { totalMB: (m) => [m.appMB, m.renderizadorMB, m.totalMB].every((v) => esNumero(v) && v > 0) && Math.abs(m.appMB + m.renderizadorMB - m.totalMB) <= 0.15, graficosMB: (m) => esNumero(m.graficosMB) && m.graficosMB >= 0 };
+    const incompletas = {};
+    const central = (k, como) => {
+      const faltan = r.muestras.filter((m) => !conMemoria[k](m)).length;
+      if (faltan) incompletas[como] = `medida a medias en ${faltan} de ${r.muestras.length} muestras`;
+      return faltan ? null : mediana(r.muestras.map((m) => m[k]));
+    };
     const kilopixeles = mediana(r.muestras.map((m) => { const [w, h] = m.lienzo.split('x').map(Number); return Math.round((w * h) / 1000); }));
-    return [{ ...fila, valores: { ...Object.fromEntries(['fps', 'msP50', 'msP95', 'msP99', 'pct>34ms', 'pct>50ms', 'pct>100ms'].map((k) => [k, r.total[k]])), kilopixeles, memoriaMB: central('totalMB'), graficosMB: central('graficosMB') } }];
+    return [{ ...fila, incompletas, valores: { ...Object.fromEntries(['fps', 'msP50', 'msP95', 'msP99', 'pct>34ms', 'pct>50ms', 'pct>100ms'].map((k) => [k, r.total[k]])), kilopixeles, memoriaMB: central('totalMB', 'memoriaMB'), graficosMB: central('graficosMB', 'graficosMB') } }];
   }
   const motivo = juzgarArchivo(r) ?? juzgarArranques(r, de?.conManos, calidad);
   const termicos = r.aperturas.map((a) => calor(a?.termico));
@@ -455,7 +503,7 @@ export function comparar(corridas) {
     const valores = Object.fromEntries([...new Set(van.flatMap((c) => Object.keys(c.valores)))].map((k) => {
       const [a, b] = [sin, con].map((g) => g.map((c) => c.valores[k]));
       if (![...a, ...b].every(esNumero)) {
-        inconcluyentes[k] = 'falta en alguna corrida';
+        inconcluyentes[k] = [...new Set(van.flatMap((c) => c.incompletas?.[k] ?? []))].join('; ') || 'falta en alguna corrida';
         if (k === 'kilopixeles') reparos.push('no se sabe a qué tamaño dibujaron');
         return [k, null];
       }

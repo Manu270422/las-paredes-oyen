@@ -129,7 +129,9 @@ test('una excepción suelta en un fotograma no congela el juego', async ({ page 
     let veces = 0;
     let sinCallar = 0;
     window.addEventListener('error', (e) => void (e.message.includes('fotograma dañado (prueba)') && sinCallar++));
-    webgl.render = () => {
+    webgl.render = (escena, camara) => {
+      // Al terminar de cargar, `calentar` dibuja una vez y atrapa sus errores a propósito: ese no es un fotograma del bucle (M36).
+      if (new Error().stack!.includes('calentar')) return dibujar.call(webgl, escena, camara);
       veces++;
       webgl.render = dibujar;
       throw new Error('fotograma dañado (prueba)');

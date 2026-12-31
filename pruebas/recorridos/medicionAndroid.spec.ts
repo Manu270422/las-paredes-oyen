@@ -4,7 +4,9 @@
 // Los controles de Codex R14 (M33) están aquí tal como él los corrió: el modelo que cambia a mitad de camino, el 94,96 % que se
 // redondeaba a 95, la diferencia más chica que lo que varía el mismo APK, los datos que faltan y los arranques interrumpidos.
 // Los de R15 (M34) también: una sola apertura de doce sin temperatura, caliente o con aviso térmico, y el orden del plan al revés. Y los de
-// R16 (M35): las doce juntas a más de dos grados, el estreno que no va primero, `conManos` que no es sí ni no, y el paseo sin comprobar.
+// R16 (M35): las doce juntas a más de dos grados, el estreno que no va primero, `conManos` que no es sí ni no, y el paseo sin comprobar. Y los
+// de R17 (M36): los cuadros contados dos veces, el aviso térmico durante el paseo (CX-50), los puntos y las vueltas, y la memoria a medias.
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import * as S from '../../herramientas/android/sondas.mjs';
 import { tandaCompleta, type Apertura, type Archivo } from './tandaAndroid';
@@ -30,7 +32,8 @@ async function entrar(page: Page, manos: boolean, calidad: 'baja' | 'media'): Pr
   }, manos, { timeout: 60_000 });
   return page.evaluate(`(${S.LEER_SONDA})()`);
 }
-const leer = async (page: Page): Promise<S.Lectura> => ((await page.evaluate(`(${S.LEER})()`)) as { manos: S.Lectura }).manos;
+const leerTodo = async (page: Page) => (await page.evaluate(`(${S.LEER})()`)) as { manos: S.Lectura; dts: number[]; vuelta: number; puntos: number; haciaPunto: number };
+const leer = async (page: Page): Promise<S.Lectura> => (await leerTodo(page)).manos;
 
 for (const [calidad, triangulos] of [['baja', 8958], ['media', 21196]] as const) {
   test(`con las manos, en ${calidad}: cada tiempo en su orden, la variante que toca, y sin ellas la corrida no vale`, async ({ page }) => {
@@ -52,7 +55,13 @@ for (const [calidad, triangulos] of [['baja', 8958], ['media', 21196]] as const)
     await page.evaluate(`(${S.PASEO})(${JSON.stringify(S.PASEOS['401'])})`);
     await leer(page);
     await page.waitForTimeout(4000);
-    const bien = await leer(page);
+    const todo = await leerTodo(page);
+    const bien = todo.manos;
+    // Lo que la comparación da por cierto, en el juego de verdad: los dos contadores dan lo mismo, y los puntos salen de las vueltas (R17).
+    expect(bien.cuadros).toBeGreaterThan(20);
+    expect(todo.dts.length).toBe(bien.cuadros);
+    expect(todo.puntos).toBeGreaterThan(0);
+    expect(todo.puntos).toBe(todo.vuelta * S.PASEOS['401'].ruta.length + todo.haciaPunto);
     expect(S.juzgarManos([bien], true, calidad)).toMatchObject({ valido: true, variante: calidad, triangulosDelModelo: triangulos, pctCuadrosConManos: 100 });
     expect(S.juzgarManos([bien], true, calidad === 'baja' ? 'media' : 'baja').valido, 'la otra variante no pasa por esta').toBe(false);
 
@@ -125,6 +134,7 @@ test('un arranque a medias no se inventa: la sonda tarde, o las manos que no lle
   expect(S.juzgarArranque({ ...l, toques: [] }, true).valido, 'la sonda llegó después de los toques').toBe(false);
   expect(S.juzgarArranque({ ...l, manos: null }, true).valido).toBe(false);
   expect(S.juzgarArranque({ ...l, jugable: null }, true).motivo).toMatch(/falta medir/);
+  expect(S.juzgarArranque({ ...l, manosListas: 6700 }, true), 'listas antes de pedirlas').toMatchObject({ valido: false, motivo: 'dan negativo cargaMs' });
   expect(S.juzgarArranque({ ...l, primeras: { 'baja|21196': 1 }, modelo: { variante: 'baja', triangulos: 21_196 } }, true).motivo, 'dice baja, y es el otro modelo').toMatch(/triángulos/);
   expect(S.juzgarArranque({ ...l, primeras: { 'media|21196': 1 } }, true).motivo, 'el primer cuadro lo dibujó la otra').toMatch(/«media y baja»/);
 });
@@ -318,6 +328,20 @@ test('el paseo se vuelve a juzgar con sus muestras: sin comprobar, a medias o co
     [(r) => (r.muestras![4].atascos = 1), 'se trabó una vez'],
     [(r) => delete r.muestras![4].metros, 'faltan datos del recorrido'],
     [(r) => delete r.muestras![4].manos, 'no hay sonda'],
+    // Los de Codex R17. Los cuadros se cuentan dos veces: si una muestra no cuadra, el porcentaje de manos no se puede creer.
+    [(r) => (r.muestras![5].manos = { cuadros: 0, conManos: 0, porModelo: {} }), 'en la muestra 6 se cronometraron 900 cuadros y la sonda de las manos contó 0'],
+    [(r) => ((r.muestras![5].manos as S.Lectura).cuadros = 901), 'la sonda de las manos contó 901'],
+    // El aviso severo que solo vio la lectura de la muestra (CX-50), y el que falta.
+    [(r) => (r.muestras![5].avisoTermico = 3), 'aviso térmico severo (3) durante el paseo'],
+    [(r) => (r.muestras![10].avisoTermico = 6), 'aviso térmico severo (6) durante el paseo'],
+    [(r) => (r.muestras![5].avisoTermico = null), 'falta el aviso térmico en alguna muestra'],
+    // Vueltas sin puntos que las sostengan.
+    [(r) => r.muestras!.forEach((m) => (m.puntos = 0)), 'los puntos no cuadran con las vueltas'],
+    [(r) => (r.muestras![5].puntos = 24), 'los puntos no cuadran con las vueltas'],
+    [(r) => (r.muestras![10].vuelta = 4), 'los puntos no cuadran con las vueltas'],
+    [(r) => (r.muestras![5].haciaPunto = 15), 'los puntos no cuadran con las vueltas'],
+    [(r) => Object.assign(r.muestras![5], { vuelta: 1, puntos: 15, haciaPunto: 0 }), 'los puntos no cuadran con las vueltas'],
+    [(r) => (r.lugar = '402'), 'los puntos no cuadran con las vueltas'],
     [(r) => (r.muestras![4].calidadEfectiva = 'media'), 'no estuvo todo el tiempo jugando en «baja»'],
     [(r) => (r.muestras![4].estado = 'pausa'), 'no estuvo todo el tiempo jugando en «baja»'],
     [(r) => r.muestras!.pop(), 'el total no sale de sus muestras'],
@@ -339,6 +363,55 @@ test('el paseo se vuelve a juzgar con sus muestras: sin comprobar, a medias o co
   expect(delPaseo(t)).toMatchObject({ concluye: false, reparos: ['empezaron con 3 °C de diferencia (máximo 2)'] });
 });
 
+test('una carga que dura menos que nada no sirve, en ninguna de las seis aperturas con manos (CX-47, R17)', () => {
+  for (const bloque of [1, 2]) for (let k = 0; k < 3; k++) for (const cual of ['cargaMs', 'gestoAPrimerDibujoMs', 'trasElPrimerCuadroMs']) {
+    const t = tandaCompleta();
+    const manos = deEsos(t, 'aperturas')[bloque].aperturas![k].manos as Record<string, number>;
+    manos[cual] = 0;
+    expect(deArranques(t).map((x) => x.concluye), 'cero sí puede ser').toEqual([true, true]);
+    manos[cual] = -500;
+    for (const x of deArranques(t)) expect([x.concluye, x.reparos.join()]).toEqual([false, expect.stringContaining(`apertura ${k + 1}: dan negativo ${cual}`)]);
+  }
+});
+
+test('la memoria a medias no da ningún número, y no tumba lo demás (R17)', () => {
+  for (const [cambio, faltan] of [
+    [{ totalMB: null }, 1], [{ totalMB: undefined }, 1], [{ totalMB: 0 }, 1], [{ totalMB: 'x' }, 1],
+    // El total sin la página (o sin la app): parecía que gastaba la mitad.
+    [{ renderizadorMB: null, totalMB: 200 }, 1], [{ appMB: 0, totalMB: 300 }, 1], [{ totalMB: 200 }, 1], [{ renderizadorMB: null, totalMB: 200 }, 11],
+  ] as Array<[Record<string, unknown>, number]>) for (const cual of [0, 1, 2, 3]) {
+    const t = tandaCompleta();
+    deEsos(t, 'muestras')[cual].muestras!.slice(0, faltan).forEach((m) => Object.assign(m, cambio));
+    const r = delPaseo(t);
+    expect([r.concluye, r.reparos], 'los FPS no dependen de la memoria').toEqual([true, []]);
+    expect(r.valores!.memoriaMB, JSON.stringify(cambio)).toBeNull();
+    expect(r.inconcluyentes.memoriaMB).toBe(`medida a medias en ${faltan} de 11 muestras`);
+    expect(r.valores!.fps).not.toBeNull();
+  }
+  expect(delPaseo(tandaCompleta()).valores!.memoriaMB).toMatchObject({ sinManos: 500, conManos: 500 });
+});
+
+test('la parada térmica: cualquier lectura severa, o que falte, cierra la app y para (CX-50), sin teléfono', () => {
+  const lectura = (avisoTermico: unknown, bateriaC: unknown = 41) => ({ bateriaC, avisoTermico });
+  for (const [aviso, para] of [[0, null], [1, null], [2, null], [3, /severo \(3, batería 41 °C\)/], [4, /severo/], [6, /severo/], [null, /Perdí el celular/], [undefined, /Perdí el celular/], [NaN, /Perdí el celular/], ['3', /Perdí el celular/]] as Array<[unknown, RegExp | null]>) {
+    let cerradas = 0;
+    const anotadas: unknown[] = [];
+    const vigilar = S.vigilante(() => lectura(aviso), () => void cerradas++);
+    if (para) expect(() => vigilar((t) => void anotadas.push(t)), String(aviso)).toThrow(para);
+    else expect(vigilar((t) => void anotadas.push(t))).toEqual(lectura(aviso));
+    expect(cerradas, String(aviso)).toBe(para ? 1 : 0);
+    expect(anotadas, 'se anota también la que obliga a parar').toEqual([lectura(aviso)]);
+  }
+  expect(S.paradaTermica()).toMatch(/Perdí el celular/);
+  // Y la herramienta no lee la temperatura por su cuenta mientras hay algo corriendo. Las lecturas directas que quedan son con la app cerrada
+  // (antes de empezar, después de descansar y al final) y la de `revisar`, que no mide.
+  const fuente = readFileSync(new URL('../../herramientas/android/medirAndroid.mjs', import.meta.url), 'utf8');
+  const cuerpo = (nombre: string) => fuente.split(new RegExp(String.raw`^async function ${nombre}\(`, 'm'))[1].split(/^}/m)[0];
+  for (const nombre of ['arranques', 'medir', 'funciones']) expect(cuerpo(nombre), nombre).not.toContain('estadoTermico(');
+  for (const nombre of ['arranques', 'medir', 'soloViajes', 'funciones', 'reposar']) expect(cuerpo(nombre), nombre).toContain('vigilarTemperatura(');
+  expect(cuerpo('medir')).toContain('vigilarTemperatura((t) => Object.assign(m, t))');
+});
+
 test('cada dato de los archivos, dañado: o no concluye, o es de los que no entran en la cuenta', () => {
   test.setTimeout(120_000);
   // Lo que no decide nada: nombres, lo que se anota para mirarlo después y lo que se vuelve a calcular. Lo que no esté aquí tiene que tumbar
@@ -347,7 +420,7 @@ test('cada dato de los archivos, dañado: o no concluye, o es de los que no entr
   const LIBRES = {
     // El calor de los arranques es el de cada apertura, no el de antes de empezar.
     arranque: new RegExp(String.raw`^(${DE_AMBOS}|termicoAntes(\..+)?|aperturas\.#\.(ventanaMs|paginaHastaInicioMs|etapas(\..+)?|gestoAJugableMs|termico\.(bateriaPct|enchufado)))$`),
-    Paseo: new RegExp(String.raw`^(${DE_AMBOS}|carga|dispositivo|arranque(\..+)?|termicoAntes\.(bateriaPct|enchufado)|(muestras\.#|total)\.(msP\d\d|msMax|pct>(34|100)ms|tironesPorMin)|muestras\.#\.(seg|fps|haciaPunto|puertasReabiertas|calidadPedida|resolucion|bateriaC|bateriaPct|enchufado|avisoTermico|\w+MB|manos\.variante)|recorrido\.(vueltas|puntosDeControl|metros)|manos\.(llevaManos|variante|triangulosDelModelo|pctCuadrosConManos))$`),
+    Paseo: new RegExp(String.raw`^(${DE_AMBOS}|carga|dispositivo|arranque(\..+)?|termicoAntes\.(bateriaPct|enchufado)|(muestras\.#|total)\.(msP\d\d|msMax|pct>(34|100)ms|tironesPorMin)|muestras\.#\.(seg|fps|puertasReabiertas|calidadPedida|resolucion|bateriaC|bateriaPct|enchufado|\w+MB|manos\.variante)|recorrido\.(vueltas|puntosDeControl|metros)|manos\.(llevaManos|variante|triangulosDelModelo|pctCuadrosConManos))$`),
   };
   const hojas = (o: unknown, p: string[] = []): string[][] => (o && typeof o === 'object' ? Object.entries(o).filter(([k]) => p.at(-1) !== 'muestras' || ['0', '5', '10'].includes(k)).flatMap(([k, v]) => [[...p, k], ...hojas(v, [...p, k])]) : []);
   type Caja = Record<string, unknown>;

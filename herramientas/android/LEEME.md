@@ -23,7 +23,7 @@ Durante la medición:
 - no toques la pantalla: la herramienta la toca sola. Para una `tanda`, deja el bloqueo en **Ninguno** mientras dure: la pantalla se
   apaga entre bloques y con PIN no puede volver sola;
 - **empieza con el teléfono frío** (unos 20 minutos sin usarlo ni cargarlo). La herramienta no arranca si está caliente, y
-  **se detiene sola** y cierra el juego si Android da un aviso térmico severo. No la repitas hasta que se enfríe.
+  **se detiene sola** y cierra el juego si Android da un aviso térmico severo en cualquier lectura. No la repitas hasta que se enfríe.
 
 Al terminar puedes apagar **Depuración por USB** y desinstalar «Paredes PRUEBA».
 
@@ -74,6 +74,9 @@ pone siempre a la vista. Sin `VITE_MANOS`, el APK no lleva ni una línea de ella
 - **Si toda la tanda cuadra** (M35): las doce aperturas, a 2 °C como mucho entre todas, y los cuatro paseos igual; en cada bloque, la primera apertura
   recién instalada y dos más; y cada paseo se vuelve a juzgar con sus muestras. En calidad `auto` no se compara: el juego podría elegir una distinta cada vez.
   Si después de descansar el teléfono sigue a más de 2 °C de como empezó, la tanda para ahí: ya no podría concluir y solo gastaría batería.
+- **Si los datos se sostienen entre sí** (M36): en cada muestra, los cuadros que cuenta la sonda de las manos son los mismos que se cronometraron; los puntos del recorrido
+  cuadran con las vueltas; ningún tiempo es negativo; y un paseo con aviso térmico severo no se compara. Si a la memoria le falta la app o la página, dice «medida a medias»
+  y no da un total, pero los FPS siguen valiendo.
 - **El arranque, por partes** (M31): hasta la pantalla inicial, del primer toque a poder jugar, y hasta el primer cuadro con manos, con el
   reloj de la página. Lo que mira dentro del juego está en `sondas.mjs` y se comprueba en `pruebas/recorridos/medicionAndroid.spec.ts`.
 - **FPS**: el tiempo entre dibujos del juego: promedio, percentiles y cuántos pasan de 34, 50 y 100 ms.

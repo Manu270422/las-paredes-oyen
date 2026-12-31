@@ -30,7 +30,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AL_PISO, GRADOS, LEER, LEER_SONDA, PASEO, PASEOS, SONDA, comparar, corridasDe, juzgarArranque, juzgarCalor, juzgarManos, juzgarRecorrido, mediana, resumir } from './sondas.mjs';
+import { AL_PISO, GRADOS, LEER, LEER_SONDA, PASEO, PASEOS, SONDA, comparar, corridasDe, juzgarArranque, juzgarCalor, juzgarManos, juzgarRecorrido, mediana, resumir, vigilante } from './sondas.mjs';
 
 /** La app del jugador: solo la miro, para comprobar que nadie la tocó. */
 const NORMAL = 'com.elmundodemanu.lasparedesoyen';
@@ -64,8 +64,7 @@ function elegirDispositivo() {
   serie = ['-s', elegido[0]];
 }
 
-/** Aviso térmico de Android desde el que paro (3 = severo). Desde cuál no empiezo lo dice `juzgarCalor`, lo mismo que al comparar. */
-const AVISO_PARAR = 3;
+/** Desde qué temperatura no empiezo lo dice `juzgarCalor`, lo mismo que al comparar. */
 function exigirFrio() {
   const t = estadoTermico();
   const malo = juzgarCalor(t);
@@ -97,16 +96,8 @@ function estadoTermico() {
   };
 }
 
-/** Paro si el teléfono avisa «severo» o si dejé de verlo (sin su temperatura no puedo cuidarlo). */
-function vigilarTemperatura() {
-  const t = estadoTermico();
-  if (t.avisoTermico >= AVISO_PARAR) {
-    sh(`am force-stop ${PAQUETE}`);
-    throw new Error(`Aviso térmico severo (${t.avisoTermico}, batería ${t.bateriaC} °C): cerré la app para que el celular se enfríe`);
-  }
-  if (!Number.isFinite(t.avisoTermico)) throw new Error('Perdí el celular (¿se soltó el cable?): sin su temperatura no sigo');
-  return t;
-}
+/** La temperatura mientras se mide: cierra la app y para si el teléfono avisa «severo» o si dejé de verlo. `estadoTermico` a secas, solo sin nada corriendo. */
+const vigilarTemperatura = vigilante(estadoTermico, () => sh(`am force-stop ${PAQUETE}`));
 
 const huella = (datos) => createHash('sha256').update(datos).digest('hex');
 
@@ -137,16 +128,19 @@ const archivoNuevo = (carpeta, ...partes) => join(carpeta, `${[...partes, new Da
 function memoria() {
   const pss = (pid) => {
     const m = sh(`dumpsys meminfo ${pid}`);
-    const n = (re) => Math.round(Number(re.exec(m)?.[1] ?? 0) / 102.4) / 10;
+    // Lo que no se pudo leer es `null`, no cero.
+    const n = (re) => { const kB = re.exec(m)?.[1]; return kB ? Math.round(Number(kB) / 102.4) / 10 : null; };
     return { total: n(/TOTAL PSS:\s+(\d+)/), graficos: n(/Graphics:\s+(\d+)/) };
   };
   const app = sh(`pidof ${PAQUETE}`).split(/\s+/)[0];
   const uid = /userId=(\d+)|appId=(\d+)/.exec(sh(`dumpsys package ${PAQUETE}`));
   // El renderer aislado figura en los servicios de la app con el nombre del paquete de la WebView.
   const render = /(\d+):[\w.]*(?:webview|chrome)[\w.]*:sandboxed_process/.exec(sh(`dumpsys activity services ${PAQUETE}`) + sh('dumpsys activity processes | grep sandboxed'))?.[1];
-  const a = app ? pss(app) : { total: 0, graficos: 0 };
+  const a = app ? pss(app) : { total: null, graficos: null };
   const r = render ? pss(render) : null;
-  return { appMB: a.total, graficosMB: a.graficos, renderizadorMB: r?.total ?? null, totalMB: Math.round((a.total + (r?.total ?? 0)) * 10) / 10, uid: uid ? undefined : 'sin app' };
+  // Sin una de las dos partes no hay total: sumar solo la otra diría que gasta la mitad (R17).
+  const completa = a.total !== null && (r?.total ?? null) !== null;
+  return { appMB: a.total, graficosMB: a.graficos, renderizadorMB: r?.total ?? null, totalMB: completa ? Math.round((a.total + r.total) * 10) / 10 : null, uid: uid ? undefined : 'sin app' };
 }
 
 /** El depurador de la página: evaluar código dentro del juego. */
@@ -324,7 +318,7 @@ async function leerArranque(p, conManos) {
 /** Abre el juego varias veces, hasta poder jugar: la primera (si está recién instalado) aparte de las demás. */
 async function arranques(carpeta, calidad, veces) {
   mkdirSync(carpeta, { recursive: true });
-  const r = { fecha: new Date().toISOString(), ...deLaSesion(), compilacion: null, calidad, vecesPedidas: veces, termicoAntes: estadoTermico(), aperturas: [] };
+  const r = { fecha: new Date().toISOString(), ...deLaSesion(), compilacion: null, calidad, vecesPedidas: veces, termicoAntes: vigilarTemperatura(), aperturas: [] };
   let archivo = null;
   try {
     for (let i = 0; i < veces; i++) {
@@ -356,7 +350,7 @@ async function medir(carpeta, calidad, minutos, lugar = '401') {
   const paseo = PASEOS[lugar] ?? parar(`No tengo un paseo «${lugar}»: ${Object.keys(PASEOS).join(', ')}`);
   mkdirSync(carpeta, { recursive: true });
   adb('logcat', '-b', 'crash', '-c');
-  const antes = estadoTermico();
+  const antes = vigilarTemperatura();
   const { p, carga } = await abrirJuego();
   const compilacion = await identidad(p);
   const archivo = archivoNuevo(carpeta, 'medir', compilacion.etiqueta, calidad, lugar);
@@ -387,12 +381,15 @@ async function medir(carpeta, calidad, minutos, lugar = '401') {
       const { dts, ...x } = await p.evaluar(LEER);
       atascos = await p.evaluar(`() => window.__medida.atascos`);
       todos.push(...dts);
-      const m = { seg: Math.round((Date.now() - inicio) / 1000), ...resumir(dts), ...x, ...estadoTermico(), ...memoria() };
+      const m = { seg: Math.round((Date.now() - inicio) / 1000), ...resumir(dts), ...x };
       r.muestras.push(m);
-      console.log(`${String(m.seg).padStart(4)} s  ${m.fps} FPS  p95 ${m.msP95} ms  p99 ${m.msP99}  >50 ms ${m['pct>50ms']} %  ${m.calidadEfectiva}${m.limiteFps ? ' (30)' : ''} ${m.lienzo}  vuelta ${m.vuelta}, punto ${m.haciaPunto}, ${m.metros} m${m.atascos ? `, ATASCOS ${m.atascos}` : ''}  batería ${m.bateriaC} °C ${m.bateriaPct} % (aviso ${m.avisoTermico})  ${m.totalMB} MB`);
       r.total = resumir(todos);
-      r.recorrido = juzgarRecorrido(r.muestras, atascos);
+      r.recorrido = juzgarRecorrido(r.muestras, atascos, paseo.ruta.length);
       r.manos = juzgarManos(r.muestras.map((x) => x.manos), conManos, m.calidadEfectiva);
+      // Queda anotada en la muestra aunque sea la que obliga a parar (CX-50).
+      vigilarTemperatura((t) => Object.assign(m, t));
+      Object.assign(m, memoria());
+      console.log(`${String(m.seg).padStart(4)} s  ${m.fps} FPS  p95 ${m.msP95} ms  p99 ${m.msP99}  >50 ms ${m['pct>50ms']} %  ${m.calidadEfectiva}${m.limiteFps ? ' (30)' : ''} ${m.lienzo}  vuelta ${m.vuelta}, punto ${m.haciaPunto}, ${m.metros} m${m.atascos ? `, ATASCOS ${m.atascos}` : ''}  batería ${m.bateriaC} °C ${m.bateriaPct} % (aviso ${m.avisoTermico})  ${m.totalMB === null ? 'memoria a medias' : `${m.totalMB} MB`}`);
       guardar();
       if (m.estado !== 'jugando') throw new Error(`El juego pasó a «${m.estado}» a mitad de la medición`);
     }
@@ -402,7 +399,7 @@ async function medir(carpeta, calidad, minutos, lugar = '401') {
     console.error(`[medirAndroid] INTERRUMPIDA: ${r.interrumpida}`);
   }
   r.cierres = caidas();
-  r.recorrido ??= juzgarRecorrido(r.muestras, atascos);
+  r.recorrido ??= juzgarRecorrido(r.muestras, atascos, paseo.ruta.length);
   r.manos ??= juzgarManos([], compilacion.ficha?.conManos, calidad);
   r.valida = !r.interrumpida && r.recorrido.valido && r.manos.valido;
   guardar();
@@ -545,7 +542,7 @@ async function medirViajes(p, veces = 2) {
 /** Solo el eco y los cambios de piso: corto, para alternar compilaciones con el teléfono frío. */
 async function soloViajes(carpeta) {
   mkdirSync(carpeta, { recursive: true });
-  const antes = estadoTermico();
+  const antes = vigilarTemperatura();
   const { p, carga } = await abrirJuego();
   const compilacion = await identidad(p);
   const archivo = archivoNuevo(carpeta, 'viajes', compilacion.etiqueta);
@@ -556,6 +553,7 @@ async function soloViajes(carpeta) {
     r.lienzo = (await p.evaluar(LEER.replace('M.dts.splice(0)', '[]').replace('const M = window.__medida', 'const M = { atascos: [], metros: 0 }'))).lienzo;
     r.eco = await medirEco(p);
     console.log('eco', JSON.stringify(r.eco));
+    vigilarTemperatura();
     r.viajes = await medirViajes(p);
   } catch (e) {
     r.interrumpida = String(e.message ?? e);
@@ -578,6 +576,8 @@ async function funciones(carpeta) {
     r[clave] = valor;
     console.log(clave, JSON.stringify(valor));
     writeFileSync(archivo, JSON.stringify(r, null, 1) + '\n');
+    // Entre comprobación y comprobación, también aquí (CX-50).
+    vigilarTemperatura();
   };
   anotar('carga', carga);
   await empezarPartida(p, 'baja');
@@ -642,6 +642,8 @@ if (orden === 'comparar') {
   process.exit(0);
 }
 elegirDispositivo();
+/** Una parada que nadie atendió (la térmica, por ejemplo, mientras descansa o en `funciones`): lo digo y cierro la app. */
+const alFallar = (e) => parar(String(e?.message ?? e));
 if (['medir', 'primera', 'viajes', 'tanda'].includes(orden)) exigirFrio();
 if (orden === 'revisar') console.log({ ...(await ficha(null)), ...estadoTermico(), instalada: sh(`pm path ${PAQUETE}`).startsWith('package:'), appNormal: appNormal() });
 else if (orden === 'instalar' || orden === 'instalar-limpio') {
@@ -650,9 +652,9 @@ else if (orden === 'instalar' || orden === 'instalar-limpio') {
   instalar(mas[0] ?? (existsSync(lista) ? readFileSync(lista, 'utf8') : null), orden === 'instalar-limpio');
 } else if (orden === 'medir') await medir(carpeta, mas[1] ?? 'baja', Number(mas[2] ?? 12), mas[3] ?? '401');
 else if (orden === 'primera') await arranques(carpeta, mas[1] ?? 'baja', Number(mas[2] ?? 4));
-else if (orden === 'tanda') await tanda(carpeta, mas[1], mas[2], mas[3] ?? 'baja', Number(mas[4] ?? 5), mas[5] ?? 'piso1');
-else if (orden === 'viajes') await soloViajes(carpeta);
-else if (orden === 'funciones') await funciones(carpeta);
+else if (orden === 'tanda') await tanda(carpeta, mas[1], mas[2], mas[3] ?? 'baja', Number(mas[4] ?? 5), mas[5] ?? 'piso1').catch(alFallar);
+else if (orden === 'viajes') await soloViajes(carpeta).catch(alFallar);
+else if (orden === 'funciones') await funciones(carpeta).catch(alFallar);
 else parar('Órdenes: revisar, tanda <carpeta> <apk sin manos> <apk con manos> [calidad] [minutos] [lugar], comparar <carpeta>, instalar [apk], instalar-limpio [apk], primera <carpeta> [calidad] [veces], viajes <carpeta>, funciones <carpeta>, medir <carpeta> [baja|media|auto|baja30|media30] [minutos] [401|402|piso1|piso2|piso3]');
 adb('forward', '--remove', `tcp:${PUERTO}`);
 process.exit(0);
