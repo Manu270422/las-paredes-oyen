@@ -385,7 +385,7 @@ test('CX-43: prender y apagar las manos muchas veces no deja nada; apagadas a me
     if (i % 2) await page.waitForTimeout(300);
     if (i === 1) {
       const con = await huella();
-      expect(con).toMatchObject({ manos: true, hijos: antes.hijos + 1, oyentes: antes.oyentes + 3, gancho: false });
+      expect(con).toMatchObject({ manos: true, hijos: antes.hijos + 1, oyentes: antes.oyentes + 5, gancho: false });
       expect(con.geometrias).toBeGreaterThan(antes.geometrias);
       const [a, b] = await page.evaluate(async () => {
         const v = (window as unknown as { __veces(): number }).__veces;
@@ -412,7 +412,7 @@ test('CX-43: prender y apagar las manos muchas veces no deja nada; apagadas a me
   await casilla.check();
   await puestas();
   await page.waitForTimeout(1600);
-  expect(await huella()).toMatchObject({ manos: true, hijos: antes.hijos + 1, oyentes: antes.oyentes + 3 });
+  expect(await huella()).toMatchObject({ manos: true, hijos: antes.hijos + 1, oyentes: antes.oyentes + 5 });
   demora = 0;
 
   // El golpe de muestra: lo pido, y las apago antes de que suene.

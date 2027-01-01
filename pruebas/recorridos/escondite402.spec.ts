@@ -102,13 +102,13 @@ async function abrir(browser: Browser, baseURL: string | undefined, errores: str
 const estado = (page: Page) =>
   page.evaluate(() => {
     const { ctx } = window.__juego!;
-    const e = window.__esc.e as unknown as { fase: string; sabana: { visible: boolean }; tela: { interior: { visible: boolean }; roce: { visible: boolean; parent: unknown } } };
+    const e = window.__esc.e as unknown as { fase: string; forma: { sabana: { visible: boolean }; tela: { interior: { visible: boolean }; roce: { visible: boolean; parent: unknown } } } };
     return {
       fase: e.fase,
       refugio: ctx.jugador.refugio !== null,
-      sabana: e.sabana.visible,
-      interior: e.tela.interior.visible,
-      roce: e.tela.roce.visible || e.tela.roce.parent !== null,
+      sabana: e.forma.sabana.visible,
+      interior: e.forma.tela.interior.visible,
+      roce: e.forma.tela.roce.visible || e.forma.tela.roce.parent !== null,
       // (El filtro se abre despacio y se quita solo: eso lo mira audioM22.)
       cubierta: (ctx.audio as unknown as { cubierto: boolean }).cubierto,
       cercania: ctx.jugador.respiracion.cercania,
@@ -501,7 +501,7 @@ test.describe('Escondite del 402 (prototipo E1)', () => {
       const { x, z } = ctx.jugador.posicion;
       const j = ctx.jugador;
       // La verdad es la malla dibujada: cruzo sus triángulos, sin pasar por las cuentas del juego.
-      const tela = (e as unknown as { tela: { a: number; b: number; caidasPorLado: Map<unknown, { visible: boolean; geometry: { index: { array: ArrayLike<number> }; attributes: { position: { array: ArrayLike<number> } } } }> } }).tela;
+      const tela = (e as unknown as { forma: { tela: { a: number; b: number; caidasPorLado: Map<unknown, { visible: boolean; geometry: { index: { array: ArrayLike<number> }; attributes: { position: { array: ArrayLike<number> } } } }> } } }).forma.tela;
       const malla = [...tela.caidasPorLado.values()].find((m) => m.visible)!.geometry;
       const pos = malla.attributes.position.array;
       const ind = malla.index.array;

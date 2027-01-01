@@ -105,4 +105,12 @@ describe('El modo creador solo existe en desarrollo', () => {
     expect(linea).toMatch(/if \(import\.meta\.env\.DEV\)/);
     expect(linea).toMatch(/import\('\.\/creador\/ModoCreador'\)/);
   });
+
+  it('lo nuevo (M39) se carga desde main.ts detrás de CON_NOVEDADES, y esa constante solo es cierta en desarrollo y en la candidata', () => {
+    const quienes = archivos('src')
+      .filter((r) => !r.includes(`${join('src', 'jugador', 'manos')}`) && !r.includes(`${join('src', 'creador')}`))
+      .filter((r) => /import\('[./]*jugador\/manos\//.test(readFileSync(r, 'utf8')));
+    expect(quienes.map((r) => r.replace(/\\/g, '/'))).toEqual(['src/main.ts']);
+    expect(readFileSync('src/config/Novedades.ts', 'utf8')).toMatch(/export const CON_NOVEDADES: boolean = import\.meta\.env\.DEV \|\| import\.meta\.env\.MODE === 'candidata';/);
+  });
 });

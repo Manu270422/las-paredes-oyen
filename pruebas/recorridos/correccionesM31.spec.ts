@@ -148,7 +148,7 @@ for (const agachado of [true, false]) test(`CX-45: ${agachado ? 'agachado' : 'de
     J.bucle.detener();
     M.correr(0.5);
     // El mismo módulo que usa el juego: el servidor de desarrollo lo da una sola vez.
-    const ruta = '/src/creador/Manos.ts';
+    const ruta = '/src/jugador/manos/Manos.ts';
     const { Manos } = (await import(/* @vite-ignore */ ruta)) as { Manos: { prototype: Record<string, (...a: unknown[]) => unknown> } };
     let gestos: string[] = [];
     const { alcanzar } = Manos.prototype;
