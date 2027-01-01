@@ -784,9 +784,9 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
 - **Refugio y escondite** (prototipo E1, M21). `jugador/Refugio.ts` es el contrato: si `Jugador.refugio` existe, él decide la
   cámara, `SistemaInteraccion` solo ofrece su acción y `Percepcion` multiplica por `tapado` lo que hace el jugador. Con
   `refugio = null` todo es como antes. `teletransportar` y `colocarEnEscalera` lo sueltan, así que cargar, morir o cambiar de
-  piso nunca dejan a nadie adentro, y no se guarda. `mundo/Escondite.ts` y `TelaEscondite.ts` son el prototipo: `Nivel` los
-  crea solo con `import.meta.env.DEV` y un mueble con `escondite` en su mapa, y no entran en `dist`. La posición del jugador
-  sigue siendo real (el centro de la mesa): **no hay ninguna excepción en los estados de la criatura.**
+  piso nunca dejan a nadie adentro, y no se guarda. `Nivel` crea los escondites solo con `CON_NOVEDADES` y un mueble con
+  `escondite` en su mapa, y no entran en `dist`. La posición del jugador sigue siendo real (el centro del mueble). Desde M39 son
+  tres y la criatura los ronda: ver «Sobrevivir a oscuras (M39)».
 - **Fallo permanente** (M21, CX-18): tras 8 fotogramas fallidos seguidos, `BucleJuego` se detiene y `nucleo/Rescate.ts`
   lo dice con HTML, sin WebGL. Se conecta en `main.ts`.
 - **Resolución dinámica** (`render/ResolucionDinamica.ts`): decide con la mediana de 2 s, deshace una bajada que no ayudó
@@ -976,7 +976,7 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
 - **Sonido:** recetas nuevas en `audio/sintesis/RecetasPasos.ts`, `RecetasPuertas.ts` y `RecetasEdificio.ts`. `AmbienteSonoro` tiene un
   aire por tipo de cuarto y elige lo lejano según dónde suena. Un silencio del director y un descanso al azar suenan igual, así que el
   silencio no anuncia nada. `audio/Goteras.ts` (`DefMapa.goteras`) deja una gotera en un sitio fijo. Nada de esto es ruido para ella.
-- **Las manos** (`creador/Manos.ts`): prototipo de F8. Se dibujan dentro de la escena, en su propia franja de profundidad (no atraviesan
+- **Las manos** (hoy en `jugador/manos/`): entonces, prototipo de F8. Se dibujan dentro de la escena, en su propia franja de profundidad (no atraviesan
   las paredes), y escuchan lo que el juego ya hace; no lo cambian.
 - **La linterna** (`Linterna.ts`): la sombra cubre todo el cono (`shadow.focus`); antes dejaba escapar cuatro arcos de luz junto a los muros.
 - **Pruebas:** `vigilanciaM29.spec.ts`, `manosM29.spec.ts`, `sonidoM29.spec.ts` y dos casos nuevos en `porteriaM28.spec.ts`.
@@ -986,9 +986,9 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
 - **Un audio perdido donde no se puede pausar queda pendiente** (`Vigilancia.pausaPendiente`, CX-41): se vuelve a mirar cuando el jugador
   recupera el control. Si sigue perdido, una pausa; si ya volvió, nada. Dos miradas seguidas, porque el mismo gesto que cierra un
   documento puede recuperarlo.
-- **El escondite del 402 está apagado hasta prenderlo en F8** (`Escondite.habilitado`, CX-42). No se guarda.
+- **El escondite del 402 está apagado hasta prenderlo en F8** (`Escondite.habilitado`, CX-42). No se guarda. Desde M39 también se prende con lo nuevo.
 - **La gotera calla también en los descansos del ambiente** (`AmbienteSonoro.descansando`, CX-44); su reloj sigue corriendo.
-- **Las manos** (solo F8): `creador/ModeloManos.ts` arma el modelo (media o el liviano, según la calidad) y `creador/Manos.ts` lo mueve.
+- **Las manos** (en `jugador/manos/` desde M39): `ModeloManos.ts` arma el modelo (media o el liviano, según la calidad) y `Manos.ts` lo mueve.
   - Escuchan lo que ya pasa (`ruido` con `mano`, `bandera`, `cerradura`, la linterna, la grabadora, los pasos y el aire) y no emiten nada.
     El juego responde al pulsar, así que la mano llega en cuatro cuadros como mucho y su gesto sigue al sonido: **nada las espera**.
   - Las mueven resortes en pasos de 1/240 s, para que se vean igual a 30 que a 144 cuadros. Con «movimiento de cabeza» apagado, un cuarto.
@@ -1021,10 +1021,37 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
   fía del resumen que trae cada archivo: **vuelve a juzgar** el recorrido, las manos y el total con las muestras. Mira las doce aperturas juntas (2 °C
   como mucho entre todas) y exige en cada bloque la primera y dos más. Una prueba daña cada dato de los archivos: o la comparación deja de concluir, o ese
   dato está en la lista de los que no cuentan.
-- **Solo en F8:**
+- **Entonces solo en F8** (hoy, parte de lo nuevo de M39):
   - *La mano va con lo que mueve* (`Manos.seguir`): lee dónde está la hoja o el cajón y va con él mientras lo alcance. No lo empuja ni lo
     espera: con las manos apagadas, la puerta gira igual.
   - *La que llega sale de donde estaba la otra* (`Manos.relevar`), y la linterna se tuerce medio radián como mucho al girar rápido.
-  - *La botella* (`creador/Roce.ts`): suena ella (`origen: 'entorno'`), no yo. Dos cuentas, sin motor de física; se quita con el programador.
+  - *La botella* (`creador/Roce.ts`, reemplazado en M39 por `mundo/sueltos/`): suena ella (`origen: 'entorno'`), no yo. Dos cuentas, sin motor de física.
 - **Pruebas:** `correccionesM31.spec.ts`, `instintoM31.spec.ts`, `medicionAndroid.spec.ts`; lo común de las manos, en `ayudasManos.ts`; una tanda
   inventada para probar cómo se juzga, en `tandaAndroid.ts`.
+
+### Sobrevivir a oscuras (M39, 2026-12-31, sin publicar)
+
+- **Lo nuevo no está en la versión publicada** (`config/Novedades.ts`). `CON_NOVEDADES` dice si la compilación lo lleva: solo `npm run dev` y la
+  candidata (`vite build --mode candidata`). En la publicada vale `false` y Vite quita ramas, textos y modelos: el resultado es **idéntico, byte a
+  byte,** al de la 1.1.0. `novedadesActivas()` dice si se está jugando con ello; en desarrollo se pide con `?novedades=1` o en F8, y apagado se
+  juega lo publicado. Así corren las pruebas de siempre.
+  - Lo que cambia el resultado sin querer: una variable intermedia, un campo de instancia, un método nuevo en una clase publicada o el orden de los
+    `import`. La condición va en línea y lo nuevo, en archivos aparte.
+- **Las manos** (`jugador/manos/`): `Manos.ts` decide y coloca; `Movimiento.ts` tiene los resortes; `Agarres.ts`, de dónde cogen una puerta, un
+  cajón o una llave de paso; `Estorbos.ts` las recoge frente a un muro, una puerta cerrada o un mueble alto; `Lectura.ts`, la hoja que sostienen. Siguen sin emitir ruido ni frenar nada.
+  Se ocultan en Ajustes → Video (`ajustes.manos`, opcional en el guardado). Metido en un escondite no hay manos.
+- **Los escondites** (`mundo/Escondite.ts`): lo que vale para todos. Lo que distingue a cada uno está en `mundo/escondites/` (`FormaMesa`, `FormaCama`,
+  `FormaRopero`), con el contrato de `Forma.ts`: medidas, textos, por dónde se entra, qué se ve y cómo responde cuando ella lo toca.
+  - **No dan invulnerabilidad:** me oye, me siente y me alcanza con las reglas de siempre, multiplicadas por `tapado`. Entrar y salir hace ruido.
+    Si me persigue, me sigue persiguiendo.
+  - **La ronda** (`Ronda.ts`): si va a escuchar cerca, camina hasta el borde y lo toca, con la misma paciencia que tendría afuera. Solo entonces
+    sale por escrito lo que se oye.
+  - **Descubierto:** aviso, y una demora propia de cada forma antes de que arranque la caza: alcanza para salir y correr, no para quedarse.
+  - **Aprende** (`APRENDE`): desde la segunda vez en el mismo sitio, crece la probabilidad de que vaya a mirar ahí (0,18 por vez, 0,55 como mucho, a
+    menos de 12 m). Se olvida al cargar.
+  - No hay escondites en el dormitorio del 302: ahí se mide y pasa la historia.
+- **Lo que se recoge y se lanza** (`mundo/sueltos/`): botellas y latas puestas en el mapa (`DefMapa.sueltos`). Se lleva una. La botella se rompe y deja
+  vidrios que crujen; la lata rebota. Suenan ellas (`origen: 'entorno'`): él va a donde sonó, no adonde estoy. Si se la tiro a él, no le pasa
+  nada y sabe de dónde salió. No se guarda.
+- **Pruebas:** `manosM39.spec.ts`, `esconditesM39.spec.ts`, `sueltosM39.spec.ts` y las de antes sobre las manos, la botella y el 402. Qué lleva cada
+  compilación, en `creador.test.ts`.

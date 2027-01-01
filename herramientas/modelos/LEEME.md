@@ -236,7 +236,7 @@ M29, `piezas.py` comprueba con el volumen que las piezas cerradas no queden al r
 veían negras bajo la linterna). En M30 se revisaron los anteriores: `despacho_01`, `legajos_01` y `reloj_pared_01` tenían piezas al
 revés y se rehicieron con la misma receta (mismos triángulos y bytes; cambia la sombra guardada en esas piezas). La `jaula_01` está bien.
 
-## Las manos en primera persona (M29, solo F8)
+## Las manos en primera persona (M29; en M39, sin publicar)
 
 `src/creador/manos.glb`: 1 341 264 bytes, 6 400 triángulos por mano, color y normales de 512². **No está en `public/` ni llega a
 producción.** Propias, desde cero, con sus mangas, la linterna y la grabadora:
@@ -244,7 +244,7 @@ producción.** Propias, desde cero, con sus mangas, la linterna y la grabadora:
 minutos). Cada mano se modela ya cerrada sobre lo que sostiene: los dedos se doblan hasta tocarlo. Lo que se mueve en el juego son dos
 formas (`pulgar`, el que oprime, y `suelta`, la mano abierta) y el gesto entero. Desde M30 el juego ya no usa este archivo: queda como original.
 
-**Las que usa el juego (M30):** `manos_media.glb` y `manos_baja.glb`, también en `src/creador/`, sacadas de las de arriba con
+**Las que usa el juego (M30):** `manos_media.glb` y `manos_baja.glb`, en `src/jugador/manos/` desde M39, sacadas de las de arriba con
 `blender -b --factory-startup -P herramientas/modelos/manos_juego.py -- <salida.glb> media|baja` (unos 45 segundos).
 
 | | Bytes | Triángulos por mano | A la vista (linterna y grabadora) | Llamadas de dibujo |

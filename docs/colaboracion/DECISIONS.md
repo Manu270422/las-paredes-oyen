@@ -1224,3 +1224,19 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
 - **Autorizado:** solo la documentación necesaria para registrar estas decisiones.
 - **Al retomar:** confirmar que el código 4 está libre, comparar el certificado de subida y seguir [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md) §6 y §7.
 - **Estado:** en pausa, a la espera del aviso del creador.
+
+### D-068
+
+- **Fecha:** 2026-12-31 · **Referencia:** M39, hacia una futura actualización 1.2.0 «centrada en la inmersión, el realismo y la supervivencia»
+- **Decidido:**
+  - **La 1.1.0 no se toca:** ni la web publicada, ni el AAB código 4, ni su huella. D-067 sigue vigente.
+  - **Las manos** pasan del prototipo a «una implementación definitiva, profesional y optimizada», con variante liviana y una opción en los ajustes normales para mostrarlas u ocultarlas.
+  - **Los escondites** serán «una mecánica sólida»: oírlo acercarse, controlar la respiración y arriesgarse a que me descubra. «No permitas que los escondites otorguen invulnerabilidad, cancelen
+    persecuciones injustificadamente, rompan la narrativa o permitan atravesar obstáculos.»
+  - **Los objetos** pueden generar ruido y distraer, «sin armas ni combate».
+- **Autorizado:** trabajar por fases dentro de M39 sin pedir permiso para cada ajuste ordinario; evaluar escondites debajo de camas y mesas y dentro de armarios con los modelos que ya existen; pruebas
+  focalizadas y una batería final.
+- **Restricciones:** solo desde `C:`, en `sprint-5`. «No hagas commits, push, fusiones, publicaciones ni cambios de versión sin mi autorización.» «Mantén los prototipos fuera de producción hasta que yo
+  los apruebe.» «No incorpores dependencias innecesarias.» Se conservan la historia, los guardados, las dificultades y el desenlace. «No abras otra etapa general de estabilización.»
+- **Pendiente de él:** jugarlo con la [guía](../pruebas/GUIA-PROTOTIPOS.md) y decir qué entra en la 1.2.0.
+- **Estado:** hecho, sin publicar ni guardar en Git. Ver `CLAUDE-REPORT.md` R32.

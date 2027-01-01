@@ -1,7 +1,6 @@
-# Probar las manos, la botella y el escondite
+# Probar lo nuevo: manos, escondites y objetos que se lanzan
 
-> Para el creador. Escrita el 2026-12-31 (M37) y seguida paso a paso ese día en Chrome, sin errores. **Nada de esto está en la web ni en Google Play:** solo existe al jugar en tu computador con
-> `npm run dev`. Probarlo no cambia el juego publicado ni la configuración de lanzamiento.
+> Para el creador. Reescrita el 2026-12-31 (M39, hacia la 1.2.0) y seguida paso a paso el 2027-01-01 en Chrome, sin errores. **Nada de esto está en la web ni en el paquete de Google Play:** solo existe en tu computador. Probarlo no cambia el juego publicado.
 
 ## 1. Abrir el juego
 
@@ -12,128 +11,107 @@ cd C:\ElMundoDeManu_GameStudio\Proyectos\LasParedesOyen
 npm run dev
 ```
 
-Deja esa ventana abierta y entra en Chrome a **http://127.0.0.1:5173**. Para que se abra solo, en otra ventana de PowerShell:
+Deja esa ventana abierta y entra en Chrome a **http://127.0.0.1:5173/?novedades=1**. Con eso queda todo prendido y se recuerda. Para terminar, **Ctrl + C**.
 
-```powershell
-Start-Process http://127.0.0.1:5173
-```
+- **Volver al juego publicado:** entra a `http://127.0.0.1:5173/?novedades=0`, o desmarca «Jugar con lo nuevo de la 1.2.0» en F8.
+- Tu partida de la web **no aparece aquí**: son partidas separadas.
+- Si dice que el puerto 5173 está ocupado, ya hay otra copia abierta: usa esa o ciérrala.
 
-Para terminar, **Ctrl + C** en la primera ventana. Si dice que el puerto 5173 está ocupado, ya hay otra copia abierta: usa esa o ciérrala.
+**Lo mejor es jugar una partida normal desde el Piso 4,** sin F8, y ver si lo nuevo aparece solo cuando hace falta. Las secciones que siguen sirven para mirar cada cosa por separado.
 
-- Tu partida de la web **no aparece aquí**: son partidas separadas, y ninguna cambia la otra.
-- Se juega con teclado y ratón o con mando. En el celular no se puede de esta forma.
+## 2. Controles
 
-## 2. El panel del creador
+Solo cambia la **G**: con algo en la mano, lo lanza.
 
-1. Nueva partida → Empezar.
-2. Pulsa **F8**. En algunos portátiles es **Fn + F8**. También está el botón «Creador (F8)» en el menú y en la pausa.
-3. Baja por la **columna derecha** hasta lo que quieras probar.
-4. Cierra con **F8** y pulsa **Continuar**. Los botones que te llevan a un sitio cierran el panel solos, pero Continuar hay que pulsarlo igual.
+| Acción | Teclado y ratón | Mando | Pantalla táctil |
+|---|---|---|---|
+| Usar, abrir, recoger, esconderse, salir | E o clic izquierdo | A | Botón de interactuar |
+| **Lanzar lo que llevo** | G | X | El botón de la grabadora |
+| **Dejarlo en el piso sin ruido** | Agachado (C) y G | B y X | Agachado, el mismo botón |
+| Poner la grabadora de señuelo | G, con las manos vacías | X | El botón de la grabadora |
+| Contener el aire | Q | RB | Botón de aire |
+| Escuchar | Clic derecho | LB | Botón de escuchar |
 
-**Empieza así:** marca **«Ella quieta»** para que nadie te moleste, y en «Ir a…» elige **Pasillo**. Te lleva allí con la linterna encendida. En la escalera del comienzo casi no se ven las manos.
+## 3. Las manos
 
-## 3. Controles
-
-| Acción | Teclado y ratón | Mando |
-|---|---|---|
-| Caminar · mirar | W A S D · ratón | Palancas |
-| Usar, abrir, tomar, golpear | E o clic izquierdo | A |
-| Linterna | F | Y |
-| Agacharse | C | B |
-| Correr | Shift | L3 |
-| Contener el aire | Q | RB |
-| Escuchar | Clic derecho | LB |
-| Grabadora como señuelo | G | X |
-| Pausa | Esc | Start |
-
-## 4. Las manos
-
-F8 → «Manos en primera persona» → marca **«Mostrar las manos»**. Queda marcado aunque recargues.
+Vienen prendidas. **Se quitan y se ponen en Ajustes → Video → «Manos en primera persona»,** y se recuerda.
 
 | Qué ver | Cómo |
 |---|---|
-| La linterna, en la derecha | F la enciende y la apaga: el pulgar oprime el botón. Camina, corre y agáchate: se mueve distinto |
-| La grabadora, en la izquierda | Sube sola al medir. Para verla siempre, marca «La grabadora siempre a la vista» |
-| Los nudillos | E muy cerca de una pared. En una puerta cerrada, mantén el clic derecho (escuchar) y pulsa E |
-| Forcejear | E en una puerta con llave, como la del 402 al comienzo |
-| Empujar y tirar | Abre una puerta: de pie la mano la suelta pronto; agachado va con ella. Los cajones, igual |
-| Tomar | E sobre un documento, una pila o una llave |
-| Girar una llave | La puerta del 402, con su llave |
+| Caminar, correr y agacharse | Al correr, los brazos bombean. Agachado, se recogen. Al parar, respiran |
+| La linterna | F: el pulgar oprime el botón |
+| Las paredes | Camina hasta pegar la cara: las manos se recogen antes de tocarla |
+| La grabadora | Sube al medir y se queda en la mano hasta que termina la cinta |
+| Puertas y cajones | Ábrelos de pie y agachado: la mano va con lo que mueves |
+| Una puerta con llave | La del 402 al comienzo: forcejea |
+| Recoger algo | Unas pilas o una llave se ven un momento en la mano |
+| Leer | La izquierda sostiene la hoja y la derecha acerca la linterna |
 | El teléfono | F8 → «Teléfono de disco» → «Ir al teléfono». La izquierda se lleva el auricular a la oreja |
-| La puerta de la calle | F8 → Escenas → Piso 1 → «Abre la puerta principal»: la mano se queda en la cerradura hasta que cede |
+| Llevar una botella o una lata | Se queda en la mano izquierda hasta que la lanzas o la dejas |
 
-**Verlas de una vez:** los botones «Ver el golpe con los nudillos» y «Ver empujar, tirar, tomar, forcejear y la llave» hacen los gestos en el aire, sin buscar dónde. Pulsa Continuar y mira.
+**La liviana** sale sola en calidad Baja. Para compararla sin cambiar la calidad: F8 → «Usar el modelo liviano».
 
-**Las dos variantes:**
+## 4. Los escondites
 
-| Variante | Cuándo sale | Cómo probarla |
-|---|---|---|
-| Detallada | Calidad Media o Ultra. En Auto, si tu equipo no baja a Baja | Ajustes → Video → Calidad gráfica → Media o Ultra |
-| Liviana, para celulares | Calidad Baja | Ajustes → Calidad Baja. O deja la calidad como está y marca «Usar el modelo liviano»: así comparas solo las manos |
+| Dónde | Cómo se usa |
+|---|---|
+| **Debajo de la mesa,** Piso 4, apartamento 402 | Con la tela. No sirve mientras mides, ni entre el tablero y el apagón, ni después de medir el 402 |
+| **Debajo de la cama,** Piso 2, apartamento 203 | Ves el piso y sus pies. Tapa menos el ruido |
+| **Dentro del ropero,** Piso 2, apartamento 203 | Primero ábrelo con E; después, E otra vez. Miras por la rendija. Es el que más tapa y en el que más se tarda en entrar |
 
-Se nota sobre todo en el mango de la linterna: la detallada tiene anillos y la liviana es lisa. Hay un tercer modelo, el primero que se hizo (M29); se conserva como archivo y el juego ya no lo usa.
+**Para llegar rápido:** F8 → Escenas → elige una del Piso 2 → Continuar. Después, F8 → «Escondites» → **«Ir a la cama»** o **«Ir al ropero»**. En el Piso 4, **«Ir a la mesa»**.
 
-Las manos **solo se ven**: no cambian la luz, los sonidos, la dificultad ni lo que oye el Inquilino.
+**Para sentirlo:** métete, vuelve a F8 y pulsa **«Ella viene a escuchar en 5 s»**. Se acerca, camina alrededor y toca la tela, el colchón o la puerta.
 
-## 5. La botella
+- **Quieto y con el aire contenido (Q),** se va.
+- **Si haces ruido,** sale «[Sabe que estás aquí. Sal]». Tienes el tiempo justo de salir y correr.
+- **«Ella me caza en 5 s»:** esconderse no corta la persecución. Te saca de ahí.
+- **Si repites el mismo escondite,** ella aprende y a veces va a mirar ahí. Se le olvida al cargar.
 
-1. F8 → Pasillo → Continuar.
-2. F8 → «Lo que suena si lo rozas» → **«Poner una botella delante de mí»** → Continuar.
-3. Baja la mirada: está a un paso, en el piso.
+## 5. Botellas y latas
+
+Hay entre cuatro y cinco en cada piso, contra las paredes. En el Piso 4: una botella en el pasillo junto a la bolsa, una lata en el 401 después del sofá, una botella en la cocina del 403, una lata en el cuarto de servicio y una botella al fondo del 402.
 
 | Qué hacer | Qué debe pasar |
 |---|---|
-| Pasarle por encima caminando | Se cae, rueda y suena |
-| Pasar agachado (C) | Tintinea apenas y se aparta |
-| Rodearla | Nada |
-| Desmarcar «Ella quieta» y tumbarla | El Inquilino puede oírla y venir a mirar |
+| **Lanzar una botella** (G) lejos de ti | Se rompe. El Inquilino va a mirar **allá**, no adonde estás |
+| Pisar los vidrios | Crujen: de pie se oye; agachado, poco |
+| **Lanzar una lata** | Rebota, suena menos y la puedes recoger otra vez |
+| Pasarles por encima de pie | Se caen y suenan |
+| Pasar agachado | Tintinean apenas |
+| Lanzársela a él | No le hace daño y ahora sabe de dónde salió. No es un arma |
 
-Puedes poner varias. Se quitan con «Quitar las botellas» o al cambiar de piso.
+Solo se lleva una. Las rotas vuelven al cargar la partida. Al salir de debajo de la mesa o de la cama quedas agachado: ponte de pie (C) si quieres lanzar.
 
-## 6. El escondite del 402
+**Para tenerlas a mano:** F8 → «Objetos que suenan» → «Poner una botella delante de mí» o «Poner una lata delante de mí».
 
-Solo en el **Piso 4**, y antes de medir el 402: después la mesa vuelve a ser una mesa.
+## 6. El panel del creador (F8)
 
-1. F8 → «Escondite» → marca **«Permitir esconderse debajo de la mesa»**. Se apaga al recargar.
-2. **«Ir a la mesa»** → Continuar.
-3. **E** para meterte. La linterna se apaga sola; la vista se acostumbra en unos segundos.
-4. Adentro: mueve el ratón para mirar, **Q** para contener el aire, y **E** para salir hacia donde mires.
+En algunos portátiles es **Fn + F8**. Cierra con F8 y pulsa **Continuar**.
 
-Para sentirlo de verdad, vuelve a F8 estando adentro:
+- **«Ella quieta»** sirve para mirar las manos con calma. **Desmárcala al terminar:** se queda guardada, y sin ella el juego no da miedo.
+- Al saltar a una escena, tu partida local se guarda aparte. Vuelve con «Mi partida» → «Recuperar mi partida».
+- «Ver el golpe con los nudillos» y «Ver empujar, tirar, tomar…» hacen los gestos en el aire.
 
-- **«Ella viene a escuchar en 5 s»**: se acerca. Quédate quieto y contén el aire.
-- **«Ella me caza en 5 s»**: el escondite no te salva si ya te persigue.
+## 7. Jugarla como la jugaría un jugador (la candidata)
 
-Esos dos botones desmarcan «Ella quieta».
-
-## 7. Lo demás que hay en F8
-
-| Sección | Qué es |
-|---|---|
-| Escenas | Saltar a cualquier objetivo de los cuatro pisos |
-| Teléfono, El edificio recuerda, La radio | **Ya están publicados.** Aquí ocurren cuando tú quieras, sin esperar |
-| Verla moverse | Un maniquí del Inquilino que hace cada gesto. No oye ni ataca |
-| Música, «Una de más» | **Prototipo.** Un tema propio, que no está en el juego. La primera vez tarda unos 15 segundos en componerse |
-| ♪ Voces y efectos (A/B) | Comparar tus sonidos originales con los del juego |
-| Diagnóstico | El registro de la partida |
-
-## 8. Volver a lo normal
-
-- **Tu partida local:** al saltar a una escena se guarda aparte. Vuelve con F8 → «Mi partida» → «Recuperar mi partida».
-- **Desmarca «Ella quieta»** al terminar: se queda guardada, y sin ella el juego no da miedo.
-- **Ver el juego como sale publicado**, sin prototipos ni F8:
+Es el juego terminado con lo nuevo puesto y sin F8, a la velocidad de verdad:
 
 ```powershell
-npm run build
-npm run preview
+npx vite build --mode candidata --outDir dist-candidata
+npx vite preview --outDir dist-candidata --port 4174
 ```
 
-Y abre **http://127.0.0.1:4173**. Se cierra igual, con Ctrl + C.
+Entra a **http://127.0.0.1:4174**. Ctrl + C para cerrar. Esa carpeta no se sube a GitHub ni a la web.
 
-## 9. Qué me ayuda que anotes
+**Para ver el juego publicado,** sin nada de lo nuevo: `npm run build`, `npm run preview` y http://127.0.0.1:4173.
 
-- **Manos:** ¿estorban la vista?, ¿parecen tuyas?, ¿algún gesto llega tarde o se ve raro? ¿Prefieres la detallada o la liviana?
-- **Botella:** ¿se ve a tiempo para rodearla?, ¿es justa?, ¿el ruido asusta o molesta?
-- **Escondite:** ¿da miedo?, ¿se entiende cómo salir?, ¿lo usarías?
+En el celular no se puede de esta forma, y las pruebas en teléfonos siguen en pausa (D-067).
 
-Con eso decides cuáles entran al juego. Ninguna entra sin tu aprobación.
+## 8. Qué me ayuda que anotes
+
+- **Manos:** ¿estorban la vista?, ¿parecen tuyas?, ¿algún gesto llega tarde o se ve raro?
+- **Escondites:** ¿dan miedo?, ¿entendiste solo cómo entrar y salir?, ¿sentiste que fue justo cuando te descubrió?
+- **Botellas y latas:** ¿las viste sin que te dijeran?, ¿te salvaron alguna vez?, ¿hay muchas o pocas?
+
+Con eso decides qué entra en la 1.2.0. Ninguna entra sin tu aprobación.

@@ -7,67 +7,78 @@
 
 | Campo | Valor |
 |---|---|
-| Revisión | **R31** · 2026-12-31 · Claude Code (Claude Opus 5.6) |
-| Intervención | **M38** ([D-066](DECISIONS.md#d-066)): verificación directa del paquete de Google Play |
-| Git | M38 está en `sprint-5` (`c48c0fa`), igual que `origin/sprint-5`; `origin/main`, en `a3ec6e6`; stash `b230cdbc`. Sin commit, solo el registro de D-067 |
+| Revisión | **R32** · 2027-01-01 · Claude Code (Claude Opus 5.6) |
+| Intervención | **M39** ([D-068](DECISIONS.md#d-068)): manos, escondites y objetos que se lanzan, hacia la 1.2.0 |
+| Git | `sprint-5`, HEAD `67fa40d`, igual que `origin/sprint-5`; `origin/main`, en `a3ec6e6`; stash `b230cdbc`. **Todo M39 está sin commit** |
 | Codex leído | `CODEX-REPORT.md` **R19** (`b588b04e…`), sobre M37 |
-| Anterior | [R30](historial/2026-12-31-CLAUDE-REPORT-R30.md) (`a6ee1759…`, M37) |
+| Anterior | [R31](historial/2026-12-31-CLAUDE-REPORT-R31.md) (`1a9b863c…`, M38) |
 
-**El AAB 1.1.0 (código 4) está bien y es apto para la prueba interna. No hay que generar otro.** Antes de subirlo, el creador compara el certificado y confirma que el código 4 está libre.
+**Las tres mecánicas se juegan de principio a fin y siguen fuera de la versión publicada,** que da el mismo resultado byte a byte. Falta que el creador las juegue y decida qué entra. Ningún teléfono las ha corrido.
 
-**Nota posterior, [D-067](DECISIONS.md#d-067):** el creador puso en pausa Google Play y toda prueba física en Android. Él avisará cuándo y con qué teléfono. El paquete se conserva, la web sigue publicada, y CX-52 y CL-12 esperan.
+## 1. Qué hay de nuevo
 
-## 1. El paquete [VERIFICADO]
+**Las manos** ([`src/jugador/manos/`](../../src/jugador/manos/)). Dejaron de ser una casilla de F8: vienen puestas y se ocultan en Ajustes → Video. Caminan, corren, se agachan, llevan la linterna, la grabadora, puertas, cajones, llaves,
+el auricular y lo que se recoge; al leer, la izquierda sostiene la hoja. Frente a una pared se recogen. En Baja usan el modelo liviano. Solo se ven: no hacen ruido ni frenan nada.
 
-`C:\ElMundoDeManu_GameStudio\Respaldos\LasParedesOyen\Play-1.1.0-codigo-4\app-release.aab` · SHA-256 `f559771af2eb1cd4301022d80faa5d3035af209d93d9cf45070adca9ed30b196`
+**Los escondites** ([`src/mundo/escondites/`](../../src/mundo/escondites/)). Tres: debajo de la mesa del 402, debajo de la cama y dentro del ropero del 203 (Piso 2), con muebles que ya existían.
+
+- Ella se acerca, camina alrededor y toca. Contener el aire la despista; respirar fuerte me delata.
+- Descubierto, tengo el tiempo justo de salir y correr. Quedarse es morir.
+- Entrar no corta una persecución. Si repito el sitio, aprende y a veces va a mirar.
+
+**Botellas y latas** ([`src/mundo/sueltos/`](../../src/mundo/sueltos/)). De cuatro a cinco por piso. Se lleva una y se lanza con la tecla de la grabadora, o se deja sin ruido agachado. Él va a donde sonó, no adonde estoy.
+Tirársela a él no le hace nada y le dice dónde estoy.
+
+## 2. Lo que cambia en archivos del juego publicado
+
+Pocas líneas y todas detrás de `CON_NOVEDADES` ([`Novedades.ts`](../../src/config/Novedades.ts)), que en la versión publicada vale `false`:
+
+| Archivo | Qué |
+|---|---|
+| `EstadoInvestigando` | La ronda si estoy escondido, y a veces ir a mirar un escondite repetido |
+| `EstadoCazando` | El aviso dura lo que cuesta salir del escondite |
+| `Nivel`, `Juego` | Crear los objetos sueltos; la tecla del señuelo lanza si llevo algo |
+| `Susto`, `Ajustes`, `PantallaAjustes`, los cuatro mapas | Morir de pie en el ropero; el ajuste de las manos; dónde está cada cosa |
+
+## 3. Comprobado [VERIFICADO]
 
 | Qué | Resultado |
 |---|---|
-| Origen | El ZIP tiene la misma huella que publica GitHub para la corrida 52920800150, commit `a3ec6e6` |
-| Firma | Válida, con todas las entradas cubiertas |
-| Manifiesto | `com.elmundodemanu.lasparedesoyen`, 1.1.0, código 4, juego, sin modo de depuración. Solo pide Internet |
-| Recursos | 175 de 175 archivos idénticos a una compilación limpia de `a3ec6e6`. Sobran dos, vacíos, de Capacitor |
-| Commit | Una sola versión en todo el paquete: `1.1.0+a3ec6e6` |
-| Manos, botella, escondite, F8, sondas y herramientas | Ninguno. La misma búsqueda sí los encuentra en dos compilaciones de control |
-| En el emulador | Abre, el menú dice «1.1.0+a3ec6e6», llega a la elección de dificultad y F8 no hace nada |
+| Versión publicada | **175 archivos idénticos** a la compilación limpia de `a3ec6e6` |
+| Candidata (`--mode candidata`) | Lleva lo nuevo, sin F8 ni `__juego`; 1,8 MB más. Jugada en Chrome sin errores |
+| Unitarias, con el corredor propio (no es Vitest) | 906 de 906 |
+| Batería completa, 313 recorridos | 309 pasan, 2 fallan y 2 se saltan. **Las dos pasan solas,** y comparadas con el código publicado se comportan igual (evidencias §7) |
+| Costo por cuadro, en el computador | +3 % a +4 % en las tres calidades |
 
-**Certificado con el que está firmado,** para comparar con el de **subida** en Play Console:
-
-- SHA-1: `FE:79:5E:85:49:C6:87:87:68:CB:23:DF:1B:13:F9:CE:33:0B:8A:C1`
-- SHA-256: `4B:44:04:F1:0B:7F:31:0B:98:55:58:65:79:0E:F3:5D:A1:51:69:C4:B2:40:BF:DB:F3:ED:CE:9A:D3:95:0A:DB`
-
-El detalle está en las [evidencias de M38](historial/2026-12-31-claude-evidencias-M38.md).
-
-## 2. Estado de los hallazgos
-
-| Hallazgo | Estado |
-|---|---|
-| **CX-51** · versiones distintas en la web y en Android | Corregido y publicado; Codex lo verificó en R19. Falta que el creador lo cierre |
-| **CX-52** · el verificador acepta paquetes malos | **Abierto,** para después. Codex tiene razón. Ninguno de sus casos está en este paquete: los provoqué en copias y los siete se detectan |
-| **CL-12** · Node.js 20 en GitHub Actions | **Nuevo, mantenimiento.** `checkout@v4`, `setup-node@v4` y `upload-artifact@v4` ya corren con Node 24, forzadas por GitHub, y la corrida salió bien. No se tocó el flujo |
-| **CL-10** y **CL-11** | Aplazados |
-| **CX-16** y **CX-48** | Suspendido; registrado |
-
-**[PROPUESTA]** Corregir CX-52 y CL-12 juntos, antes de generar el paquete siguiente. Ahí `ULTIMO_EN_PLAY` pasa a 4.
-
-## 3. Lo que hace el creador, cuando decida retomar
-
-1. **Confirmar que no hay ningún código 4** en Play Console, borradores y pruebas incluidos. Hoy ve 1, 2 y 3.
-2. **Comparar el certificado** (§1).
-3. **Subir ese archivo a la prueba interna,** con los pasos de [LANZAMIENTO §6](../lanzamiento/LANZAMIENTO-1.1.0.md).
-4. **Decir en qué teléfono** se prueba (§7 de la misma guía).
-5. **Promover ese mismo paquete** a producción, si pasa.
-
-**Hasta entonces, nada a `main`:** cada envío genera otro paquete con código 4 y vuelve a desplegar la web. Estos documentos van a `sprint-5`.
+El detalle, los defectos encontrados y las pruebas ajustadas están en las [evidencias de M39](historial/2026-12-31-claude-evidencias-M39.md).
 
 ## 4. Lo que no está comprobado
 
-- **Ningún teléfono real** con esta versión, ni la actualización desde la 1.0.2 conservando la partida. Necesita la firma de Google: solo se ve con la prueba interna.
-- **El certificado y el código 4** en Play Console.
-- No se jugó una partida en el emulador ni se corrieron las pruebas del juego: `src` no cambió desde la batería de M36.
+- **Que dé miedo y sea justo.** Las pruebas dicen que las reglas se cumplen, no cómo se siente. Los tiempos y cuánto tapa cada escondite son una primera propuesta.
+- **Android y teléfonos:** táctil solo emulado, sin medir. Las pruebas físicas siguen en pausa (D-067).
+- **La dificultad de una partida completa** con todo puesto. Hay más formas de distraerlo y más sitios donde meterse.
+- **La traducción al inglés** de los textos nuevos: escrita, sin revisar por él.
 
-## 5. Para Codex: revisión focalizada
+## 5. Estado de los hallazgos
 
-- Las [evidencias de M38](historial/2026-12-31-claude-evidencias-M38.md): si falta algún control sobre el paquete real.
-- [LANZAMIENTO-1.1.0](../lanzamiento/LANZAMIENTO-1.1.0.md): §3 se redujo a lo ya hecho y §6 parte del paquete verificado.
-- Pendiente de R19, sin tocar: aclarar en la guía de los prototipos cuándo el 402 no deja esconderse.
+| Hallazgo | Estado |
+|---|---|
+| **CX-42** · el escondite del 402, apagado de fábrica | Se mantiene. Ahora lo prende también el interruptor de lo nuevo |
+| **CX-52** · el verificador acepta paquetes malos | **Abierto.** La lista de [`revisarPublicacion.mjs`](../../herramientas/android/revisarPublicacion.mjs) reconoce la candidata por las manos, pero ya no el escondite por separado: su texto cambió. **Hay que agregar los escondites y los objetos** antes del siguiente paquete. No se tocó, por D-067 |
+| **CL-12** · Node.js 20 · **CL-10** y **CL-11** | Aplazados |
+| **CL-13** · `vigilanciaM29` falla 1 de cada 8 veces | **Nuevo, de la prueba.** Pasa igual en el código publicado. Sin tocar |
+| **CX-16** y **CX-48** | Suspendido; registrado |
+| Aclarar en la guía cuándo el 402 no deja esconderse (R19) | Hecho: [guía](../pruebas/GUIA-PROTOTIPOS.md) §4 |
+
+## 6. Lo que decide el creador
+
+1. **Jugarlo** con la [guía](../pruebas/GUIA-PROTOTIPOS.md) y decir qué entra en la 1.2.0: las tres, o por separado.
+2. **Guardar M39** en `sprint-5`. Nada a `main`: cada envío despliega la web y firma otro paquete con código 4.
+3. **[PROPUESTA]** Después de jugarlo: un escondite en el Piso 1 y otro en el Piso 3, fuera del dormitorio del 302, donde pasa la historia.
+
+## 7. Para Codex: revisión focalizada
+
+- **¿Puede algo de lo nuevo llegar a la versión publicada?** `Novedades.ts`, `main.ts` y la comparación de los 175 archivos.
+- **¿Hay una forma de quedar a salvo en un escondite?** `Escondite.ts`, `Ronda.ts` y `EstadoCazando`: entrar a media caza, entrar y salir sin parar, esconderse al borde de un encuentro.
+- **¿Las botellas permiten abusar de él?** La lata se puede lanzar sin límite de veces; el freno es que hay que recogerla donde él acaba de ir.
+- **Las pruebas ajustadas** (evidencias §7): que ninguna haya quedado más débil.

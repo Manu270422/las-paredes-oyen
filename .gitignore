@@ -1,5 +1,7 @@
 node_modules/
 dist/
+# El juego terminado con lo que todavía no está aprobado (docs/pruebas/GUIA-PROTOTIPOS.md, sección 7).
+/dist-candidata/
 *.log
 .DS_Store
 Thumbs.db
