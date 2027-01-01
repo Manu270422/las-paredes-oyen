@@ -8,6 +8,7 @@
 // cierran la calle. Todo lo de afuera está oculto hasta que se abre la puerta (ver mundo/Exterior.ts).
 // La luz: el circuito general está muerto. Solo la emergencia de la escalera, la lámpara de la portería (titila) y,
 // al llegar, el tubo de la cabina, que se apaga para siempre cuando se abren las puertas.
+import { CON_NOVEDADES } from '../../config/Novedades';
 import type { DefMapa } from '../../mundo/datos/TiposMapa';
 import { AURELIO, CONTESTA, CORO, VOCES } from '../coro';
 import { PARTES } from './partes';
@@ -184,6 +185,19 @@ export const MAPA_PISO_1: DefMapa = {
     // Antes de la puerta (con las llaves): en el vestíbulo, mirándola.
     vestibulo: { x: 16, y: 10.8, angulo: 180 },
   },
+
+  // Lo que se recoge y se lanza (M39, mundo/sueltos/): contra los muros, fuera del paso y de las puertas. En la versión publicada no está.
+  ...(CON_NOVEDADES
+    ? {
+        sueltos: [
+          { tipo: 'lata', x: 8.62, y: 10.83 }, // en el pasillo de la escalera, antes del vestíbulo
+          { tipo: 'botella', x: 20.6, y: 13.8 }, // contra el muro del vestíbulo, junto a las cajas del trasteo
+          { tipo: 'botella', x: 18.74, y: 1.24 }, // en el rincón de los contadores
+          { tipo: 'lata', x: 24.3, y: 12.74 }, // en la portería, donde don Aurelio almorzaba
+          { tipo: 'botella', x: 29.72, y: 6.72 }, // en el cuarto de don Aurelio
+        ] as const,
+      }
+    : {}),
 
   guaridaEntidad: { x: 11, y: 2.5 },
 

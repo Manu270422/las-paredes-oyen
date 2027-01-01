@@ -4,18 +4,51 @@
 //
 // El título del juego, "Las Paredes Oyen", no se traduce: es el nombre del juego en todas las tiendas.
 
-/** El prototipo del escondite (E1): como él, solo existe en desarrollo. */
-const PROTOTIPO_ESCONDITE: Record<string, string> = {
+import { CON_NOVEDADES } from '../../config/Novedades';
+
+/** Lo que viene en la próxima versión (M39): como ello, no existe en la publicada (config/Novedades.ts). */
+const NOVEDADES: Record<string, string> = {
   'Esconderte debajo de la mesa': 'Hide under the table',
   'Salir de debajo': 'Crawl out',
   'La tela tapa algo de lo que se te oye, no todo. Contén el aire con {aguantar}; sales con {interactuar}, hacia donde mires.':
     'The cloth muffles some of your noise, not all of it. Hold your breath with {aguantar}; crawl out with {interactuar}, toward wherever you’re looking.',
   '[Hay algo justo afuera. No puedes salir todavía]': '[Something is right outside. You can’t get out yet]',
   'pasos pesados, cerca de la mesa': 'heavy footsteps, near the table',
+  '[Sabe que estás aquí. Sal]': '[It knows you’re here. Get out]',
+  'una mano recorre la tela': 'a hand slides along the cloth',
+  'Esconderte debajo de la cama': 'Hide under the bed',
+  'Aquí abajo no hay nada que tape lo que se te oye. Contén el aire con {aguantar}; sales con {interactuar}, hacia donde mires.':
+    'Nothing down here muffles your noise. Hold your breath with {aguantar}; crawl out with {interactuar}, toward wherever you’re looking.',
+  'pasos pesados, junto a la cama': 'heavy footsteps, by the bed',
+  'el colchón se hunde encima de ti': 'the mattress sinks above you',
+  'Meterte en el ropero': 'Get into the wardrobe',
+  'Salir del ropero': 'Get out of the wardrobe',
+  'La madera tapa bastante de lo que se te oye, pero no hay otra salida. Contén el aire con {aguantar}; sales con {interactuar}.':
+    'The wood muffles much of your noise, but there’s no other way out. Hold your breath with {aguantar}; get out with {interactuar}.',
+  'pasos pesados, frente al ropero': 'heavy footsteps, in front of the wardrobe',
+  'unas uñas bajan por la puerta': 'nails drag down the door',
+  'Manos en primera persona': 'First-person hands',
+  'Ves tus manos: la linterna, la grabadora y lo que tocas. Solo se ven: no cambian la luz, los sonidos ni lo que ella oye. En calidad Baja usan un modelo más liviano.':
+    'You see your hands: the flashlight, the recorder and whatever you touch. They’re only visual: they don’t change the light, the sounds or what it hears. On Low quality they use a lighter model.',
+  'Recoger la botella': 'Pick up the bottle',
+  'Recoger la lata': 'Pick up the can',
+  'Con {senuelo} lo lanzas: suena donde cae. Agachado, lo dejas en el piso sin ruido.':
+    'Throw it with {senuelo}: it makes noise where it lands. While crouching, you set it down quietly.',
+  'Con una botella o una lata en la mano, el señuelo la lanza; agachado, la deja en el piso sin ruido. Los escondites (una mesa cubierta, una cama, un ropero abierto) se usan con interactuar.':
+    'With a bottle or a can in hand, the decoy button throws it; while crouching, you set it down quietly. Hiding spots (a covered table, a bed, an open wardrobe) use the interact button.',
+  'Aquí no hay dónde dejarlo.': 'There’s nowhere to put it down here.',
+  'Dejas la botella atrás.': 'You leave the bottle behind.',
+  'Dejas la lata atrás.': 'You leave the can behind.',
+  Lanzar: 'Throw',
+  'una botella rueda': 'a bottle rolls',
+  'una lata rueda': 'a can rolls',
+  'vidrio que se rompe': 'glass shatters',
+  'una lata golpea el piso': 'a can hits the floor',
+  'vidrio que cruje': 'glass crunches',
 };
 
 export const INTERFAZ: Record<string, string> = {
-  ...(import.meta.env.DEV ? PROTOTIPO_ESCONDITE : {}),
+  ...(CON_NOVEDADES ? NOVEDADES : {}),
   // --- Título y marca (el nombre del juego queda igual) ---
   'Las Paredes Oyen': 'Las Paredes Oyen',
   'Las paredes oyen': 'Las Paredes Oyen',

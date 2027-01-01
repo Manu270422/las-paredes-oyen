@@ -5,6 +5,7 @@
 // Donde la historia no la deja entrar (B3), llega hasta la puerta cerrada y espera del otro lado. Un rato: no me asedia sin fin.
 // Nunca se lanza de inmediato: primero el aviso, después la carrera.
 import { CONFIG } from '../../config/ConfiguracionJuego';
+import { CON_NOVEDADES } from '../../config/Novedades';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { Ruido } from '../../nucleo/Eventos';
 import type { Entidad } from '../Entidad';
@@ -30,6 +31,8 @@ export class EstadoCazando implements EstadoIA {
     this.recalcular = 0;
     this.afuera = 0;
     this.arranque = ctx.dificultad.avisoCaza;
+    // Metido en un escondite tardo más en levantarme que ella en llegar: el aviso dura lo que cuesta salir (M39).
+    if (CON_NOVEDADES) this.arranque += ctx.jugador.refugio?.demora ?? 0;
     entidad.avisando = true;
     this.ultimoContacto = ctx.programador.ahora;
     entidad.pose = 'quieto';

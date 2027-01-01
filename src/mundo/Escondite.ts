@@ -1,45 +1,42 @@
-// Aquí está el PROTOTIPO del escondite (E1): meterme debajo de una mesa cubierta. Solo existe en desarrollo (Nivel lo
-// arma detrás de import.meta.env.DEV); el creador quiere probar primero si da miedo.
+// Aquí está el escondite (E1; desde M39, con tres formas: debajo de una mesa cubierta, debajo de una cama y dentro de un ropero). Lo que
+// distingue a cada una está en escondites/; aquí, lo que vale para todas. Solo existe donde existe lo nuevo (config/Novedades.ts).
 //
 // Ella es ciega: esconderse no la engaña, solo tapa algo de lo que hago. Cambio un riesgo (moverme) por otro (quedarme
-// sin aire, sin ver y sin salida). Lo que NO cambia, a propósito:
+// sin aire, sin ver y casi sin salida). Lo que NO cambia, a propósito:
 // - mi posición es real (debajo de la mesa): me oye, me siente y me alcanza ahí con las reglas de siempre;
 // - entrar y salir es moverse y hace ruido: a su lado me siente, y si me está cazando, sigue cazando;
 // - respiro con el miedo que tenga, y contener el aire es lo mismo que afuera.
+// Y lo que le agrega (M39): si se detiene a escuchar cerca, se acerca y tantea (escondites/Ronda.ts); si me descubre, tengo el tiempo justo
+// de salir por el otro lado; y si me escondo siempre en el mismo sitio, algún día va a mirar ahí.
 // No se guarda nada de esto: cargar, morir o cambiar de piso me dejan afuera (Jugador.teletransportar me suelta).
-import { Group, type Object3D, type Vector3 } from 'three';
+import { Group, type Vector3 } from 'three';
 import type { EstadoEntrada } from '../entrada/AccionesEntrada';
+import type { Entidad } from '../ia/Entidad';
 import { crearZonaToque, vincular, type Interactuable } from '../interaccion/Interactuable';
 import type { Jugador } from '../jugador/Jugador';
 import type { Refugio, VistaRefugio } from '../jugador/Refugio';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
 import type { BibliotecaMateriales } from '../render/Materiales';
 import { CONFIG } from '../config/ConfiguracionJuego';
+import { novedadesActivas } from '../config/Novedades';
 import { amortiguar, interpolar, limitar, normalizarAngulo, suavizar } from '../utilidades/Matematicas';
 import { resolverCirculo, type CajaColision } from './Colisiones';
-import type { DefEscondite } from './datos/TiposMapa';
+import type { DefEscondite, FormaEscondite } from './datos/TiposMapa';
+import type { Forma, Ojos } from './escondites/Forma';
+import { FormaCama } from './escondites/FormaCama';
+import { FormaMesa } from './escondites/FormaMesa';
+import { FormaRopero } from './escondites/FormaRopero';
+import { Ronda, type Punto, type Sitio } from './escondites/Ronda';
 import type { Mueble } from './Muebles';
-import { LADOS, TelaEscondite, type Lado } from './TelaEscondite';
+import type { Lado } from './TelaEscondite';
 
-/** Segundos que tardo en meterme y en salir. En ese tiempo todavía me puede atrapar. */
-const ENTRAR = 1.25;
-const SALIR = 1.05;
-/** Cuando el paño ya me tapa la cara: ahí cambio de afuera a adentro (o al revés). */
+/** A mitad de camino cambio de afuera a adentro (o al revés). */
 const TAPADO = 0.5;
-/** Desde cuántos metros del borde de la tela me puedo meter. */
+/** Desde cuántos metros del borde me puedo meter. */
 const ALCANCE = 1.15;
 /** Segundos entre salir y poder volver a entrar: no sirve para entrar y salir sin parar. */
 const DESCANSO = 4;
-/** Lo que se oye la tela al entrar y al salir (un paso agachado es 0.12). */
-const RUIDO_TELA = 0.1;
-/** Altura de mis ojos adentro, y cuánto puedo girar la cabeza hacia cada lado y arriba o abajo (radianes). */
-const OJOS = 0.4;
-const GIRO = 1.1;
-const ARRIBA = 0.42;
-const ABAJO = 0.5;
-/** La tela sale esto más allá de la tabla: mis ojos van por dentro de la tabla. */
-const VUELO = 0.16;
-/** Espacio de más entre mi cuerpo y la mesa al salir. */
+/** Espacio de más entre mi cuerpo y el mueble al salir. */
 const HOLGURA = 0.07;
 /** Si ella tapa una salida (metros), prefiero otra; si las tapa todas, espero esto (segundos) y salgo igual. */
 const SALIDA_OCUPADA = 0.75;
@@ -49,41 +46,51 @@ const CADA_PASOS = 2.4;
 const PASOS_CERCA = 6;
 /** A oscuras, mis ojos se acostumbran: cuánto más claro acabo viendo. Con la linterna prendida, nada. */
 const OJOS_HECHOS = 2.1;
+/** Cuánto pesa, al huir, salir lejos de ella. */
+const LEJOS_DE_ELLA = 0.45;
+/** Ella aprende: desde cuántas veces en el mismo sitio, cuánto crece por cada una la probabilidad de que vaya a mirar, y hasta dónde va (m). */
+const APRENDE = { desde: 2, cada: 0.18, tope: 0.55, radio: 12 } as const;
 
 type Fase = 'fuera' | 'entrando' | 'dentro' | 'saliendo';
-
-interface Punto {
-  x: number;
-  z: number;
-}
 
 interface Salida extends Punto {
   readonly lado: Lado;
 }
 
-export class Escondite implements Interactuable, Refugio {
-  /** Apagado hasta que el creador lo prende en F8 (CX-42). No se guarda: al recargar vuelve a estar apagado. */
+function hacer(forma: FormaEscondite, mueble: Mueble, caja: CajaColision, materiales: BibliotecaMateriales): Forma {
+  if (forma === 'cama') return new FormaCama(mueble, caja, materiales);
+  if (forma === 'ropero') return new FormaRopero(mueble, caja);
+  return new FormaMesa(mueble, caja, materiales);
+}
+
+export class Escondite implements Interactuable, Refugio, Sitio {
+  /** Con lo nuevo apagado (config/Novedades.ts), se puede prender solo esto en F8 (CX-42). No se guarda: al recargar vuelve a apagarse. */
   static habilitado = false;
   readonly id: string;
-  /** Lo que se toca: la mesa entera. Y adentro, lo que se ve estando metido. */
+  /** Lo que se toca: el mueble entero. Y adentro, lo que se ve estando metido. */
   readonly objeto = new Group();
-  private readonly tela: TelaEscondite;
-  private readonly sabana: Object3D;
+  readonly forma: Forma;
+  readonly centro: Punto;
   private readonly caja: CajaColision;
-  private readonly centro: Punto;
+  private readonly ronda: Ronda;
   private fase: Fase = 'fuera';
   private t = 0;
-  private lado: Lado = LADOS[0];
-  private ladoSalida: Lado = LADOS[0];
+  private lado: Lado;
+  private ladoSalida: Lado;
   private readonly desde = { x: 0, z: 0, ojos: 0, yaw: 0, pitch: 0 };
   private hasta: Punto = { x: 0, z: 0 };
   private cambiado = false;
+  private huyo = false;
   private cerrado = false;
   private descansoHasta = 0;
   private esperando = -1;
   private hastaPasos = 0;
   private tiempo = 0;
   private atrapado = false;
+  /** Ya me di cuenta de que me descubrió. */
+  private descubierto = false;
+  /** Cuántas veces me he metido aquí: ella lleva la cuenta. */
+  private usos = 0;
   /** Ya expliqué cómo es estar aquí: se dice una vez, no cada vez que me meto. */
   private explicado = false;
   private jugador: Jugador | null = null;
@@ -98,21 +105,49 @@ export class Escondite implements Interactuable, Refugio {
     if (!mueble.caja) throw new Error(`El escondite "${def.id}" necesita un mueble que ocupe espacio.`);
     this.id = def.id;
     this.caja = mueble.caja;
-    this.sabana = mueble.objeto.children[0];
     const { minX, maxX, minZ, maxZ } = this.caja;
     this.centro = { x: (minX + maxX) / 2, z: (minZ + maxZ) / 2 };
-    this.tela = new TelaEscondite((maxX - minX) / 2 - VUELO, (maxZ - minZ) / 2 - VUELO, materiales);
+    this.forma = hacer(def.forma ?? 'mesa', mueble, this.caja, materiales);
+    this.ronda = new Ronda(this.forma, this);
+    const [primero] = this.forma.lados;
+    this.lado = this.ladoSalida = primero;
     this.objeto.position.set(this.centro.x, 0, this.centro.z);
+    const { alto, hondo } = this.forma.zona;
     const zona = crearZonaToque(1);
-    zona.scale.set((maxX - minX) / 2, 0.5, (maxZ - minZ) / 2);
-    zona.position.y = 0.45;
-    this.objeto.add(zona, this.tela.interior);
+    const [ancho, fondo] = primero.nx ? [hondo, 1] : [1, hondo];
+    zona.scale.set(((maxX - minX) / 2) * ancho, alto / 2, ((maxZ - minZ) / 2) * fondo);
+    zona.position.set((-primero.nx * (1 - hondo) * (maxX - minX)) / 2, alto / 2, (-primero.nz * (1 - hondo) * (maxZ - minZ)) / 2);
+    this.objeto.add(zona);
+    if (this.forma.interior) this.objeto.add(this.forma.interior);
     vincular(this.objeto, this);
+  }
+
+  /** Ella aprende: a veces va a mirar donde ya me escondí más de una vez. Dónde se pararía, o null. */
+  static sospechoso(desde: Punto, ctx: ContextoJuego): Punto | null {
+    if (!novedadesActivas()) return null;
+    for (const e of ctx.nivel.interactuables) {
+      if (!(e instanceof Escondite) || e.usos < APRENDE.desde || e.cerrado) continue;
+      if (Math.hypot(e.centro.x - desde.x, e.centro.z - desde.z) > APRENDE.radio) continue;
+      if (Math.random() > Math.min(APRENDE.tope, (e.usos - APRENDE.desde + 1) * APRENDE.cada)) continue;
+      const cerca = e.enfrente(0.6, desde, ctx);
+      if (cerca) return cerca;
+    }
+    return null;
+  }
+
+  get tipo(): FormaEscondite {
+    return this.def.forma ?? 'mesa';
+  }
+
+  /** Dónde pararse frente a él, a `lejos` metros del borde: por el lado libre más cerca de `desde`. */
+  enfrente(lejos: number, desde: Punto, ctx: ContextoJuego): Punto | null {
+    const d = (p: Punto) => Math.hypot(p.x - desde.x, p.z - desde.z);
+    return this.forma.lados.map((l) => this.frente(l, 0, lejos)).filter((p) => this.libre(p, ctx, true)).sort((a, b) => d(a) - d(b))[0] ?? null;
   }
 
   // --- Lo que ve el sistema de interacción ---
   get activo(): boolean {
-    return Escondite.habilitado && !this.cerrado && this.fase === 'fuera';
+    return (Escondite.habilitado || novedadesActivas()) && !this.cerrado && this.fase === 'fuera';
   }
 
   enfocable(ctx: ContextoJuego): boolean {
@@ -121,11 +156,11 @@ export class Escondite implements Interactuable, Refugio {
     if (ctx.programador.ahora < this.descansoHasta || ctx.grabadora.midiendo || ctx.jugador.pie !== 'piso') return false;
     const [desde, hasta] = this.def.noEntre ?? [];
     if (desde && hasta && ctx.progreso.tiene(desde) && !ctx.progreso.tiene(hasta)) return false;
-    return this.distanciaAlBorde(j) < ALCANCE && this.entradaPara(j, ctx) !== null;
+    return this.distanciaAlBorde(j) < ALCANCE && this.forma.lista(ctx) && this.entradaPara(j, ctx) !== null;
   }
 
   puntoInteraccion(destino: Vector3): Vector3 {
-    return destino.set(this.centro.x, 0.55, this.centro.z);
+    return destino.set(this.centro.x, this.forma.zona.alto * 0.58, this.centro.z);
   }
 
   get discreto(): boolean {
@@ -133,7 +168,7 @@ export class Escondite implements Interactuable, Refugio {
   }
 
   texto(): string {
-    return this.fase === 'fuera' ? 'Esconderte debajo de la mesa' : 'Salir de debajo';
+    return this.fase === 'fuera' ? this.forma.textos.entrar : this.forma.textos.salir;
   }
 
   interactuar(ctx: ContextoJuego): void {
@@ -147,6 +182,7 @@ export class Escondite implements Interactuable, Refugio {
     // Lo que ya pasó en la partida que cargo también cuenta: la bandera no vuelve a avisar (CX-23).
     this.cerrado = this.def.cierra?.some((b) => ctx.progreso.tiene(b)) ?? false;
     this.descansoHasta = 0;
+    this.usos = 0;
   }
 
   alBandera(nombre: string): void {
@@ -154,33 +190,42 @@ export class Escondite implements Interactuable, Refugio {
   }
 
   // --- Lo que ve el jugador (Refugio) ---
-  readonly abajo = true;
+  /** Mientras camina hacia mí viene de pie; al llegar, pone las manos en el piso. En un ropero, nunca: estoy de pie. */
+  get abajo(): boolean {
+    return this.forma.aRas && !this.ronda.anda;
+  }
 
   get tapado(): number {
     return this.fase === 'dentro' ? this.def.tapado : 1;
   }
 
   get accion(): Interactuable | null {
-    return this.fase === 'dentro' ? this : null;
+    return this.fase === 'dentro' && !this.atrapado ? this : null;
   }
 
-  dejaVer(ojos: { x: number; y: number; z: number }, x: number, y: number, z: number): boolean {
-    // Mientras la tela no esté puesta (todavía afuera, o arrancada) no tapa nada.
-    return !this.tela.interior.visible || this.atrapado || this.tela.dejaVer(this.lado, this.centro, ojos, x, y, z);
+  get demora(): number {
+    return this.fase === 'dentro' ? this.forma.medidas.demora : 0;
   }
 
-  deVerdadSeVe(ojos: { x: number; y: number; z: number }, x: number, y: number, z: number): boolean {
-    return !this.tela.interior.visible || this.atrapado || this.tela.pasa(this.lado, this.centro, ojos, x, y, z);
+  rondar(entidad: Entidad, ctx: ContextoJuego, resta: number, dt: number): void {
+    if (this.fase === 'dentro' && novedadesActivas()) this.ronda.seguir(entidad, ctx, this.lado, resta, dt);
+    else this.ronda.olvidar();
+  }
+
+  dejaVer(ojos: Ojos, x: number, y: number, z: number): boolean {
+    return this.atrapado || this.forma.dejaVer(this.lado, ojos, x, y, z);
+  }
+
+  deVerdadSeVe(ojos: Ojos, x: number, y: number, z: number): boolean {
+    return this.atrapado || this.forma.pasa(this.lado, ojos, x, y, z);
   }
 
   soltar(): void {
     this.fase = 'fuera';
     this.esperando = -1;
-    this.atrapado = false;
-    this.tela.mostrar(null);
-    this.tela.roce.visible = false;
-    this.tela.roce.removeFromParent();
-    this.sabana.visible = true;
+    this.atrapado = this.descubierto = this.huyo = false;
+    this.ronda.olvidar();
+    this.forma.soltar();
     this.ctx?.audio.fijarCubierta(false);
     if (this.ctx) this.ctx.renderizador.adaptacion = 1;
     if (this.jugador) this.jugador.respiracion.cercania = 1;
@@ -191,6 +236,7 @@ export class Escondite implements Interactuable, Refugio {
   actualizar(dt: number, entrada: EstadoEntrada | null, jugador: Jugador, ctx: ContextoJuego): VistaRefugio {
     this.tiempo += dt;
     if (!entrada) return this.quieto(jugador, ctx);
+    this.forma.vivir(dt);
     switch (this.fase) {
       case 'entrando':
         return this.avanzarEntrada(dt, jugador, ctx);
@@ -214,61 +260,71 @@ export class Escondite implements Interactuable, Refugio {
     this.lado = punto.lado;
     this.hasta = punto;
     Object.assign(this.desde, { x: j.posicion.x, z: j.posicion.z, ojos: ctx.camara.position.y, yaw: j.yaw, pitch: j.pitch });
-    ctx.camara.add(this.tela.roce);
-    this.tela.rozar(0);
     j.refugio = this;
-    j.agachado = true;
+    j.agachado = this.forma.aRas;
     this.luzApagada = false;
-    this.sonarTela(ctx, 0.25);
+    this.forma.empezar('entra', ctx);
   }
 
   private avanzarEntrada(dt: number, j: Jugador, ctx: ContextoJuego): VistaRefugio {
-    this.t = Math.min(1, this.t + dt / ENTRAR);
+    const m = this.forma.medidas;
+    this.t = Math.min(1, this.t + dt / m.entrar);
     const { t, desde, hasta, centro, lado } = this;
-    // Hasta el borde de la tela, agachándome; después, por debajo.
+    // Hasta el borde, agachándome; después, por debajo.
     const a = suavizar(limitar(t / TAPADO, 0, 1));
     const b = suavizar(limitar((t - TAPADO) / (1 - TAPADO), 0, 1));
     j.posicion.x = interpolar(interpolar(desde.x, hasta.x, a), centro.x, b);
     j.posicion.z = interpolar(interpolar(desde.z, hasta.z, a), centro.z, b);
-    const haciaMesa = Math.atan2(lado.nx, lado.nz);
     if (!this.luzApagada && t > 0.27) {
       // Al levantar la tela apago la luz. Adentro la puedo volver a prender, pero hace clic, y el clic se oye.
       this.luzApagada = true;
       if (ctx.linterna.encendida) ctx.audio.reproducir('clic', { bus: 'voz', volumen: 0.3, tono: 0.8 });
       ctx.linterna.encendida = false;
     }
-    if (t < TAPADO) {
-      j.yaw = desde.yaw + normalizarAngulo(haciaMesa - desde.yaw) * a;
+    if (m.deEspaldas) {
+      // Me doy la vuelta afuera y entro reculando: no dejo de mirar el cuarto.
+      j.yaw = desde.yaw + normalizarAngulo(this.yawAfuera - desde.yaw) * suavizar(limitar(t / 0.56, 0, 1));
+      j.pitch = interpolar(desde.pitch, 0, a);
+    } else if (t < TAPADO) {
+      j.yaw = desde.yaw + normalizarAngulo(Math.atan2(lado.nx, lado.nz) - desde.yaw) * a;
       j.pitch = interpolar(desde.pitch, -0.15, a);
-    } else if (!this.cambiado) {
+    }
+    if (!this.cambiado && t >= (m.deEspaldas ? 0.82 : TAPADO)) {
       this.cambiado = true;
-      // Con el paño en la cara, me doy la vuelta: quedo mirando hacia donde entré.
-      j.yaw = this.yawAfuera;
-      j.pitch = 0;
+      if (!m.deEspaldas) {
+        // Con el paño en la cara, me doy la vuelta: quedo mirando hacia donde entré.
+        j.yaw = this.yawAfuera;
+        j.pitch = 0;
+      }
       this.ponerAdentro(true, j, ctx);
       this.emitirRuido(ctx);
     }
-    this.tela.rozar(limitar((t - 0.26) / 0.62, 0, 1));
-    const ojos = this.ojos(j, b);
+    this.forma.mover('entra', t);
+    const fin = this.ojos(j, m.deEspaldas ? 1 : b);
     if (t >= 1) {
       this.fase = 'dentro';
-      this.tela.roce.visible = false;
+      this.usos++;
       this.hastaPasos = 0.6;
-      if (!this.explicado) ctx.bus.emit('pista', { id: 'escondite', texto: 'La tela tapa algo de lo que se te oye, no todo. Contén el aire con {aguantar}; sales con {interactuar}, hacia donde mires.' });
+      if (!this.explicado) ctx.bus.emit('pista', { id: 'escondite', texto: this.forma.textos.pista });
       this.explicado = true;
     }
-    const y = t < TAPADO ? interpolar(desde.ojos, 0.62, a) : interpolar(0.5, OJOS, b);
-    const balanceo = ctx.ajustes.valores.movimientoCabeza ? Math.sin(t * Math.PI) * 0.05 : 0;
-    return t < TAPADO ? { x: j.posicion.x, y, z: j.posicion.z, giro: balanceo } : { ...ojos, y, giro: balanceo };
+    const giro = ctx.ajustes.valores.movimientoCabeza ? Math.sin(t * Math.PI) * 0.05 : 0;
+    if (t < TAPADO) return { x: j.posicion.x, y: interpolar(desde.ojos, m.borde, a), z: j.posicion.z, giro };
+    if (!m.deEspaldas) return { ...fin, y: interpolar(m.cruce, m.ojos, b), giro };
+    // Reculando, los ojos cruzan el borde al final: para entonces ya van a la altura de adentro.
+    const y = b < TAPADO ? interpolar(m.borde, m.cruce, suavizar(b / TAPADO)) : interpolar(m.cruce, m.ojos, (b - TAPADO) / (1 - TAPADO));
+    return { x: interpolar(hasta.x, fin.x, b), y, z: interpolar(hasta.z, fin.z, b), giro };
   }
 
   // --- Adentro ---
   private mirar(dt: number, e: EstadoEntrada, j: Jugador, ctx: ContextoJuego): VistaRefugio {
+    const m = this.forma.medidas;
     const afuera = this.yawAfuera;
-    j.yaw = afuera + limitar(normalizarAngulo(j.yaw - e.mirarX - afuera), -GIRO, GIRO);
-    j.pitch = limitar(j.pitch - e.mirarY, -ABAJO, ARRIBA);
+    j.yaw = afuera + limitar(normalizarAngulo(j.yaw - e.mirarX - afuera), -m.giro, m.giro);
+    j.pitch = limitar(j.pitch - e.mirarY, -m.abajo, m.arriba);
     j.posicion.set(this.centro.x, 0, this.centro.z);
     this.avisarPasos(dt, ctx);
+    this.notar(ctx);
     const r = ctx.renderizador;
     r.adaptacion = amortiguar(r.adaptacion, ctx.linterna.iluminando ? 1 : OJOS_HECHOS, ctx.linterna.iluminando ? 6 : 0.7, dt);
     if (this.esperando >= 0) {
@@ -278,15 +334,16 @@ export class Escondite implements Interactuable, Refugio {
     // El vaivén de estar agazapado: con el aire contenido, ni eso.
     const vaiven = ctx.ajustes.valores.movimientoCabeza && !j.respiracion.aguantando ? Math.sin(this.tiempo * (1.4 + j.estres * 2.4)) * 0.006 : 0;
     const v = this.ojos(j, 1);
-    return { ...v, y: OJOS + vaiven, giro: 0 };
+    return { ...v, y: m.ojos + vaiven, giro: 0 };
   }
 
   /** Mis ojos, junto a la abertura; asomo un poco hacia donde miro. */
   private ojos(j: Jugador, adelanto: number): VistaRefugio {
-    const { lado, tela, centro } = this;
-    const fondo = (lado.nx ? tela.a : tela.b) - 0.27;
-    const lateral = Math.sin(normalizarAngulo(j.yaw - this.yawAfuera)) * 0.07;
-    return { x: centro.x + (lado.nx * fondo + lado.nz * lateral) * adelanto, y: OJOS, z: centro.z + (lado.nz * fondo - lado.nx * lateral) * adelanto, giro: 0 };
+    const { lado, centro, forma } = this;
+    const fondo = forma.fondo(lado);
+    const giro = Math.sin(normalizarAngulo(j.yaw - this.yawAfuera));
+    const lateral = giro * forma.medidas.asomo[giro > 0 ? 0 : 1];
+    return { x: centro.x + (lado.nx * fondo + lado.nz * lateral) * adelanto, y: forma.medidas.ojos, z: centro.z + (lado.nz * fondo - lado.nx * lateral) * adelanto, giro: 0 };
   }
 
   /** La mirada (yaw) que da hacia afuera por mi lado: adelante es (−sen yaw, −cos yaw). */
@@ -300,19 +357,27 @@ export class Escondite implements Interactuable, Refugio {
     const e = ctx.entidad;
     if (this.hastaPasos > 0 || !e.fisica || e.velocidadActual < 0.3 || e.distanciaAlJugador(ctx) > PASOS_CERCA) return;
     this.hastaPasos = CADA_PASOS;
-    ctx.bus.emit('sonido-relevante', { descripcion: 'pasos pesados, cerca de la mesa', x: e.posicion.x, z: e.posicion.z });
+    ctx.bus.emit('sonido-relevante', { descripcion: this.forma.textos.pasos, x: e.posicion.x, z: e.posicion.z });
   }
 
-  /** Me atraparon: la tela ya no está y no me muevo más. */
+  /** Me descubrió: que se note, para que alcance a salir. */
+  private notar(ctx: ContextoJuego): void {
+    const cazando = ctx.entidad.fisica && ctx.entidad.estado === 'cazando';
+    if (cazando && !this.descubierto) {
+      this.forma.tocar();
+      ctx.bus.emit('subtitulo', { texto: '[Sabe que estás aquí. Sal]', duracion: 2, tipo: 'efecto' });
+    }
+    this.descubierto = cazando;
+  }
+
+  /** Me atraparon: lo que me tapaba ya no está y no me muevo más. */
   private quieto(j: Jugador, ctx: ContextoJuego): VistaRefugio {
     if (!this.atrapado) {
       this.atrapado = true;
       if (!this.cambiado) this.ponerAdentro(true, j, ctx);
-      this.tela.arrancar();
-      this.tela.roce.visible = false;
+      this.forma.arrancar(ctx);
       ctx.renderizador.adaptacion = 1;
       ctx.audio.fijarCubierta(false);
-      ctx.audio.reproducir('tela', { bus: 'voz', volumen: 0.9, tono: 1.25 });
     }
     const p = ctx.camara.position;
     return { x: p.x - j.efectos.desplazamiento.x, y: p.y - j.efectos.desplazamiento.y, z: p.z, giro: 0 };
@@ -341,36 +406,49 @@ export class Escondite implements Interactuable, Refugio {
     this.cambiado = false;
     this.hasta = salida;
     this.ladoSalida = salida.lado;
-    Object.assign(this.desde, { x: ctx.camara.position.x, z: ctx.camara.position.z, ojos: OJOS, yaw: j.yaw, pitch: j.pitch });
-    this.sonarTela(ctx, 0);
+    // Si ya sabe que estoy aquí, salgo a las carreras.
+    this.huyo = this.descubierto;
+    this.ronda.olvidar();
+    Object.assign(this.desde, { x: ctx.camara.position.x, z: ctx.camara.position.z, ojos: this.forma.medidas.ojos, yaw: j.yaw, pitch: j.pitch });
+    this.forma.empezar('sale', ctx);
     return true;
   }
 
   private avanzarSalida(dt: number, j: Jugador, ctx: ContextoJuego): VistaRefugio {
-    this.t = Math.min(1, this.t + dt / SALIR);
+    const m = this.forma.medidas;
+    this.t = Math.min(1, this.t + dt / (this.huyo ? m.huir : m.salir));
     ctx.renderizador.adaptacion = amortiguar(ctx.renderizador.adaptacion, 1, 3, dt);
     const { t, desde, hasta, centro } = this;
-    const s = suavizar(limitar((t - 0.2) / 0.8, 0, 1));
+    const s = suavizar(limitar(m.deEspaldas ? (t - 0.08) / 0.92 : (t - 0.2) / 0.8, 0, 1));
     j.posicion.x = interpolar(centro.x, hasta.x, s);
     j.posicion.z = interpolar(centro.z, hasta.z, s);
+    // Salgo mirando hacia afuera por el lado que elegí; si ya miraba para allá, no giro.
+    const afuera = Math.atan2(-this.ladoSalida.nx, -this.ladoSalida.nz);
+    const giro = normalizarAngulo(desde.yaw - afuera);
+    const queda = limitar(giro, -0.6, 0.6);
+    if (m.deEspaldas) j.yaw = afuera + interpolar(giro, queda, suavizar(limitar(t / 0.5, 0, 1)));
     if (!this.cambiado && t >= 0.42) {
       this.cambiado = true;
-      // Salgo mirando hacia afuera por el lado que elegí; si ya miraba para allá, no giro.
-      const afuera = Math.atan2(-this.ladoSalida.nx, -this.ladoSalida.nz);
-      j.yaw = afuera + limitar(normalizarAngulo(desde.yaw - afuera), -0.6, 0.6);
+      if (!m.deEspaldas) j.yaw = afuera + queda;
       this.ponerAdentro(false, j, ctx);
       this.emitirRuido(ctx);
     }
-    this.tela.rozar(limitar(t / 0.84, 0, 1));
-    const y = this.cambiado ? interpolar(0.5, CONFIG.alturaOjosAgachado, suavizar(limitar((t - 0.5) / 0.5, 0, 1))) : OJOS;
+    this.forma.mover('sale', t);
+    const alto = this.forma.aRas ? CONFIG.alturaOjosAgachado : CONFIG.alturaOjos;
+    const sube = suavizar(limitar((t - m.levanta) / (1 - m.levanta), 0, 1));
+    const vista = m.deEspaldas
+      ? { x: interpolar(desde.x, hasta.x, s), y: interpolar(m.ojos, alto, sube), z: interpolar(desde.z, hasta.z, s), giro: 0 }
+      : { x: this.cambiado ? j.posicion.x : desde.x, y: this.cambiado ? interpolar(m.cruce, alto, sube) : m.ojos, z: this.cambiado ? j.posicion.z : desde.z, giro: 0 };
     if (t >= 1) {
       j.posicion.x = hasta.x;
       j.posicion.z = hasta.z;
       j.refugio = null;
+      // Huyendo no me quedo agachado: lo que sigue es correr.
+      if (this.huyo) j.agachado = false;
       this.descansoHasta = ctx.programador.ahora + DESCANSO;
       this.soltar();
     }
-    return { x: this.cambiado ? j.posicion.x : desde.x, y, z: this.cambiado ? j.posicion.z : desde.z, giro: 0 };
+    return vista;
   }
 
   // --- Geometría ---
@@ -379,59 +457,79 @@ export class Escondite implements Interactuable, Refugio {
     return Math.hypot(Math.max(minX - p.x, 0, p.x - maxX), Math.max(minZ - p.z, 0, p.z - maxZ));
   }
 
-  /** El nivel entrega copias de las cajas: la reconozco por dónde está. */
-  private esLaMesa(c: CajaColision): boolean {
+  /** El nivel entrega copias de las cajas: lo reconozco por dónde está. */
+  private esElMueble(c: CajaColision): boolean {
     return c.minX === this.caja.minX && c.minZ === this.caja.minZ;
   }
 
   /** ¿Quepo de pie en ese punto sin tocar un muro, una puerta ni otro mueble? */
-  private libre(p: Punto, ctx: ContextoJuego, conMesa: boolean): boolean {
-    const cajas = ctx.nivel.cajasCercanas(p.x, p.z).filter((c) => conMesa || !this.esLaMesa(c));
+  private libre(p: Punto, ctx: ContextoJuego, conMueble: boolean): boolean {
+    const cajas = ctx.nivel.cajasCercanas(p.x, p.z).filter((c) => conMueble || !this.esElMueble(c));
     const prueba = { x: p.x, z: p.z };
     resolverCirculo(prueba, CONFIG.radioJugador, cajas);
     return Math.hypot(prueba.x - p.x, prueba.z - p.z) < 0.005;
   }
 
-  /** Un punto pegado a ese lado de la mesa, corrido `s` metros a lo largo. */
-  private junto(lado: Lado, s: number): Punto {
+  medio(lado: Lado): number {
     const { minX, maxX, minZ, maxZ } = this.caja;
-    const lejos = (lado.nx ? (maxX - minX) / 2 : (maxZ - minZ) / 2) + CONFIG.radioJugador + HOLGURA;
-    return { x: this.centro.x + (lado.nx ? lado.nx * lejos : s), z: this.centro.z + (lado.nx ? s : lado.nz * lejos) };
+    return lado.nx ? (maxZ - minZ) / 2 : (maxX - minX) / 2;
+  }
+
+  /** Del centro a ese borde. */
+  private borde(lado: Lado): number {
+    const { minX, maxX, minZ, maxZ } = this.caja;
+    return lado.nx ? (maxX - minX) / 2 : (maxZ - minZ) / 2;
+  }
+
+  frente(lado: Lado, s: number, lejos: number): Punto {
+    const n = this.borde(lado) + lejos;
+    return { x: this.centro.x + (lado.nx ? lado.nx * n : s), z: this.centro.z + (lado.nx ? s : lado.nz * n) };
+  }
+
+  /** Un punto pegado a ese lado del mueble, corrido `s` metros a lo largo. */
+  private junto(lado: Lado, s: number): Punto {
+    return this.frente(lado, s, CONFIG.radioJugador + HOLGURA);
   }
 
   /** Por qué lado me meto desde donde estoy: el que tengo enfrente, si nada se interpone hasta él. */
   private entradaPara(j: Punto, ctx: ContextoJuego): Salida | null {
-    const { centro, caja } = this;
-    const dx = Math.max(caja.minX - j.x, 0, j.x - caja.maxX);
-    const dz = Math.max(caja.minZ - j.z, 0, j.z - caja.maxZ);
-    const lado = LADOS.find((l) => (dz >= dx ? l.nz === Math.sign(j.z - centro.z) : l.nx === Math.sign(j.x - centro.x)));
+    const { centro } = this;
+    let lado: Lado | null = null;
+    let sale = 0;
+    for (const l of this.forma.lados) {
+      const afuera = (j.x - centro.x) * l.nx + (j.z - centro.z) * l.nz - this.borde(l);
+      if (afuera < sale || (lado && afuera === sale)) continue;
+      lado = l;
+      sale = afuera;
+    }
     if (!lado) return null;
-    const medio = lado.nx ? (caja.maxZ - caja.minZ) / 2 : (caja.maxX - caja.minX) / 2;
-    const s = limitar(lado.nx ? j.z - centro.z : j.x - centro.x, -medio * 0.6, medio * 0.6);
-    const p = this.junto(lado, s);
-    return this.sinObstaculos(j, p, ctx) ? { ...p, lado } : null;
+    const medio = this.medio(lado) * 0.6;
+    const p = this.junto(lado, limitar(lado.nx ? j.z - centro.z : j.x - centro.x, -medio, medio));
+    return this.despejado(j, p, ctx) ? { ...p, lado } : null;
   }
 
-  /** ¿Paso de un punto al otro sin rozar nada que no sea la mesa misma? */
-  private sinObstaculos(a: Punto, b: Punto, ctx: ContextoJuego): boolean {
-    for (let k = 1; k <= 5; k++) if (!this.libre({ x: interpolar(a.x, b.x, k / 5), z: interpolar(a.z, b.z, k / 5) }, ctx, false)) return false;
+  /** ¿Se pasa de un punto al otro sin rozar nada que no sea el mueble mismo? */
+  despejado(a: Punto, b: Punto, ctx: ContextoJuego): boolean {
+    const n = Math.max(5, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 0.2));
+    for (let k = 1; k <= n; k++) if (!this.libre({ x: interpolar(a.x, b.x, k / n), z: interpolar(a.z, b.z, k / n) }, ctx, false)) return false;
     return true;
   }
 
-  /** La salida libre más parecida a donde miro. */
+  /** La salida libre más parecida a donde miro. Si ella ya sabe que estoy aquí, también cuenta que quede lejos de ella. */
   private mejorSalida(yaw: number, ctx: ContextoJuego, igual: boolean): Salida | null {
     const e = ctx.entidad;
     let mejor: Salida | null = null;
     let nota = -Infinity;
-    for (const lado of LADOS) {
-      const medio = lado.nx ? (this.caja.maxZ - this.caja.minZ) / 2 : (this.caja.maxX - this.caja.minX) / 2;
+    for (const lado of this.forma.lados) {
       for (const f of [0, -0.55, 0.55]) {
-        const p = this.junto(lado, f * medio);
-        if (!this.libre(p, ctx, true) || !this.sinObstaculos(this.centro, p, ctx)) continue;
-        if (!igual && e.fisica && Math.hypot(e.posicion.x - p.x, e.posicion.z - p.z) < SALIDA_OCUPADA) continue;
+        const p = this.junto(lado, f * this.medio(lado));
+        if (!this.libre(p, ctx, true) || !this.despejado(this.centro, p, ctx)) continue;
+        const deElla = e.fisica ? Math.hypot(e.posicion.x - p.x, e.posicion.z - p.z) : Infinity;
+        if (!igual && deElla < SALIDA_OCUPADA) continue;
         const dx = p.x - this.centro.x;
         const dz = p.z - this.centro.z;
-        const n = (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz);
+        let n = (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz);
+        if (this.descubierto) n += Math.min(deElla, 3) * LEJOS_DE_ELLA;
         if (n > nota) {
           nota = n;
           mejor = { ...p, lado };
@@ -441,20 +539,16 @@ export class Escondite implements Interactuable, Refugio {
     return mejor;
   }
 
-  // --- Lo que cambia al cruzar la tela ---
+  // --- Lo que cambia al cruzar ---
   private ponerAdentro(si: boolean, j: Jugador, ctx: ContextoJuego): void {
-    this.sabana.visible = !si;
-    this.tela.mostrar(si ? this.lado : null);
-    j.respiracion.cercania = si ? 1.6 : 1;
-    ctx.audio.fijarCubierta(si);
-  }
-
-  private sonarTela(ctx: ContextoJuego, retraso: number): void {
-    ctx.audio.reproducir('tela', { bus: 'voz', volumen: 0.5, variacion: 0.08, retraso });
+    const { cubre, respiro } = this.forma.medidas;
+    this.forma.poner(si, this.lado);
+    j.respiracion.cercania = si ? respiro : 1;
+    ctx.audio.fijarCubierta(si && cubre);
   }
 
   private emitirRuido(ctx: ContextoJuego): void {
     const p = ctx.jugador.posicion;
-    ctx.bus.emit('ruido', { x: p.x, z: p.z, intensidad: RUIDO_TELA, origen: 'jugador', causa: 'otro' });
+    ctx.bus.emit('ruido', { x: p.x, z: p.z, intensidad: this.forma.medidas.ruido, origen: 'jugador', causa: 'otro' });
   }
 }

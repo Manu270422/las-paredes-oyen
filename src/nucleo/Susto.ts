@@ -2,6 +2,7 @@
 // con la linterna encendida y el grito. Lo uso al morir y en el final.
 // Vivía dentro de Juego.ts; lo saqué porque no es orquestación, es contenido.
 import { Vector3 } from 'three';
+import { CON_NOVEDADES } from '../config/Novedades';
 import type { ContextoJuego } from './ContextoJuego';
 
 const adelante = new Vector3();
@@ -35,11 +36,12 @@ export function mostrarSusto(ctx: ContextoJuego, origen: 'muerte' | 'final'): vo
   const modelo = ctx.entidad.modelo;
   // Primero la pose y el giro (mirándome), con los pies en el origen: así mido dónde le queda la cara.
   modelo.raiz.position.set(0, 0, 0);
-  // Si estoy escondido abajo, viene a ras de piso: el cuerpo tendido detrás de la cara, no bajo el suelo.
-  modelo.raiz.rotation.set(ctx.jugador.refugio ? RAS_DE_PISO : 0, Math.atan2(-adelante.x, -adelante.z), 0, 'YXZ');
+  // Si estoy escondido abajo, viene a ras de piso: el cuerpo tendido detrás de la cara, no bajo el suelo. (En un ropero estoy de pie: me
+  // llega de frente, como afuera, M39.)
+  modelo.raiz.rotation.set(ctx.jugador.refugio && !(CON_NOVEDADES && ctx.jugador.refugio.abajo === false) ? RAS_DE_PISO : 0, Math.atan2(-adelante.x, -adelante.z), 0, 'YXZ');
   modelo.forzarPose('susto');
   // Tendida, el cuello se le dobla hacia atrás todo lo que haga falta para mirarme.
-  if (ctx.jugador.refugio) modelo.cara.rotation.x -= RAS_DE_PISO;
+  if (ctx.jugador.refugio && !(CON_NOVEDADES && ctx.jugador.refugio.abajo === false)) modelo.cara.rotation.x -= RAS_DE_PISO;
   modelo.raiz.updateMatrixWorld(true);
   modelo.cara.getWorldPosition(cara);
   // Después la muevo para que la cara caiga donde quiero. Mi derecha, en el plano: (−adelante.z, adelante.x).

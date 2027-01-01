@@ -61,6 +61,8 @@ import { materialHerraje } from './Sanitarios';
 import type { PlanoSonoro } from '../audio/Propagacion';
 import type { CajaColision } from './Colisiones';
 import { Escondite } from './Escondite';
+import { ObjetosSueltos } from './sueltos/ObjetosSueltos';
+import { CON_NOVEDADES } from '../config/Novedades';
 import type { DefHabitacion, DefMapa, DefZonaCerrada, EstadoLampara, PuntoAparicion } from './datos/TiposMapa';
 
 export class Nivel {
@@ -204,6 +206,8 @@ export class Nivel {
   readonly estrellas: EstrellasTecho | null;
   /** Lo viejo de los cuartos antiguos (M17): texturas reales, desgaste y lo eléctrico. */
   readonly acabados: AcabadosAntiguos;
+  /** Lo que se recoge y se lanza (M39). En la versión publicada no existe. */
+  declare readonly sueltos: ObjetosSueltos;
   private destruido = false;
 
   private readonly def: DefMapa;
@@ -306,8 +310,8 @@ export class Nivel {
         this.interactuables.push(llave);
         this.grupo.add(llave.objeto);
       }
-      // PROTOTIPO (E1), solo en desarrollo: en la versión publicada esta rama y su módulo desaparecen.
-      if (import.meta.env.DEV && d.escondite) {
+      // Lo nuevo (config/Novedades.ts): en la versión publicada esta rama y su módulo desaparecen.
+      if (CON_NOVEDADES && d.escondite) {
         const escondite = new Escondite(d.escondite, mueble, materiales);
         this.interactuables.push(escondite);
         this.grupo.add(escondite.objeto);
@@ -479,6 +483,11 @@ export class Nivel {
     // Las pantuflas del 401 cambian de cuarto.
     const movibles = new Set<Object3D>([...this.muebles.filter((m) => m.movible).map((m) => m.objeto), ...(this.recuerdos?.todos ?? []).flatMap((r) => r.objetos)]);
     for (const o of this.grupo.children) if (!fuera.has(o) && !(o as Light).isLight) this.cuartos.agregar(o, movibles.has(o));
+    // Lo que se recoge y se lanza cambia de cuarto: mira por su cuenta si se alcanza a ver.
+    if (CON_NOVEDADES) {
+      this.sueltos = new ObjetosSueltos(this, def.sueltos ?? []);
+      this.grupo.add(this.sueltos.grupo);
+    }
   }
 
   /**
@@ -618,6 +627,7 @@ export class Nivel {
     if (ctx) for (const parte of this.partes) parte.actualizar(dt, ctx);
     if (ctx) this.ascensor?.actualizar(dt, ctx);
     if (ctx) this.exterior?.actualizar(dt, ctx);
+    if (CON_NOVEDADES && ctx) this.sueltos.actualizar(dt, ctx);
   }
 
   /** Lo que se dibuja, lo que alumbra y lo que se distingue desde donde estoy. */
@@ -696,6 +706,7 @@ export class Nivel {
     for (const citofono of this.citofonos) citofono.restablecer();
     this.ascensor?.restablecer(ctx);
     this.exterior?.restablecer((bandera) => p.tiene(bandera));
+    if (CON_NOVEDADES) this.sueltos.restablecer(ctx);
 
     for (const bandera of Object.keys(this.piso.luzPorBandera)) if (p.tiene(bandera)) this.aplicarLuzDe(bandera);
   }
@@ -707,6 +718,7 @@ export class Nivel {
   destruir(materiales: BibliotecaMateriales): void {
     // La niebla y la luz ambiente son de la escena: si la calle las cambió, las devuelve.
     this.exterior?.destruir();
+    if (CON_NOVEDADES) this.sueltos.destruir();
     // Los modelos realistas son del catálogo (compartidos): los quito antes de recorrer el grupo y los suelto.
     this.destruido = true;
     for (const parte of this.partes) parte.destruir();

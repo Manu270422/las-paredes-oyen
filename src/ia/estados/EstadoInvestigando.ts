@@ -14,6 +14,8 @@
 //   la cabeza; la segunda ya sé que ahí hay alguien (M28: agitar un cajón trabado renovaba la gracia para siempre).
 // Es el momento que quiero que recuerde: "estaba a dos metros, respirando".
 import { CONFIG } from '../../config/ConfiguracionJuego';
+import { CON_NOVEDADES } from '../../config/Novedades';
+import { Escondite } from '../../mundo/Escondite';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
 import type { Ruido } from '../../nucleo/Eventos';
 import type { Entidad } from '../Entidad';
@@ -164,6 +166,8 @@ export class EstadoInvestigando implements EstadoIA {
     // Gira la cabeza hacia mí, muy despacio. No me ve. Pero algo nota.
     const j = ctx.jugador.posicion;
     entidad.mirarHacia(j.x, j.z, dt, 0.8);
+    // Escondido, no se queda donde está: se acerca, y tantea (mundo/escondites/Ronda.ts). Le queda la misma paciencia.
+    if (CON_NOVEDADES) ctx.jugador.refugio?.rondar?.(entidad, ctx, this.encuentro, dt);
     if (this.encuentro <= 0) {
       // No oyó nada: se va. Es la recompensa por aguantar.
       this.terminarEncuentro(ctx, 'superado', distancia);
@@ -200,6 +204,11 @@ export class EstadoInvestigando implements EstadoIA {
     if (this.busquedas > 3) {
       entidad.cambiarEstado('retirada', ctx);
       return;
+    }
+    // Y donde ya se me escondió más de una vez, a veces voy a mirar: esté o no esté.
+    if (CON_NOVEDADES) {
+      const donde = Escondite.sospechoso(entidad.posicion, ctx);
+      if (donde && entidad.irHacia(donde.x, donde.z, ctx)) return;
     }
     // A veces reviso la habitación favorita del jugador: aprendí sus hábitos.
     const favorita = entidad.memoria.habitacionFavorita();

@@ -3,6 +3,7 @@
 // El 302 está directamente debajo del 402: la historia de los dos pisos comparte esa geometría.
 // Las lámparas arrancan casi todas rotas: el circuito falló antes. Solo la emergencia de la escalera enciende... y el
 // tubo de la cabina del ascensor (la 'A', junto a la escalera), que funciona en un piso sin luz.
+import { CON_NOVEDADES } from '../../config/Novedades';
 import type { DefMapa } from '../../mundo/datos/TiposMapa';
 import { ANDRES, CONTESTA, CORO } from '../coro';
 import { ESTRELLAS_302 } from './estrellas';
@@ -198,6 +199,19 @@ export const MAPA_PISO_3: DefMapa = {
     // Junto a la X del dormitorio, mirando las rayas: si muero en el pasillo, vuelvo a pocos pasos de él.
     dormitorio302: { x: 11.5, y: 17.4, angulo: 180 },
   },
+
+  // Lo que se recoge y se lanza (M39, mundo/sueltos/): contra los muros, fuera del paso y de las puertas. En la versión publicada no está.
+  ...(CON_NOVEDADES
+    ? {
+        sueltos: [
+          { tipo: 'lata', x: 12.78, y: 10.84 }, // en el pasillo, caída de la bolsa
+          { tipo: 'botella', x: 24.02, y: 10.17 }, // en el pasillo, al otro lado
+          { tipo: 'botella', x: 16.26, y: 8.74 }, // en el rincón del 303
+          { tipo: 'botella', x: 20.72, y: 3.72 }, // en la cocina del 303
+          { tipo: 'lata', x: 20.72, y: 15.73 }, // al fondo del 302
+        ] as const,
+      }
+    : {}),
 
   guaridaEntidad: { x: 14, y: 4.5 },
 

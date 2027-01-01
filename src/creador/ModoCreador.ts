@@ -9,11 +9,11 @@
 // - MARCADORES: guardo el último punto de control con un nombre y vuelvo a él cuando quiera.
 // - MI PARTIDA: antes de la primera escena, guardo aparte la partida que tenía; "Recuperar mi partida" la devuelve.
 // - HERRAMIENTAS: "Ella quieta" (sin director ni criatura, para mirar con calma) e "Ir a…" una habitación del piso.
-// - ESCONDITE (prototipo E1): viene apagado; aquí se prende, se va a la mesa y se hace que ella venga.
+// - LO NUEVO (PanelNovedades, M39): el interruptor de lo que viene en la 1.2.0 (manos, escondites y objetos que se lanzan), sus muestras
+//   y poner una botella o una lata.
+// - ESCONDITE: ir a uno y hacer que ella venga. Con lo nuevo apagado, se puede prender solo él.
 // - TELÉFONO: ir al del 401, hacer que llame ya, y ensayar el señuelo.
 // - EL EDIFICIO RECUERDA y VERLA MOVERSE (PanelRecuerdos): cada acontecimiento a pedido, y un maniquí de ella.
-// - MANOS EN PRIMERA PERSONA (Manos): el prototipo de M29; se prenden y se apagan aquí.
-// - LO QUE SUENA SI LO ROZAS (Roce): el prototipo de M31, una botella vacía en el piso.
 // - MÚSICA (MusicaDemo): una pieza original de prueba, que en la versión publicada no existe.
 // - VOCES Y EFECTOS (PanelSonidos): oír cada voz y cada efecto, y compararlos con los del banco original.
 // - DIAGNÓSTICO (PanelDiagnostico): cómo terminó cada sesión y qué falló por fuera del juego; y provocarlo para ver que vuelve.
@@ -21,17 +21,17 @@
 // Juego.ts (su tope es 700 líneas). La prueba creador.spec lo vigila caminando.
 import type { DatosPartida, SistemaGuardado } from '../guardado/SistemaGuardado';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
-import type { DefMueble } from '../mundo/datos/TiposMapa';
 import { PISOS } from '../pisos/catalogo';
 import { borrar, leerJSON, escribirJSON } from '../utilidades/Almacenamiento';
 import type { HUD } from '../ui/hud/HUD';
+import { novedadesActivas } from '../config/Novedades';
+import type { Manos } from '../jugador/manos/Manos';
 import { Escondite } from '../mundo/Escondite';
-import { Manos, type JuegoConManos } from './Manos';
 import { MusicaDemo } from './MusicaDemo';
 import { PanelDiagnostico } from './PanelDiagnostico';
+import { PanelNovedades } from './PanelNovedades';
 import { PanelRecuerdos } from './PanelRecuerdos';
 import { PanelSonidos } from './PanelSonidos';
-import { Roce, type JuegoConRoce } from './Roce';
 import { escenasCreador, type EscenaCreador } from './EscenasCreador';
 
 /** Lo que uso del juego (algunas partes son privadas: en tiempo de ejecución están). */
@@ -90,7 +90,7 @@ const ESTILO = `
 .creador__vivas { color: #9a8f80; font-size: 11px; }
 `;
 
-export function instalarModoCreador(juegoSinTipo: unknown): void {
+export function instalarModoCreador(juegoSinTipo: unknown, manos: Manos): void {
   const juego = juegoSinTipo as JuegoParaCreador;
   const escenas = escenasCreador(PISOS);
 
@@ -116,8 +116,7 @@ export function instalarModoCreador(juegoSinTipo: unknown): void {
   const recuerdos = new PanelRecuerdos({ ctx: () => juego.ctx, cerrar, calmar: () => calmar(juego.ctx), traerla: () => llamarla(false), soltarla });
   const musica = new MusicaDemo(() => (juego.estado === 'jugando' ? juego.ctx : null));
   const diagnostico = new PanelDiagnostico(() => juego.ctx, cerrar);
-  const manos = new Manos(juegoSinTipo as JuegoConManos);
-  const roce = new Roce(juegoSinTipo as JuegoConRoce);
+  const nuevo = new PanelNovedades(() => juego.ctx, manos, () => dibujar());
   let vista: 'escenas' | 'sonidos' | 'diagnostico' = 'escenas';
   let quieta = leerJSON<boolean>(CLAVES.quieta) === true;
 
@@ -190,6 +189,7 @@ export function instalarModoCreador(juegoSinTipo: unknown): void {
   function columnaHerramientas(): HTMLElement {
     const columna = elemento('div');
 
+    columna.append(...nuevo.interruptor());
     columna.append(elemento('h3', undefined, 'Herramientas'));
     const etiqueta = document.createElement('label');
     const casilla = document.createElement('input');
@@ -209,27 +209,29 @@ export function instalarModoCreador(juegoSinTipo: unknown): void {
       columna.append(lista);
     }
 
-    const refugio = juego.estado === 'pausa' ? juego.ctx.piso.mapa.muebles?.find((m) => m.escondite) : undefined;
-    if (refugio) {
-      columna.append(elemento('h3', undefined, 'Escondite (prototipo)'));
+    const refugios = juego.estado === 'pausa' ? juego.ctx.nivel.interactuables.filter((i): i is Escondite => i instanceof Escondite) : [];
+    if (refugios.length > 0) {
+      columna.append(elemento('h3', undefined, 'Escondites'));
+      const prendido = Escondite.habilitado || novedadesActivas();
       const lista = elemento('div', 'creador__lista');
       const permiso = document.createElement('label');
       const si = document.createElement('input');
       si.type = 'checkbox';
-      si.checked = Escondite.habilitado;
+      si.checked = prendido;
+      si.disabled = novedadesActivas();
       si.dataset.escondite = 'si';
       si.addEventListener('change', () => {
         Escondite.habilitado = si.checked;
         dibujar();
       });
-      permiso.append(si, document.createTextNode('Permitir esconderse debajo de la mesa (se apaga al recargar)'));
+      permiso.append(si, document.createTextNode('Permitir esconderse aunque lo nuevo esté apagado (se apaga al recargar)'));
       lista.append(permiso);
-      if (Escondite.habilitado) lista.append(
-        accion('Ir a la mesa', () => irAlEscondite(refugio)),
+      if (prendido) lista.append(
+        ...refugios.map((r) => accion({ mesa: 'Ir a la mesa', cama: 'Ir a la cama', ropero: 'Ir al ropero' }[r.tipo], () => irAlEscondite(r))),
         accion(`Ella viene a escuchar en ${ANTES_DE_ELLA} s`, () => llamarla(false)),
         accion(`Ella me caza en ${ANTES_DE_ELLA} s`, () => llamarla(true)),
       );
-      columna.append(lista, elemento('p', 'creador__vivas', Escondite.habilitado ? 'Elige y pulsa Continuar. Para ensayar con ella se desmarca «Ella quieta».' : 'Apagado: en el juego la mesa es una mesa.'));
+      columna.append(lista, elemento('p', 'creador__vivas', prendido ? 'Elige y pulsa Continuar. Al ropero se entra con una hoja abierta. Con ella cerca: contén el aire; si te descubre, sal y corre. Para ensayar con ella se desmarca «Ella quieta».' : 'Apagado: en el juego los muebles son muebles.'));
     }
 
     if (juego.estado === 'pausa' && juego.ctx.nivel.telefonos.length > 0) {
@@ -246,7 +248,7 @@ export function instalarModoCreador(juegoSinTipo: unknown): void {
       columna.append(lista, elemento('p', 'creador__vivas', 'Elige y pulsa Continuar. Para verla ir al teléfono, desmarca «Ella quieta».'));
     }
 
-    if (juego.estado === 'pausa') columna.append(...manos.seccion(accion, cerrar), ...roce.seccion(accion, cerrar), ...recuerdos.secciones(accion));
+    if (juego.estado === 'pausa') columna.append(...nuevo.seccionManos(accion, cerrar), ...nuevo.seccionSueltos(accion, cerrar), ...recuerdos.secciones(accion));
     columna.append(...musica.seccion(accion));
 
     columna.append(elemento('h3', undefined, 'Marcadores'));
@@ -306,11 +308,16 @@ export function instalarModoCreador(juegoSinTipo: unknown): void {
     cerrar();
   }
 
-  /** Frente a la mesa del escondite, a un paso, mirándola. */
-  function irAlEscondite(mueble: DefMueble): void {
+  /** Frente a un escondite, a un paso, mirándolo. */
+  function irAlEscondite(escondite: Escondite): void {
     const { jugador, linterna } = juego.ctx;
-    jugador.teletransportar(mueble.x, mueble.y - 1.15, 180);
-    jugador.pitch = -0.6;
+    const { centro, tipo } = escondite;
+    const p = escondite.enfrente(0.75, jugador.posicion, juego.ctx);
+    if (!p) return;
+    jugador.teletransportar(p.x / 1.3, p.z / 1.3, (Math.atan2(p.x - centro.x, p.z - centro.z) * 180) / Math.PI);
+    jugador.pitch = tipo === 'ropero' ? -0.15 : -0.75;
+    // De frente, la mira caía en la rendija entre las dos hojas: un poco a la derecha, en una de ellas.
+    if (tipo === 'ropero') jugador.yaw -= 0.2;
     linterna.encendida = true;
     cerrar();
   }

@@ -5,6 +5,7 @@
 import { Color, FogExp2, HemisphereLight, Scene } from 'three';
 import { CONFIG } from '../config/ConfiguracionJuego';
 import { GestorAjustes } from '../config/Ajustes';
+import { CON_NOVEDADES } from '../config/Novedades';
 import type { PerfilCalidad } from '../config/PerfilesCalidad';
 import { DIFICULTAD_POR_DEFECTO, puntoDeControlDe, TABLA_DIFICULTAD, type IdDificultad } from '../config/Dificultad';
 import { detectarDispositivo } from '../plataforma/DetectorDispositivo';
@@ -442,7 +443,6 @@ export class Juego {
     this.comenzar(null, origen);
   }
 
-
   /** Empiezo (o retomo) una partida desde un punto de control. */
   private comenzar(datos: DatosPartida | null, origen: OrigenPartida): void {
     this.ui.cerrarTodo();
@@ -662,7 +662,7 @@ export class Juego {
     }
     if (this.soloMirar) soloMirada(e);
     if (e.linterna) this.linterna.alternar(ctx);
-    if (e.senuelo) {
+    if (e.senuelo && !(CON_NOVEDADES && this.nivel.sueltos.usar(ctx))) {
       if (this.grabadora.puedeUsarSenuelo(ctx)) this.grabadora.colocarSenuelo(ctx);
       else if (!this.progreso.criaturaDespierta) this.bus.emit('subtitulo', { texto: 'Todavía no he grabado nada.', duracion: 2 });
     }

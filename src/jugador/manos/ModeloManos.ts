@@ -12,7 +12,7 @@ import urlBaja from './manos_baja.glb?url';
 import urlMedia from './manos_media.glb?url';
 
 /** La parte de la profundidad que usan: siempre delante de todo. */
-const FRANJA = 0.02;
+export const FRANJA = 0.02;
 /** La tela y el plástico, multiplicados: con la poca luz que hay, al natural se perdían contra lo negro. */
 const ACLARA = 2.3;
 

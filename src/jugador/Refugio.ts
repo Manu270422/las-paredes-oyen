@@ -1,9 +1,10 @@
 // Aquí está el contrato de un refugio: un sitio desde donde miro sin caminar. El jugador solo sabe que tiene uno; cómo se
-// entra, qué se ve y por dónde se sale es de quien lo implementa: la mirilla de una puerta (mundo/Mirilla.ts, M25) y el
-// prototipo del escondite, solo en desarrollo (mundo/Escondite.ts, E1). Sin refugio, nada de esto se usa.
+// entra, qué se ve y por dónde se sale es de quien lo implementa: la mirilla de una puerta (mundo/Mirilla.ts, M25) y los
+// escondites (mundo/Escondite.ts, desde E1; config/Novedades.ts). Sin refugio, nada de esto se usa.
 // NO es un escudo: sigo teniendo posición, respiro, me oyen y me alcanzan como a cualquiera que está quieto ahí.
 import type { Object3D, Vector3 } from 'three';
 import type { EstadoEntrada } from '../entrada/AccionesEntrada';
+import type { Entidad } from '../ia/Entidad';
 import type { Interactuable } from '../interaccion/Interactuable';
 import type { ContextoJuego } from '../nucleo/ContextoJuego';
 import type { Jugador } from './Jugador';
@@ -45,6 +46,10 @@ export interface Refugio {
   deVerdadSeVe?(ojos: { readonly x: number; readonly y: number; readonly z: number }, x: number, y: number, z: number): boolean;
   /** Lo contrario, para antes de hacer desaparecer algo: ¿podría verse ese punto, contando de más por los bordes? (Sin esto: sí.) */
   quizaSeVe?(x: number, y: number, z: number): boolean;
+  /** Ella está escuchando a pocos metros: le quedan `resta` segundos de paciencia. Lo que haga aquí mientras tanto (M39). */
+  rondar?(entidad: Entidad, ctx: ContextoJuego, resta: number, dt: number): void;
+  /** Segundos de más entre que me descubre y se me echa encima: lo que tardo en salir de aquí (M39). */
+  readonly demora?: number;
   /** Dejo todo como estaba (morir, cargar, cambiar de piso, volver al menú). Se puede llamar dos veces. */
   soltar(): void;
 }

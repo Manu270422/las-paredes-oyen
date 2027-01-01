@@ -1,5 +1,5 @@
-// Aquí están las MANOS EN PRIMERA PERSONA (M29, rehechas en M30): cómo se mueven. Aprobadas como dirección, todavía solo en el
-// modo creador. La derecha lleva la linterna; la izquierda, según haga falta: la grabadora, los nudillos que golpean, o la mano
+// Aquí están las MANOS EN PRIMERA PERSONA (M29, rehechas en M30; desde M39, fuera del modo creador): cómo se mueven. La derecha lleva la
+// linterna; la izquierda, según haga falta: la grabadora, los nudillos que golpean, un objeto que recogí, la hoja que leo, o la mano
 // abierta que empuja una puerta, tira de un cajón, toma algo o gira una llave. El modelo y sus materiales: ModeloManos.ts.
 //
 // Solo se ven: no cambian dónde nace la luz, cuándo suena algo, lo que ella oye ni el control. No esperan a nada y nada las espera.
@@ -8,18 +8,22 @@
 // - Tienen peso: lo que las mueve pasa por resortes, iguales a 30 que a 144 cuadros. Con «movimiento de cabeza» apagado, un cuarto.
 // - Una sola izquierda: si la necesito para otra cosa, lo que llevaba se baja. Y la que llega sale de donde estaba la otra (M31).
 // - Van con lo que muevo (M31): la mano sigue la hoja o el cajón mientras se mueva y lo alcance. Lo acompaña; no lo empuja ni lo espera.
-// - Apagarlas las quita de verdad (CX-43): no queda malla, ni suscripción, ni memoria en la tarjeta gráfica, ni una muestra por
-//   sonar. Una carga que llegue tarde se tira.
-import { Euler, Group, MathUtils, Quaternion, Vector3, type Mesh, type Object3D, type Scene } from 'three';
-import { ALCANCE_MANO } from '../interaccion/Golpear';
-import { superficieEnfrente } from '../interaccion/Superficie';
-import type { CajaColision } from '../mundo/Colisiones';
-import type { Nivel } from '../mundo/Nivel';
-import type { Puerta } from '../mundo/Puerta';
-import type { ContextoJuego } from '../nucleo/ContextoJuego';
-import type { MapaEventos } from '../nucleo/Eventos';
-import { escribirJSON, leerJSON } from '../utilidades/Almacenamiento';
-import { armar, cargarModelo, soltarRecursos, type Conjunto, type Cual, type Lado, type LuzManos, type VersionManos } from './ModeloManos';
+// - Se muestran u ocultan en Ajustes → Video. Ocultarlas las quita de verdad (CX-43): no queda malla, ni suscripción, ni memoria en la
+//   tarjeta gráfica, ni una muestra por sonar. Una carga que llegue tarde se tira.
+import { Box3, Euler, Group, MathUtils, Quaternion, Vector3, type Mesh, type MeshStandardMaterial, type Object3D, type Scene, type WebGLRenderer } from 'three';
+import { novedadesActivas } from '../../config/Novedades';
+import { ALCANCE_MANO } from '../../interaccion/Golpear';
+import { superficieEnfrente } from '../../interaccion/Superficie';
+import type { ContextoJuego } from '../../nucleo/ContextoJuego';
+import type { MapaEventos } from '../../nucleo/Eventos';
+import type { Suelto } from '../../mundo/sueltos/Suelto';
+import { escribirJSON, leerJSON } from '../../utilidades/Almacenamiento';
+import type { TipoSuelto } from '../../mundo/datos/TiposMapa';
+import { cogerHoja, cogerPieza, type Agarre, type Pieza } from './Agarres';
+import { Estorbos } from './Estorbos';
+import { Lectura } from './Lectura';
+import { armar, cargarModelo, FRANJA, soltarRecursos, type Conjunto, type Cual, type Lado, type LuzManos, type VersionManos } from './ModeloManos';
+import { hacia, influir, Resorte, suave } from './Movimiento';
 
 /** El campo de visión con el que se colocaron: con otro, se corren para quedar en el mismo lugar de la pantalla. */
 const CAMPO = 72;
@@ -28,7 +32,7 @@ const LINTERNA = new Vector3(0.205, -0.185, -0.37);
 const GRABADORA = new Vector3(-0.185, -0.135, -0.36);
 const GIRO_GRABADORA = new Euler(-0.62, -0.3, 0.12, 'YXZ');
 /** Cómo se acomoda el cuerpo: al correr van contra el pecho; agachado, recogidas; junto a un muro, atrás; apagada, la linterna cuelga. */
-const CORRIENDO = new Vector3(-0.016, -0.03, 0.055);
+const CORRIENDO = new Vector3(-0.02, -0.024, 0.05);
 const AGACHADO = new Vector3(-0.014, -0.012, 0.034);
 const PEGADO = new Vector3(-0.026, -0.036, 0.085);
 const APAGADA = new Vector3(0.008, -0.034, 0.022);
@@ -40,9 +44,8 @@ const LISTA = { atras: 0.085, muneca: 0.42 };
 const GOLPE = { cae: 0.05, vuelve: 0.2, espera: 0.75 };
 /** La grabadora sigue a la vista un momento después de medir (s). */
 const DESPUES_DE_MEDIR = 1.4;
-/** Un muro más cerca que esto (m) ya las hace retroceder. Un mueble más bajo que esto (m) no les estorba. */
-const ESTORBA = 1;
-const BAJO = 1.15;
+/** Y si la medición salió, mientras se reproduce: hasta la última línea de la cinta, y esto más (s). Si echo a correr, la guardo. */
+const OYE_LA_CINTA = 2.6;
 /** Hacia dónde estiro la mano, a lo más: nunca al centro de la mira ni pegada al ojo (m, en el marco de la cámara). */
 const ALCANZA = { izq: -0.2, der: -0.02, abajo: -0.24, arriba: -0.05, cerca: -0.4, lejos: -0.62 };
 /**
@@ -58,19 +61,35 @@ const MUDA = 30;
 const AURICULAR = { sitio: new Vector3(0.012, 0.04, -0.015), giro: new Euler(0.9, -0.7, 0, 'YXZ'), antebrazo: 1.2 };
 
 /** Lo que hace la mano abierta y cuánto se queda (s). La cerradura de la calle la retiene hasta que cede o la suelto. */
-type Gesto = 'empuja' | 'tira' | 'toma' | 'forcejea' | 'abre';
-const DURA: Record<Gesto, number> = { empuja: 0.4, tira: 0.5, toma: 0.36, forcejea: 0.6, abre: 0.72 };
+type Gesto = 'empuja' | 'tira' | 'toma' | 'forcejea' | 'abre' | 'lanza' | 'deja';
+const DURA: Record<Gesto, number> = { empuja: 0.4, tira: 0.5, toma: 0.36, forcejea: 0.6, abre: 0.72, lanza: 0.34, deja: 0.42 };
+/** Lo que se queda la mano donde estaba lo que voy a llevar, antes de traerlo (s). */
+const COGIDO = 0.16;
+
+/** Lo que llevo en la izquierda (M39): dónde va la mano y cómo se tuerce, con el pulgar arriba (marco de la cámara). */
+const LLEVA = { sitio: new Vector3(-0.16, -0.12, -0.44), giro: new Euler(0.25, -0.3, 0, 'YXZ'), antebrazo: 1.35 };
+/**
+ * Por dónde se coge cada cosa, medido sobre el modelo: `sitio`, el hueco del puño (marco de la mano); `alto`, a qué altura de la cosa (m);
+ * `puno`, cuánto se cierra. La botella, por el cuello, colgando: es lo que cabe en una mano, y no se lleva como un garrote.
+ */
+const COGE: Record<TipoSuelto, { sitio: Vector3; alto: number; puno: number }> = {
+  botella: { sitio: new Vector3(0, -0.004, 0.045), alto: 0.268, puno: 1 },
+  lata: { sitio: new Vector3(-0.012, -0.033, 0.055), alto: 0.054, puno: 0.48 },
+};
+/** Corriendo con la izquierda libre, el brazo se balancea: alrededor de dónde, cuánto (m) y cómo va el puño (marco de la cámara). */
+const BRACEA = { sitio: new Vector3(-0.2, -0.235, -0.38), va: new Vector3(0.03, 0.06, -0.075), giro: new Euler(0.75, -0.25, 0, 'YXZ'), antebrazo: 1.25, puno: 0.95 };
+/** La boca hacia el pulgar. */
+const BOCA = new Quaternion().setFromEuler(new Euler(0, 0, -Math.PI / 2));
+/** Lo que acabo de recoger se ve en la mano hasta que baja: dónde queda (marco de la mano), y lo que cabe (m). */
+const PRENDA = { sitio: new Vector3(0, -0.012, 0.042), cabe: 0.07 };
+/** Leyendo: la derecha acerca la linterna a la hoja, y el papel devuelve luz. */
+const LEE = { linterna: new Vector3(0.012, 0.03, 0.02), luz: 0.8 };
 
 const CLAVE = 'creador:manos';
 
-/** Lo que tengo cogido y se mueve: dónde está ahora en el mundo, y cuánto ha dado vuelta sobre sí mismo (una llave de paso). */
-interface Agarre {
-  punto(v: Vector3): Vector3;
-  vuelta(): number;
-}
-
 /** Lo que guarda el panel. */
 interface Opciones {
+  /** A la vista aunque lo nuevo esté apagado (config/Novedades.ts): para mirarlas en desarrollo. */
   ver: boolean;
   grabadora: boolean;
   /** El modelo de Baja aunque la calidad sea otra, para compararlos. */
@@ -83,31 +102,6 @@ export interface JuegoConManos {
   readonly ctx: ContextoJuego;
   readonly calidad: { readonly nivel: string };
   readonly interaccion: { readonly enfocado: object | null };
-}
-
-/** Hacia un valor, sin pasarse, igual a 30 que a 144 cuadros. */
-const hacia = (a: number, b: number, prisa: number, dt: number): number => a + (b - a) * (1 - Math.exp(-prisa * dt));
-const suave = (t: number): number => {
-  const x = MathUtils.clamp(t, 0, 1);
-  return x * x * (3 - 2 * x);
-};
-
-/** Un resorte: llega con peso, se pasa un poco y se asienta. En pasos cortos, para que no dependa de los cuadros. */
-class Resorte {
-  x = 0;
-  private v = 0;
-  constructor(private readonly fuerza: number, private readonly freno: number) {}
-  a(meta: number, dt: number): number {
-    const n = Math.ceil(dt * 240);
-    for (let i = 0; i < n; i++) {
-      this.v += ((meta - this.x) * this.fuerza - this.v * this.freno) * (dt / n);
-      this.x += (this.v * dt) / n;
-    }
-    return this.x;
-  }
-  quieto(): void {
-    this.x = this.v = 0;
-  }
 }
 
 export class Manos {
@@ -141,6 +135,8 @@ export class Manos {
   private boton = 0;
   private encendida = false;
   private midio = -99;
+  private apartamento = '';
+  private oyeHasta = -99;
   private media = false;
   private oprime = -99;
 
@@ -176,8 +172,18 @@ export class Manos {
   private readonly donde = new Vector3();
   private readonly arrastre = new Vector3();
 
-  private nivel: Nivel | null = null;
-  private altos: CajaColision[] = [];
+  /** Lo que llevo (mundo/sueltos/), lo que acabo de recoger y lo que leo: cuánto de cada cosa hay en la mano (0 a 1). */
+  private carga = 0;
+  private coge = COGE.botella;
+  private trae = false;
+  private lee = 0;
+  private leia = false;
+  private readonly prenda = new Group();
+  private readonly lectura = new Lectura();
+  /** El reloj de verdad: leyendo, el del juego está quieto. */
+  private real = 0;
+
+  private readonly estorbos = new Estorbos();
   private readonly q = new Quaternion();
   private readonly v = new Vector3();
   private readonly e = new Euler();
@@ -185,53 +191,32 @@ export class Manos {
 
   constructor(private readonly juego: JuegoConManos, opciones?: Partial<Opciones>) {
     this.opciones = { ver: false, grabadora: false, liviano: false, ...(opciones ?? leerJSON<Opciones>(CLAVE)) };
-    if (this.opciones.ver) this.poner();
+    juego.ctx.ajustes.suscribir(() => this.refrescar());
+    this.refrescar();
   }
 
-  /** La sección de F8. */
-  seccion(boton: (texto: string, alPulsar: () => void) => HTMLButtonElement, cerrar: () => void): HTMLElement[] {
-    const titulo = document.createElement('h3');
-    titulo.textContent = 'Manos en primera persona (en desarrollo)';
-    const lista = document.createElement('div');
-    lista.className = 'creador__lista';
-    const casilla = (texto: string, cual: keyof Opciones): HTMLLabelElement => {
-      const l = document.createElement('label');
-      const c = document.createElement('input');
-      c.type = 'checkbox';
-      c.checked = this.opciones[cual];
-      c.dataset.manos = cual;
-      c.addEventListener('change', () => this.fijar(cual, c.checked));
-      l.append(c, document.createTextNode(texto));
-      return l;
-    };
-    const muestra = (cual: string, texto: string, pasos: ReadonlyArray<readonly [number, () => void]>): HTMLButtonElement => {
-      const b = boton(texto, () => {
-        this.fijar('ver', true);
-        cerrar();
-        this.sinMuestras();
-        this.muestras = pasos.map(([s, hacer]) => this.juego.ctx.programador.despues(s, hacer));
-      });
-      b.dataset.manos = cual;
-      return b;
-    };
-    lista.append(
-      casilla('Mostrar las manos', 'ver'),
-      casilla('La grabadora siempre a la vista', 'grabadora'),
-      casilla('Usar el modelo liviano (el de Baja) en cualquier calidad', 'liviano'),
-      muestra('golpe', 'Ver el golpe con los nudillos (tres toques)', [0.9, 1.25, 1.6].map((s) => [s, () => this.golpear(true)] as const)),
-      muestra('gestos', 'Ver empujar, tirar, tomar, forcejear y la llave', (['empuja', 'tira', 'toma', 'forcejea', 'abre'] as const).map((g, i) => [0.9 + i * 1.3, () => this.alcanzar(g, null)] as const)),
-    );
-    const nota = document.createElement('p');
-    nota.className = 'creador__vivas';
-    nota.textContent = 'La linterna: F. La grabadora sube sola al medir. Los nudillos: E frente a una pared o una puerta cerrada. La mano abierta: puertas, cajones, objetos y llaves, como siempre. Solo se ven: ni la luz, ni los sonidos, ni lo que ella oye cambian.';
-    return [titulo, lista, nota];
+  /** Las pongo o las quito, según lo que diga el jugador en Ajustes (o el panel del creador). */
+  refrescar(): void {
+    if (this.opciones.ver || (novedadesActivas() && this.juego.ctx.ajustes.valores.manos !== false)) this.poner();
+    else this.quitar();
   }
 
-  private fijar(cual: keyof Opciones, si: boolean): void {
+  /** Lo que muestra y cambia el panel del creador (creador/PanelManos.ts). */
+  opcion(cual: keyof Opciones): boolean {
+    return this.opciones[cual];
+  }
+
+  fijar(cual: keyof Opciones, si: boolean): void {
     this.opciones[cual] = si;
     escribirJSON(CLAVE, this.opciones);
-    if (this.opciones.ver) this.poner();
-    else this.quitar();
+    this.refrescar();
+  }
+
+  /** Unos gestos de muestra, cada uno a su hora (s). */
+  muestra(pasos: ReadonlyArray<readonly [number, 'golpe' | Gesto]>): void {
+    this.fijar('ver', true);
+    this.sinMuestras();
+    this.muestras = pasos.map(([s, que]) => this.juego.ctx.programador.despues(s, () => (que === 'golpe' ? this.golpear(true) : this.alcanzar(que, null))));
   }
 
   private sinMuestras(): void {
@@ -249,8 +234,9 @@ export class Manos {
     this.raiz.clear();
     this.manos = null;
     for (const t of this.juego.ctx.nivel.telefonos) t.oreja = 'derecha';
-    this.nivel = null;
-    this.altos = [];
+    this.estorbos.olvidar();
+    this.lectura.quitar();
+    this.leia = false;
     if (this.aviso !== null) this.juego.ctx.programador.cancelar(this.aviso);
     this.aviso = null;
     this.soltar();
@@ -265,7 +251,7 @@ export class Manos {
 
   /** Lo que tenga la izquierda, suelto y ya: morí, cargué otra partida, salí al menú o estoy en otro piso (CX-46). */
   private soltar(): void {
-    this.golpeo = this.midio = this.alcanzo = this.oprime = this.conLlave = -99;
+    this.golpeo = this.midio = this.oyeHasta = this.alcanzo = this.oprime = this.conLlave = -99;
     this.cerrojo = null;
     this.agarre = null;
     this.auricular = null;
@@ -274,6 +260,8 @@ export class Manos {
     this.llega = true;
     this.arrastre.set(0, 0, 0);
     this.media = false;
+    this.carga = this.lee = 0;
+    this.sinPrenda();
     if (!this.manos) return;
     for (const l of [this.manos.golpe, this.manos.alcanza, this.manos.grabadora]) {
       l.sube = 0;
@@ -298,6 +286,9 @@ export class Manos {
         this.raiz.userData.version = this.version;
         this.raiz.visible = true;
         this.manos = armar(modelo, this.raiz, this.luz);
+        this.prenda.name = 'prenda';
+        this.prenda.visible = false;
+        this.raiz.add(this.prenda);
         this.encendida = ctx.linterna.encendida;
         this.apagada = this.encendida ? 0 : 1;
         ctx.escena.add(this.raiz);
@@ -307,8 +298,12 @@ export class Manos {
           bus.on('ruido', (r) => this.alOir(r)),
           bus.on('bandera', ({ nombre }) => this.alMarcar(nombre)),
           bus.on('cerradura', ({ accion }) => this.alCerrojo(accion)),
+          // La grabadora que dejo en el piso, y lo que recojo, lanzo o dejo.
+          bus.on('grabadora', ({ accion }) => this.alcanzar(accion === 'senuelo-colocado' ? 'deja' : 'toma', null)),
+          bus.on('suelto', ({ accion, x, y, z }) => this.alcanzar(accion, accion === 'lanza' ? null : { x, y, z })),
           // Las piezas ya no cuelgan del modelo: están repartidas entre las cuatro manos.
-          () => soltarRecursos(this.raiz),
+          // (Lo que recogí y se ve en la mano es del nivel: eso no lo suelto yo.)
+          () => (this.sinPrenda(), soltarRecursos(this.raiz)),
         ];
         ctx.renderizador.compilar(this.raiz, ctx.camara, ctx.escena).catch(() => undefined);
       },
@@ -343,7 +338,27 @@ export class Manos {
 
   private alMarcar(nombre: string): void {
     if (nombre.startsWith('abierta:')) this.conLlave = this.juego.ctx.programador.ahora;
-    else if (nombre.startsWith('objeto:')) this.alcanzar('toma', null);
+    else if (nombre.startsWith('recogido:')) this.recoger();
+    // Un objeto que me llega sin recogerlo de ningún sitio.
+    else if (nombre.startsWith('objeto:') && this.alcanzo !== this.juego.ctx.programador.ahora) this.alcanzar('toma', null);
+  }
+
+  /** Lo que recojo desaparece de su sitio y se ve en la mano mientras la bajo: unas pilas, una llave, un casete. */
+  private recoger(): void {
+    const cosa = (this.juego.interaccion.enfocado as { objeto?: Object3D } | null)?.objeto;
+    const modelo = cosa?.children[0];
+    if (!cosa || !modelo) return this.alcanzar('toma', null);
+    const { x, y, z } = cosa.position;
+    this.alcanzar('toma', { x, y, z });
+    this.sinPrenda();
+    this.prenda.add(enMiniatura(modelo, PRENDA.cabe));
+    this.prenda.visible = true;
+  }
+
+  private sinPrenda(): void {
+    this.prenda.traverse((o) => void ((o as Mesh).material as MeshStandardMaterial | undefined)?.dispose());
+    this.prenda.clear();
+    this.prenda.visible = false;
   }
 
   private alCerrojo(accion: MapaEventos['cerradura']['accion']): void {
@@ -357,12 +372,12 @@ export class Manos {
     this.alcanzar(puerta?.esLaDeLlave?.() ? 'abre' : 'forcejea', null);
   }
 
-  private alcanzar(gesto: Gesto, donde: { x: number; z: number } | null, agarre: Agarre | null = null): void {
+  alcanzar(gesto: Gesto, donde: { x: number; y?: number; z: number } | null, agarre: Agarre | null = null): void {
     this.gesto = gesto;
     this.alcanzo = this.cogido = this.seMovio = this.juego.ctx.programador.ahora;
     this.golpeo = -99;
     this.hayPunto = donde !== null;
-    if (donde) this.punto.set(donde.x, 1.05, donde.z);
+    if (donde) this.punto.set(donde.x, donde.y ?? 1.05, donde.z);
     this.agarre = agarre;
     this.rapido = 0;
     agarre?.punto(this.estaba);
@@ -396,7 +411,7 @@ export class Manos {
   }
 
   /** Un golpe: ¿dónde cae la mano? `muestra`: el de F8, al aire si no hay nada enfrente. */
-  private golpear(muestra: boolean): void {
+  golpear(muestra: boolean): void {
     const { ctx } = this.juego;
     const s = superficieEnfrente(ctx, ALCANCE_MANO);
     const { toca } = this;
@@ -441,11 +456,21 @@ export class Manos {
     const { ahora } = ctx.programador;
     // Otra partida, u otro piso: el reloj vuelve a empezar.
     if (ahora < this.antes) {
-      this.golpeo = this.midio = this.alcanzo = this.oprime = -99;
+      this.golpeo = this.midio = this.oyeHasta = this.alcanzo = this.oprime = -99;
       this.agarre = null;
     }
-    const dt = Math.min(0.05, Math.max(0, ahora - this.antes));
+    // Leyendo, el juego está quieto y las manos no: van con el reloj de verdad.
+    const leyendo = estado === 'documento';
+    const real = performance.now() / 1000;
+    const dt = Math.min(0.05, Math.max(0, leyendo ? real - this.real : ahora - this.antes));
+    this.real = real;
     this.antes = ahora;
+    if (leyendo !== this.leia) {
+      this.leia = leyendo;
+      if (leyendo) this.lectura.poner();
+      else this.lectura.quitar();
+    }
+    this.lee = hacia(this.lee, leyendo ? 1 : 0, leyendo ? 9 : 14, dt);
     const { camara, jugador } = ctx;
     if (dt > 0) this.sentir(dt);
     this.yaw = jugador.yaw;
@@ -458,7 +483,7 @@ export class Manos {
     this.derecha(dt, manos.linterna);
     this.izquierda(dt, ahora, manos);
     // Lo que devuelve el cuarto: más, si alumbro algo cerca.
-    this.luz.rebote.value = ctx.linterna.factor * (0.1 + 0.16 * this.cerca);
+    this.luz.rebote.value = Math.max(ctx.linterna.factor * (0.1 + 0.16 * this.cerca), this.lee * LEE.luz * (0.35 + 0.65 * ctx.linterna.factor));
     raiz.position.copy(camara.position);
     raiz.quaternion.copy(camara.quaternion);
     raiz.updateMatrixWorld(true);
@@ -483,7 +508,7 @@ export class Manos {
     this.corre = hacia(this.corre, jugador.corriendo && jugador.rapidez > 1.2 ? 1 : 0, 5.5, dt);
     this.agacha = hacia(this.agacha, jugador.agachado ? 1 : 0, 6.5, dt);
     this.miedo = hacia(this.miedo, jugador.estres, 2, dt);
-    this.cerca = hacia(this.cerca, this.muroCerca(), 7, dt);
+    this.cerca = hacia(this.cerca, this.estorbos.cerca(this.juego.ctx), 7, dt);
     this.apagada = hacia(this.apagada, linterna.encendida ? 0 : 1, linterna.encendida ? 14 : 5, dt);
     if (linterna.encendida !== this.encendida) {
       this.encendida = linterna.encendida;
@@ -543,8 +568,11 @@ export class Manos {
     const aprieta = suave((1 - this.boton) * 9) * suave(this.boton * 1.6);
     p.copy(LINTERNA).add(vaiven).addScaledVector(CORRIENDO, corre).addScaledVector(AGACHADO, agacha).addScaledVector(PEGADO, cerca).addScaledVector(APAGADA, apagada);
     p.y -= bajo * 0.3 + aprieta * 0.004;
+    if (this.lee > 0.001) p.addScaledVector(LEE.linterna, this.lee);
     // Corriendo, los brazos bombean: uno va cuando el otro viene.
-    p.z += bajo * 0.1 + Math.sin(this.fase) * 0.017 * corre * this.quieto;
+    const bombea = Math.sin(this.fase) * corre * this.quieto;
+    p.z += bajo * 0.1 + bombea * 0.03;
+    p.y -= bombea * 0.01;
     this.colocar(mano, p);
     // Apunta a donde de verdad alumbra: la luz ya sigue a la mirada con retraso.
     this.v.copy(linterna.objetivo.position).sub(linterna.luz.position).applyQuaternion(this.q.copy(camara.quaternion).invert()).normalize();
@@ -566,31 +594,116 @@ export class Manos {
     const mide = grabadora.midiendo !== null;
     this.auricular = escondido || mide ? null : this.elAuricular();
     const golpea = ahora - this.golpeo < GOLPE.espera && !escondido && !this.auricular;
+    const cosa = this.juego.ctx.nivel.sueltos?.llevo ?? null;
+    if (cosa) this.coge = COGE[cosa.tipo];
     // Medir pide la mano: no sigo llevando la puerta. Y el teléfono, lo mismo.
     if (escondido || mide || this.auricular) this.agarre = null;
-    const alcanza = this.auricular !== null || !golpea && (this.seguir(ahora, dt) || this.retiene || ahora - this.alcanzo < DURA[this.gesto]) && !escondido;
-    if (mide) this.midio = ahora;
+    const alcanza = this.auricular !== null || !golpea && (this.seguir(ahora, dt) || this.retiene || ahora - this.alcanzo < (cosa && this.gesto === 'toma' ? COGIDO : DURA[this.gesto])) && !escondido;
+    if (grabadora.midiendo) {
+      this.midio = ahora;
+      this.apartamento = grabadora.midiendo.apartamento;
+    }
     if (mide !== this.media) {
       this.media = mide;
       this.oprime = ahora;
+      const cinta = !mide && grabadora.progresoMedicion >= 1 ? this.juego.ctx.piso.transcripciones[this.apartamento] : undefined;
+      this.oyeHasta = cinta ? ahora + OYE_LA_CINTA + cinta[cinta.length - 1].t : -99;
     }
-    const lleva = !golpea && !alcanza && !escondido && grabadora.enMano && (mide || ahora - this.midio < DESPUES_DE_MEDIR || this.opciones.grabadora);
-    const duena: Cual | null = golpea ? 'golpe' : alcanza ? 'alcanza' : lleva ? 'grabadora' : null;
+    if (this.corre > 0.3) this.oyeHasta = -99;
+    const lleva = !golpea && !alcanza && !escondido && grabadora.enMano && (mide || ahora - this.midio < DESPUES_DE_MEDIR || ahora < this.oyeHasta || this.opciones.grabadora);
+    // Con las dos manos libres de lo demás: la hoja que leo, o lo que recogí.
+    // Lo que acabo de coger ya viene en el puño.
+    this.trae = alcanza && this.gesto === 'toma' && cosa !== null;
+    const sostiene = this.leia || (cosa !== null && !escondido && !golpea && !alcanza && !lleva);
+    this.carga = this.trae ? 1 : hacia(this.carga, cosa && sostiene && !this.leia ? 1 : 0, cosa && sostiene ? 9 : 22, dt);
+    const duena: Cual | null = golpea ? 'golpe' : alcanza || sostiene ? 'alcanza' : lleva ? 'grabadora' : null;
     const { golpe, alcanza: abierta, grabadora: cinta } = manos;
+    // Sin «movimiento de cabeza» no: es un vaivén de adorno.
+    const bracea = !duena && !escondido && this.corre > 0.3 && this.quieto === 1 && cinta.sube < 0.06;
     // El que toca sale de abajo y ya cae: el juego responde al pulsar, y la mano no puede llegar tarde.
     golpe.sube = hacia(golpe.sube, golpea ? 1 : 0, golpea ? 52 : duena ? 26 : 5.5, dt);
-    abierta.sube = hacia(abierta.sube, alcanza ? 1 : 0, alcanza ? 46 : duena ? 26 : 6.5, dt);
+    abierta.sube = hacia(abierta.sube, alcanza || sostiene || bracea ? 1 : 0, alcanza ? 46 : sostiene ? 9 : duena ? 26 : 6.5, dt);
     // La grabadora espera a que la mano vuelva vacía.
     const libre = golpe.sube < 0.06 && abierta.sube < 0.06;
     cinta.sube = hacia(cinta.sube, lleva && libre ? 1 : 0, lleva && libre ? 6.5 : duena ? 30 : 7.5, dt);
     this.nudillos(golpe, ahora - this.golpeo, golpea);
-    this.alcanzarCuadro(abierta, ahora - this.alcanzo, alcanza, dt);
+    if (bracea) this.bracear(abierta, dt);
+    else if (sostiene && !alcanza && !golpea) this.sostener(abierta, dt);
+    else this.alcanzarCuadro(abierta, ahora - this.alcanzo, alcanza, dt);
     this.cinta(cinta, ahora, mide);
     // Nunca dos izquierdas: manda la más arriba.
     let manda = cinta;
     for (const l of [golpe, abierta]) if (l.sube > manda.sube) manda = l;
     for (const l of [cinta, golpe, abierta]) l.raiz.visible = l === manda && l.sube > 0.02;
     this.relevar(manda.raiz.visible ? manda : null, dt);
+    this.enLaPalma(abierta, cosa);
+  }
+
+  /** Llevo algo, o leo: la mano cerrada, quieta en su sitio, con el vaivén del cuerpo. */
+  private sostener(mano: Lado, dt: number): void {
+    const { p, vaiven, corre, agacha, cerca, lee } = this;
+    const abajo = 1 - mano.sube;
+    p.copy(LLEVA.sitio).add(vaiven);
+    p.x += -corre * CORRIENDO.x - agacha * AGACHADO.x * 0.5 - cerca * PEGADO.x;
+    p.y += corre * CORRIENDO.y + agacha * AGACHADO.y + cerca * PEGADO.y;
+    p.z += corre * CORRIENDO.z + agacha * AGACHADO.z + cerca * PEGADO.z - Math.sin(this.fase) * 0.017 * corre * this.quieto;
+    p.multiply(this.escala);
+    if (lee > 0.001) p.lerp(this.lectura.borde('izquierdo', this.juego.ctx.camara, this.v).add(HOJA.sitio), suave(lee));
+    // De donde venga (de tomar algo, de una puerta), va; no salta.
+    if (this.llega) this.lugar.copy(p);
+    else this.lugar.lerp(p, 1 - Math.exp(-16 * dt));
+    this.llega = false;
+    mano.raiz.position.set(this.lugar.x - abajo * 0.1, this.lugar.y - abajo * 0.32, this.lugar.z + abajo * 0.14);
+    const { giro } = LLEVA;
+    const k = suave(lee);
+    mano.raiz.rotation.set(MathUtils.lerp(giro.x, HOJA.giro.x, k) + abajo * 0.5 + this.cabeceo, MathUtils.lerp(giro.y, HOJA.giro.y, k), MathUtils.lerp(giro.z, HOJA.giro.z, k) - this.alabeo, 'YXZ');
+    this.vuelta = hacia(this.vuelta, MathUtils.lerp(LLEVA.antebrazo, HOJA.antebrazo, k), 14, dt);
+    mano.raiz.rotateOnAxis(ANTEBRAZO, this.vuelta);
+    this.puno = hacia(this.puno, MathUtils.lerp(this.coge.puno, HOJA.puno, k), 18, dt);
+    this.pinza = 0;
+    influir(mano.mano, 0, this.puno);
+    influir(mano.mano, 1, 0);
+    if (mano.llave) mano.llave.visible = false;
+  }
+
+  /** Corriendo, la mano libre sube y baja al revés que la de la linterna. */
+  private bracear(mano: Lado, dt: number): void {
+    const { p, vaiven } = this;
+    const abajo = 1 - mano.sube;
+    const s = -Math.sin(this.fase) * this.corre;
+    p.copy(BRACEA.sitio).addScaledVector(BRACEA.va, s).add(vaiven).multiply(this.escala);
+    if (this.llega) this.lugar.copy(p);
+    else this.lugar.lerp(p, 1 - Math.exp(-22 * dt));
+    this.llega = false;
+    mano.raiz.position.set(this.lugar.x - abajo * 0.08, this.lugar.y - abajo * 0.26, this.lugar.z + abajo * 0.12);
+    const { giro } = BRACEA;
+    mano.raiz.rotation.set(giro.x + s * 0.28 + abajo * 0.4 + this.cabeceo, giro.y, giro.z - this.alabeo, 'YXZ');
+    this.vuelta = hacia(this.vuelta, BRACEA.antebrazo, 14, dt);
+    mano.raiz.rotateOnAxis(ANTEBRAZO, this.vuelta);
+    this.puno = hacia(this.puno, BRACEA.puno, 14, dt);
+    this.pinza = 0;
+    influir(mano.mano, 0, this.puno);
+    influir(mano.mano, 1, 0);
+    if (mano.llave) mano.llave.visible = false;
+  }
+
+  /** Lo que va en la palma: lo que llevo (mientras lo sostengo) o lo que acabo de recoger (hasta que la mano baja). */
+  private enLaPalma(mano: Lado, cosa: Suelto | null): void {
+    const { camara } = this.juego.ctx;
+    const { p, v, q, carga } = this;
+    if (this.prenda.children.length > 0) {
+      if (!mano.raiz.visible || this.gesto !== 'toma' || cosa) this.sinPrenda();
+      this.prenda.position.copy(PRENDA.sitio).applyQuaternion(mano.raiz.quaternion).add(mano.raiz.position);
+      this.prenda.quaternion.copy(mano.raiz.quaternion);
+    }
+    if (!cosa) return;
+    // En otra cosa, guardada: no se queda flotando.
+    cosa.raiz.visible = carga > 0.03;
+    const { sitio, alto } = this.coge;
+    q.copy(mano.raiz.quaternion).multiply(BOCA);
+    p.copy(sitio).applyQuaternion(mano.raiz.quaternion).add(mano.raiz.position).add(v.set(0, cosa.clase.alto / 2 - alto, 0).applyQuaternion(q));
+    p.y -= (1 - carga) * 0.35;
+    cosa.llevar(p.applyQuaternion(camara.quaternion).add(camara.position), q.premultiply(camara.quaternion));
   }
 
   /** El auricular que no está en su horquilla. Con las manos a la vista voy a escuchar con la izquierda: la derecha lleva la linterna. */
@@ -657,8 +770,14 @@ export class Manos {
       p.y -= va * 0.02;
     } else if (gesto === 'toma') {
       agarra = suave((t - 0.04) / 0.12);
-      p.z += va * 0.1;
-      p.y -= 0.03 + va * 0.05;
+      if (this.trae) {
+        // El pulgar arriba, como lo voy a llevar.
+        agarra = this.coge.puno;
+        vuelta = LLEVA.antebrazo;
+      } else {
+        p.z += va * 0.1;
+        p.y -= 0.03 + va * 0.05;
+      }
       cabeceo = 0.02;
     } else if (gesto === 'forcejea') {
       // El pomo no cede: dos sacudidas cortas. (En la cerradura de la calle, mientras dure.)
@@ -666,6 +785,18 @@ export class Manos {
       const sacude = Math.sin(t * 27) * (this.retiene ? 0.5 : Math.max(0, 1 - t / DURA.forcejea));
       vuelta = sacude * 0.17;
       p.z += Math.abs(sacude) * 0.006;
+    } else if (gesto === 'lanza') {
+      // Ya salió de la mano: el brazo termina el movimiento y se abre.
+      const sale = suave(t / 0.09);
+      p.set(-0.19 + sale * 0.07, -0.05 + sale * 0.03 - va * 0.05, -0.36 - sale * 0.24);
+      agarra = 0.9 - suave(t / 0.05) * 0.9;
+      cabeceo = 0.75 - sale * 0.75;
+    } else if (gesto === 'deja') {
+      // Baja con ella, la suelta y vuelve vacía.
+      agarra = 0.9 - suave((t - 0.12) / 0.1) * 0.9;
+      p.y -= 0.03 + suave(t / 0.12) * 0.04;
+      cabeceo = -0.15;
+      vuelta = LLEVA.antebrazo * (1 - suave((t - 0.16) / 0.2));
     } else {
       // Entra con el pulgar arriba, y gira.
       p.z -= suave(t / 0.12) * 0.022;
@@ -736,93 +867,44 @@ export class Manos {
     this.luz.roja.value = mide ? (Math.sin(ahora * 7) > -0.3 ? 2.6 : 0.4) : 0.25;
   }
 
-  /** 0: nada enfrente; 1: la nariz contra el muro, una puerta cerrada o un mueble alto. */
-  private muroCerca(): number {
-    const { ctx } = this.juego;
-    const { nivel } = ctx;
-    if (nivel !== this.nivel) this.leerMuebles(nivel);
-    const { rejilla } = nivel;
-    const { x, z } = ctx.camara.position;
-    const { yaw } = ctx.jugador;
-    const dx = -Math.sin(yaw);
-    const dz = -Math.cos(yaw);
-    let d = ESTORBA;
-    for (let s = 0.2; s < d; s += 0.1) {
-      const gx = rejilla.aCelda(x + dx * s);
-      const gy = rejilla.aCelda(z + dz * s);
-      if (rejilla.esMuro(gx, gy) || nivel.consultaPuertaCerrada(gx, gy)) d = s;
-    }
-    for (const c of this.altos) d = Math.min(d, hastaCaja(c, x, z, dx, dz));
-    return MathUtils.clamp((ESTORBA - d) / 0.7, 0, 1);
-  }
-
-  /** Los muebles que llegan a la altura de las manos (una vez por piso: los que cambian de sitio traen su caja al día). */
-  private leerMuebles(nivel: Nivel): void {
-    this.nivel = nivel;
-    this.altos = [];
-    for (const m of nivel.muebles) {
-      if (!m.caja) continue;
-      let alto = 0;
-      m.objeto.traverse((o) => {
-        const g = (o as Mesh).geometry;
-        if (!g) return;
-        g.boundingBox ?? g.computeBoundingBox();
-        alto = Math.max(alto, this.v.set(0, g.boundingBox!.max.y, 0).applyMatrix4(o.matrixWorld).y);
-      });
-      if (alto > BAJO) this.altos.push(m.caja);
-    }
-  }
 }
 
-/** Una pieza de mueble, como la conoce la mano: a dónde va, dónde se toca y qué cuelga del nodo que se mueve. */
-interface Pieza {
-  hacia?: number;
-  readonly objeto?: { readonly parent: { readonly rotation: { readonly z: number } } | null };
-  puntoInteraccion?(v: Vector3): Vector3;
-}
-
-function cogerPieza(pieza: Pieza): Agarre | null {
-  const nodo = pieza.objeto?.parent;
-  if (!nodo || !pieza.puntoInteraccion) return null;
-  const antes = nodo.rotation.z;
-  return { punto: (v) => pieza.puntoInteraccion!(v), vuelta: () => nodo.rotation.z - antes };
-}
-
-/** La hoja de una puerta: la perilla de mi lado; o, si la empujo, la palma un poco más adentro y más arriba. */
-function cogerHoja(puerta: Puerta, ojos: Vector3, empujo: boolean): Agarre {
-  const { hoja } = puerta;
-  hoja.geometry.boundingBox ?? hoja.geometry.computeBoundingBox();
-  const { min, max } = hoja.geometry.boundingBox!;
-  hoja.updateWorldMatrix(true, false);
-  const lado = hoja.worldToLocal(ojos.clone()).z < 0 ? -1 : 1;
-  const sitio = new Vector3(max.x - (empujo ? 0.2 : 0.09), min.y + (empujo ? 1.16 : 1), lado * (empujo ? 0.03 : 0.07));
-  return {
-    punto: (v) => {
-      hoja.updateWorldMatrix(true, false);
-      return hoja.localToWorld(v.copy(sitio));
-    },
-    vuelta: () => 0,
-  };
-}
+/** Cómo sostengo la hoja: la palma detrás de su borde, con los dedos por dentro. */
+const HOJA = { sitio: new Vector3(0.07, 0, 0.02), giro: new Euler(0.9, -0.1, 0, 'YXZ'), antebrazo: 1, puno: 0.5 };
 
 const ADELANTE = new Vector3(0, 0, -1);
 const DERECHO = new Quaternion();
 /** Hacia el codo, en la mano que alcanza (ya reflejada). */
 const ANTEBRAZO = new Vector3(-0.27, -0.37, 0.89).normalize();
 
-function influir(m: Mesh, cual: number, cuanto: number): void {
-  if (m.morphTargetInfluences) m.morphTargetInfluences[cual] = cuanto;
+/** Una copia de algo, centrada y del tamaño de una mano, con un poco de la luz que devuelve el cuarto. La malla sigue siendo del nivel. */
+function enMiniatura(modelo: Object3D, cabe: number): Group {
+  const copia = modelo.clone();
+  copia.position.set(0, 0, 0);
+  copia.traverse((o) => {
+    const m = o as Mesh;
+    if (!m.isMesh) return;
+    alFrente(o, () => true);
+    const material = (m.material as MeshStandardMaterial).clone();
+    // Sin mapa: el mismo sombreador que ya estaba, sin compilar nada en este momento.
+    material.emissive?.copy(material.color).multiplyScalar(0.12).addScalar(0.012);
+    m.material = material;
+  });
+  const caja = new Box3().setFromObject(copia);
+  const largo = caja.getSize(new Vector3());
+  const grupo = new Group();
+  grupo.add(copia);
+  copia.position.sub(caja.getCenter(new Vector3()));
+  grupo.scale.setScalar(Math.min(1, cabe / Math.max(largo.x, largo.y, largo.z, 0.001)));
+  return grupo;
 }
 
-/** A qué distancia está una caja mirando hacia (dx, dz), o Infinity. */
-function hastaCaja(c: CajaColision, x: number, z: number, dx: number, dz: number): number {
-  const ax = (c.minX - x) / dx;
-  const bx = (c.maxX - x) / dx;
-  const az = (c.minZ - z) / dz;
-  const bz = (c.maxZ - z) / dz;
-  const entra = Math.max(Math.min(ax, bx), Math.min(az, bz));
-  const sale = Math.min(Math.max(ax, bx), Math.max(az, bz));
-  return sale >= Math.max(entra, 0) ? Math.max(0, entra) : Infinity;
+/** Una malla que se dibuja en la franja de las manos mientras `si` diga que sí: por delante de todo, sin meterse en nada. */
+function alFrente(o: Object3D, si: () => boolean): void {
+  if (!(o as Mesh).isMesh) return;
+  o.castShadow = false;
+  o.onBeforeRender = (r: WebGLRenderer) => void (si() && r.getContext().depthRange(0, FRANJA));
+  o.onAfterRender = (r: WebGLRenderer) => void (si() && r.getContext().depthRange(0, 1));
 }
 
 /** Engancho algo justo antes de cada dibujo, sin quitar lo que hubiera. Lo que devuelvo lo desengancha y deja lo de antes. */

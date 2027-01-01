@@ -4,6 +4,7 @@
 // justo debajo de los ruidos que él contestaba con "son las tuberías". La escalera que sigue bajando está tapiada.
 // La luz: el circuito general está muerto, como arriba, salvo el 202, que Hernando conectó por su cuenta: él no
 // quería oír, pero sí ver. En la oficina, un tubo que titila.
+import { CON_NOVEDADES } from '../../config/Novedades';
 import type { DefMapa } from '../../mundo/datos/TiposMapa';
 import { CONTESTA, CORO, HERNANDO } from '../coro';
 import { PARTES } from './examinables';
@@ -124,9 +125,9 @@ export const MAPA_PISO_2: DefMapa = {
     { tipo: 'estufa', x: 20.68, y: 1.27, modelo: 'estufa_01' },
     { tipo: 'pipeta', x: 20.29, y: 1.17, rot: 150, modelo: 'pipeta_01' },
     { tipo: 'mesa', x: 19.2, y: 2.4 },
-    { tipo: 'cama', x: 25.4, y: 1.9, rot: 90, modelo: 'cama_203_01' },
+    { tipo: 'cama', x: 25.4, y: 1.9, rot: 90, modelo: 'cama_203_01', ...(CON_NOVEDADES ? { escondite: { id: 'cama203', forma: 'cama', tapado: 0.8 } as const } : {}) },
     { tipo: 'mesita', x: 23.0, y: 1.3 },
-    { tipo: 'ropero', id: 'ropero203', x: 22.23, y: 2.62, rot: 90, modelo: 'ropero_01', partes: PARTES.ropero },
+    { tipo: 'ropero', id: 'ropero203', x: 22.23, y: 2.62, rot: 90, modelo: 'ropero_01', partes: PARTES.ropero, ...(CON_NOVEDADES ? { escondite: { id: 'dentro203', forma: 'ropero', tapado: 0.45 } as const } : {}) },
     // 202: la sala de Hernando, con el televisor de espaldas a la pared del 302.
     // (M27) En la mesa, con lo que clavaba; y los tapones.
     { tipo: 'sofa', x: 10, y: 12.4, modelo: 'sofa_02' },
@@ -180,6 +181,18 @@ export const MAPA_PISO_2: DefMapa = {
     // En la sala del 202, junto a la X, mirando hacia el rincón de la llave.
     sala202: { x: 12.4, y: 14.4, angulo: -90 },
   },
+
+  // Lo que se recoge y se lanza (M39, mundo/sueltos/): contra los muros, fuera del paso y de las puertas. En la versión publicada no está.
+  ...(CON_NOVEDADES
+    ? {
+        sueltos: [
+          { tipo: 'lata', x: 5.26, y: 5.28 }, // en el rincón de la oficina
+          { tipo: 'botella', x: 24.78, y: 10.17 }, // en el pasillo, al lado de la bolsa
+          { tipo: 'lata', x: 17.3, y: 1.2 }, // en la cocina del 203, entre la nevera y la estufa
+          { tipo: 'botella', x: 8.26, y: 15.72 }, // en el 202, con las otras que dejó
+        ] as const,
+      }
+    : {}),
 
   guaridaEntidad: { x: 14, y: 4.5 },
 

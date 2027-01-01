@@ -10,6 +10,7 @@ import { confirmar } from '../componentes/Dialogo';
 import { crearFila } from '../componentes/FilaAjuste';
 import type { PuenteTelemetria } from '../PuenteTelemetria';
 import type { PuenteDificultad } from '../PuenteDificultad';
+import { CON_NOVEDADES, novedadesActivas } from '../../config/Novedades';
 import { DIFICULTADES, NOMBRE_DIFICULTAD, TABLA_DIFICULTAD, type IdDificultad } from '../../config/Dificultad';
 import { Pantalla } from './Pantalla';
 import { IDIOMAS, NOMBRE_IDIOMA, type Idioma } from '../../i18n/Idioma';
@@ -167,6 +168,16 @@ export class PantallaAjustes extends Pantalla {
             valor: v.movimientoCabeza,
             alCambiar: (b) => a.cambiar('movimientoCabeza', b),
           }),
+          ...(CON_NOVEDADES && novedadesActivas()
+            ? [
+                crearInterruptor({
+                  etiqueta: 'Manos en primera persona',
+                  ayuda: 'Ves tus manos: la linterna, la grabadora y lo que tocas. Solo se ven: no cambian la luz, los sonidos ni lo que ella oye. En calidad Baja usan un modelo más liviano.',
+                  valor: v.manos ?? true,
+                  alCambiar: (b) => a.cambiar('manos', b),
+                }),
+              ]
+            : []),
           crearInterruptor({ etiqueta: 'Mostrar FPS', valor: v.mostrarFps, alCambiar: (b) => a.cambiar('mostrarFps', b) }),
         ];
       case 'audio':
@@ -356,6 +367,11 @@ export class PantallaAjustes extends Pantalla {
       <p>Stick izq. mover · Stick der. mirar · L3 / LT correr · B agacharse · A interactuar o golpear · Y linterna · RB contener respiración · LB escuchar · X señuelo · Start pausa</p>
       <h3>Pantalla táctil</h3>
       <p>Pulgar izquierdo: joystick (llévalo al borde y sostenlo para correr) · Arrastra a la derecha para mirar · Botones a la derecha</p>`;
+    if (CON_NOVEDADES && novedadesActivas()) {
+      const nuevo = document.createElement('p');
+      nuevo.textContent = 'Con una botella o una lata en la mano, el señuelo la lanza; agachado, la deja en el piso sin ruido. Los escondites (una mesa cubierta, una cama, un ropero abierto) se usan con interactuar.';
+      tabla.append(nuevo);
+    }
     return tabla;
   }
 }

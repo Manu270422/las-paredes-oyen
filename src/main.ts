@@ -22,7 +22,7 @@ import { conectarAppNativa } from './plataforma/AppNativa';
 import { esIdioma, fijarIdioma, idiomaDelSistema } from './i18n/Idioma';
 import { iniciarTraductorDOM } from './i18n/TraductorDOM';
 import { leerJSON } from './utilidades/Almacenamiento';
-import type { JuegoConManos } from './creador/Manos';
+import type { JuegoConManos } from './jugador/manos/Manos';
 
 // El idioma, antes que nada: la pantalla de carga ya sale en el idioma del jugador.
 const idiomaGuardado = leerJSON<{ valores?: { idioma?: unknown } }>('ajustes')?.valores?.idioma;
@@ -164,12 +164,16 @@ async function iniciarJuego(): Promise<void> {
     });
 
     await juego.arrancar();
-    // El modo creador (F8): SOLO en desarrollo. Con import.meta.env.DEV falso, Vite quita esta rama al compilar y la
-    // versión publicada no trae ni una línea de él.
-    if (import.meta.env.DEV) void import('./creador/ModoCreador').then((m) => m.instalarModoCreador(juego));
+    // Lo que viene en la próxima versión (config/Novedades.ts) y el modo creador (F8): en la versión publicada Vite quita estas ramas al
+    // compilar y no queda ni una línea de ellas. La candidata (`--mode candidata`) lleva lo nuevo, pero no el modo creador.
+    if (import.meta.env.DEV || import.meta.env.MODE === 'candidata') {
+      const manos = import('./jugador/manos/Manos').then(({ Manos }) => new Manos(juego as unknown as JuegoConManos));
+      // Los dos a la vez: uno detrás del otro, F8 tardaba más en estar listo al abrir el juego.
+      if (import.meta.env.DEV) void import('./creador/ModoCreador').then(async (m) => m.instalarModoCreador(juego, await manos));
+    }
     // Las manos en el APK de medición, solo si se pide (VITE_MANOS=1, ver herramientas/android/LEEME.md): para compararlo con el de
     // referencia. Ni la versión publicada ni el de referencia las llevan.
-    if (import.meta.env.MODE === 'medicion' && import.meta.env.VITE_MANOS === '1') void import('./creador/Manos').then((m) => new m.Manos(juego as unknown as JuegoConManos, { ver: true }));
+    if (import.meta.env.MODE === 'medicion' && import.meta.env.VITE_MANOS === '1') void import('./jugador/manos/Manos').then((m) => new m.Manos(juego as unknown as JuegoConManos, { ver: true }));
   } catch (error: unknown) {
     avance.terminar();
     console.error(error);

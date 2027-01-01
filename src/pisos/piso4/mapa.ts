@@ -15,6 +15,7 @@
 // - Cuarto de servicio (este): callejón sin salida con el tablero eléctrico.
 // - Entre el 401 y el 403 hay tres celdas de muro macizo: "el hueco",
 //   un espacio que no debería existir (reservado para la siguiente fase).
+import { CON_NOVEDADES } from '../../config/Novedades';
 import type { DefMapa } from '../../mundo/datos/TiposMapa';
 import { CONTESTA, CORO, ROSALBA } from '../coro';
 
@@ -178,8 +179,8 @@ export const MAPA_PISO_4: DefMapa = {
     { tipo: 'sillon', x: 8.6, y: 14, rot: 90, cubierto: true },
     {
       tipo: 'mesa', x: 12.5, y: 14.2, cubierto: true, id: 'mesa402',
-      // PROTOTIPO (E1): meterse debajo. Solo en desarrollo: en la versión publicada este dato no existe.
-      ...(import.meta.env.DEV ? { escondite: { id: 'escondite402', tapado: 0.55, cierra: ['medido:402'], noEntre: ['tablero_activado', 'apagon_pasillo'] as const } } : {}),
+      // Meterse debajo (mundo/Escondite.ts). Es de lo nuevo (config/Novedades.ts): en la versión publicada este dato no existe.
+      ...(CON_NOVEDADES ? { escondite: { id: 'escondite402', tapado: 0.55, cierra: ['medido:402'], noEntre: ['tablero_activado', 'apagon_pasillo'] as const } } : {}),
     },
     { tipo: 'televisor', x: 19.5, y: 12.6, cubierto: true },
     // Cuando no la miran, a veces amanece en otro sitio (mundo/FiguraInquieta.ts): contra el muro norte, en el rincón de
@@ -241,6 +242,19 @@ export const MAPA_PISO_4: DefMapa = {
     // Sin ella, reaparecer aquí era quedar encerrado (lo encontró un probador el 2026-10-17): vuelvo al tablero.
     sala402: { x: 14.5, y: 12.4, angulo: 0, requiere: 'objeto:llave_402', sino: 'servicio' },
   },
+
+  // Lo que se recoge y se lanza (M39, mundo/sueltos/): contra los muros, fuera del paso y de las puertas. En la versión publicada no está.
+  ...(CON_NOVEDADES
+    ? {
+        sueltos: [
+          { tipo: 'botella', x: 17.8, y: 10.84 }, // en el pasillo, al lado de la bolsa
+          { tipo: 'lata', x: 11.2, y: 8.8 }, // en el 401, en el piso, después del sofá
+          { tipo: 'botella', x: 20.2, y: 1.22 }, // en la cocina del 403, con las otras
+          { tipo: 'lata', x: 30.72, y: 12.7 }, // en el cuarto de servicio, junto a las pilas
+          { tipo: 'botella', x: 8.72, y: 15.76 }, // en el 402, contra el muro del fondo
+        ] as const,
+      }
+    : {}),
 
   guaridaEntidad: { x: 14, y: 4.5 },
 

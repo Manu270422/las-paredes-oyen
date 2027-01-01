@@ -314,7 +314,7 @@ export interface DefMueble {
    * tienen llave, por el nombre de su nodo; con `{}` se abren todas y ninguna dice nada.
    */
   partes?: Readonly<Record<string, DefParteMueble>>;
-  /** PROTOTIPO (E1): me puedo meter debajo de su sábana (mundo/Escondite.ts). Solo se arma en desarrollo. */
+  /** Me puedo meter (mundo/Escondite.ts). Solo se arma donde existe lo nuevo (config/Novedades.ts). */
   escondite?: DefEscondite;
 }
 
@@ -337,10 +337,26 @@ export interface DefTelefono {
   marcar: string;
 }
 
-/** Un escondite bajo una mesa cubierta. */
+/** Lo que se recoge y se lanza (M39, mundo/sueltos/). Una botella se rompe; una lata, no. */
+export type TipoSuelto = 'botella' | 'lata';
+
+export interface DefSuelto {
+  tipo: TipoSuelto;
+  x: number;
+  y: number;
+  /** Encima de un mueble: a qué altura (m). Por defecto, en el piso. */
+  altura?: number;
+}
+
+/** Dónde me meto (M39, mundo/escondites/): debajo de una mesa cubierta, debajo de una cama, dentro de un ropero. */
+export type FormaEscondite = 'mesa' | 'cama' | 'ropero';
+
+/** Un escondite. */
 export interface DefEscondite {
   id: string;
-  /** Cuánto de mi ruido sale de debajo de la tela (1 = todo). */
+  /** Por defecto, una mesa cubierta. El ropero necesita que el mueble tenga `id` y `partes`: se entra con una hoja abierta. */
+  forma?: FormaEscondite;
+  /** Cuánto de mi ruido sale (1 = todo). */
   tapado: number;
   /** Banderas que lo cierran hasta que el piso se vuelva a armar (una escena obligatoria empieza ahí). */
   cierra?: readonly string[];
@@ -499,6 +515,8 @@ export interface DefMapa {
   lamparas: readonly DefLampara[];
   muebles: readonly DefMueble[];
   interactuables: readonly DefInteractuable[];
+  /** Lo que se recoge y se lanza (M39). Solo existe donde existe lo nuevo (config/Novedades.ts). */
+  sueltos?: readonly DefSuelto[];
   puntosControl: Readonly<Record<string, PuntoAparicion>>;
   /** Lo que la historia todavía tiene cerrado (B3). Lo comprueba pruebas/recorridos/zonasCerradas.spec.ts en cada piso. */
   zonasCerradas?: readonly DefZonaCerrada[];

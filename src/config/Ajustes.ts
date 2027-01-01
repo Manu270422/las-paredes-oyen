@@ -5,6 +5,7 @@ import type { NivelCalidad } from './PerfilesCalidad';
 import { DIFICULTAD_POR_DEFECTO, esDificultad, type IdDificultad } from './Dificultad';
 import { escribirJSON } from '../utilidades/Almacenamiento';
 import { esIdioma, idiomaDelSistema, type Idioma } from '../i18n/Idioma';
+import { CON_NOVEDADES } from './Novedades';
 import { leerVersionado } from '../guardado/AlmacenVersionado';
 import type { Migracion } from '../guardado/Versionado';
 
@@ -77,6 +78,8 @@ export interface AjustesJugador {
   volumenVoces: number;
   /** Ya vio la introducción (la primera vez sale sola antes del menú). */
   introVista: boolean;
+  /** Mis manos a la vista (M39). Sin esto en lo guardado, a la vista. Solo existe donde existe lo nuevo (Novedades.ts). */
+  manos?: boolean;
 }
 
 export const AJUSTES_POR_DEFECTO: AjustesJugador = {
@@ -107,6 +110,7 @@ export const AJUSTES_POR_DEFECTO: AjustesJugador = {
   vocesNarradas: true,
   volumenVoces: 0.9,
   introVista: false,
+  ...(CON_NOVEDADES ? { manos: true } : {}),
 };
 
 type Oyente = (ajustes: Readonly<AjustesJugador>, clave: keyof AjustesJugador | null) => void;

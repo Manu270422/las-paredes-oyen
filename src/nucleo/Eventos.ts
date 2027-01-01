@@ -1,6 +1,6 @@
 // Aquí declaro TODOS los eventos que viajan por el bus y qué datos llevan.
 // Si un sistema publica algo que no está aquí, TypeScript me avisa.
-import type { AcabadoPiso } from '../mundo/datos/TiposMapa';
+import type { AcabadoPiso, TipoSuelto } from '../mundo/datos/TiposMapa';
 import type { FaseDirector, RasgoJugador } from '../director/TiposDirector';
 import type { IdDificultad } from '../config/Dificultad';
 
@@ -114,6 +114,8 @@ export interface MapaEventos {
   'grabacion-captada': { apartamento: string; huellas: number; presencia: boolean };
   /** Uso del señuelo de la grabadora. */
   grabadora: { accion: 'senuelo-colocado' | 'senuelo-recogido' };
+  /** Un objeto suelto (M39): lo recogí, lo lancé o lo dejé en el piso con cuidado. */
+  suelto: { accion: 'toma' | 'lanza' | 'deja'; tipo: TipoSuelto; x: number; y: number; z: number };
   /** La criatura imitó mis pasos (etapa 1: eco, 2: paso de más, 3: repite mi ritmo cuando paro). */
   imitacion: { etapa: 1 | 2 | 3; conCuerpo: boolean };
   /**

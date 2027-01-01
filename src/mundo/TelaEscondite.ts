@@ -1,4 +1,4 @@
-// Aquí está lo que se ve desde debajo de una mesa cubierta (PROTOTIPO, E1): el revés de la sábana colgando por los
+// Aquí está lo que se ve desde debajo de una mesa cubierta (E1): el revés de la sábana colgando por los
 // cuatro lados sin llegar al piso, una abertura por donde asomo los ojos, la tabla y las patas. Y la tela que me pasa
 // por la cara al entrar y al salir. Solo se dibuja mientras estoy ahí; la sábana de afuera (Sabanas.ts) no cambia.
 import { BoxGeometry, BufferGeometry, Color, DoubleSide, Float32BufferAttribute, Group, Mesh, type MeshStandardMaterial } from 'three';
@@ -12,6 +12,8 @@ const ruido = new Ruido2D(0x192);
 const TABLA = 0.71;
 /** La abertura: medio ancho en el piso y hasta dónde sube. */
 const ABERTURA = { medio: 0.2, alto: 0.585 } as const;
+/** Lo que tarda en quedarse quieta si la tocan (segundos). */
+const DURA_TOCADA = 1.3;
 
 /** Hacia dónde da un lado de la mesa (un eje del mundo). */
 export interface Lado {
@@ -117,6 +119,8 @@ export class TelaEscondite {
   /** Lo que me pasa por la cara: cuelga de la cámara. */
   readonly roce: Mesh;
   private readonly caidasPorLado = new Map<Lado, Mesh>();
+  /** Cuánto le queda de moverse porque la tocaron (1 a 0). */
+  private tocada = 0;
 
   constructor(
     readonly a: number,
@@ -182,8 +186,13 @@ export class TelaEscondite {
 
   /** Muestro el interior con la abertura hacia ese lado (null: nada, estoy afuera). */
   mostrar(mira: Lado | null): void {
+    this.tocada = 0;
     this.interior.visible = mira !== null;
-    for (const [lado, malla] of this.caidasPorLado) malla.visible = lado === mira;
+    for (const [lado, malla] of this.caidasPorLado) {
+      malla.visible = lado === mira;
+      malla.rotation.set(0, 0, 0);
+      malla.scale.setScalar(1);
+    }
   }
 
   /**
@@ -244,6 +253,22 @@ export class TelaEscondite {
       cruce = (lejos + vuelo(s, t, abierto, cual) - (o.x * lado.nx + o.z * lado.nz)) / avanza;
     }
     return alto < abajo;
+  }
+
+  /** Una mano la recorre por fuera: se mete un poco hacia mí y ondea hasta quedarse quieta. */
+  empujar(): void {
+    this.tocada = 1;
+  }
+
+  vivir(dt: number): void {
+    if (this.tocada <= 0) return;
+    this.tocada = Math.max(0, this.tocada - dt / DURA_TOCADA);
+    const { tocada } = this;
+    const onda = Math.sin(tocada * 17) * tocada * tocada;
+    for (const malla of this.caidasPorLado.values()) {
+      malla.rotation.set(onda * 0.03, 0, onda * 0.035);
+      malla.scale.set(1 - tocada * 0.05, 1, 1 - tocada * 0.05);
+    }
   }
 
   /** La arrancaron: queda la mesa, sin tela. */
