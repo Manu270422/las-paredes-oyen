@@ -1055,3 +1055,23 @@ El 401 pasa a ser la referencia visual y técnica para los demás pisos.
   nada y sabe de dónde salió. No se guarda.
 - **Pruebas:** `manosM39.spec.ts`, `esconditesM39.spec.ts`, `sueltosM39.spec.ts` y las de antes sobre las manos, la botella y el 402. Qué lleva cada
   compilación, en `creador.test.ts`.
+
+### Con cuerpo de verdad (M40, 2027-01-01, sin publicar)
+
+- **Nada que se lance cruza nada** (CX-53). `ObjetosSueltos.llevarHasta` recorre de mi cuerpo a la mano cada 2 cm; `Suelto.volar` integra a 240 pasos
+  por segundo y `Suelto.correr` empuja por el piso cada 2 cm (una hoja cerrada mide 7). Lo que frena incluye la hoja abierta (`contraHoja`).
+  Las esquirlas siguen la misma regla (`Vidrios.romper`).
+- **Lanzar es mantener** (`brazo`, `impulso`, `FUERZA`): un toque, 6 m/s; con el brazo atrás del todo, 9,2. Agacharme, esconderme, medir o una pausa lo
+  cancelan. `LoQueLlevo.ts` dice abajo qué hará la tecla.
+- **Lo blando** (`BLANDOS`): sofá, sillón, camas, bolsas y los muros con colchones. No rompe una botella y suena 0,16.
+- **Su ronda, entera** (CX-54). `Escondite.rodeo` busca por dónde le cabe el cuerpo: derecho o por las esquinas del mueble. `Forma.puesto.lejos` es dónde se
+  para, y `Forma.mano`, dónde apoya la mano: el modelo la estira hasta ahí (`Ronda.estirar`) y el toque suena al llegar. `refugio.abajo` (ella con las manos
+  en el piso) solo vale cuando llegó y tiene sitio.
+- **Descubierto** (CX-55). `Refugio.ceder?` corre durante el aviso de siempre: si su cuerpo tapa todas las salidas, se echa atrás hasta dejar una
+  (`Ronda.haciaAtras`). `Escondite.mejorSalida` prefiere la salida a la que ella tarda más en llegar; la mirada solo desempata. No alarga el aviso, no corta
+  la caza y nunca le paso por dentro.
+- **Ver desde adentro:** los ojos se adaptan según la forma (`ojosHechos`) y menos si hay una lámpara prendida cerca.
+- **Audio** (CX-56): `SonidosSueltos.tocar` no crea fuentes con el contexto detenido. El evento `ruido` sale siempre: ella oye aunque yo no.
+- **La versión publicada no cambia.** Se coló dos veces y se corrigió: una constante de módulo que leía `CONFIG` y un `import` de `Glifos.ts` que movía el
+  orden de los módulos. Compararla es obligatorio al final de cada intervención.
+- **Pruebas:** `sueltosM40.spec.ts`, `esconditesM40.spec.ts` y `vigilanciaM29.spec.ts`, que ahora reconoce cada sonido continuo por lo que es y dónde está.

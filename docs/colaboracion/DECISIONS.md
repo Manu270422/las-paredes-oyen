@@ -1239,4 +1239,23 @@ expresamente («Estoy de acuerdo con su dictamen y con las siguientes decisiones
 - **Restricciones:** solo desde `C:`, en `sprint-5`. «No hagas commits, push, fusiones, publicaciones ni cambios de versión sin mi autorización.» «Mantén los prototipos fuera de producción hasta que yo
   los apruebe.» «No incorpores dependencias innecesarias.» Se conservan la historia, los guardados, las dificultades y el desenlace. «No abras otra etapa general de estabilización.»
 - **Pendiente de él:** jugarlo con la [guía](../pruebas/GUIA-PROTOTIPOS.md) y decir qué entra en la 1.2.0.
-- **Estado:** hecho, sin publicar ni guardar en Git. Ver `CLAUDE-REPORT.md` R32.
+- **Estado:** hecho y guardado en `sprint-5` (`06d48ff`), sin publicar. Ver [R32](historial/2027-01-01-CLAUDE-REPORT-R32.md). Sigue en D-069.
+
+### D-069
+
+- **Fecha:** 2027-01-01 · **Referencia:** M40, perfeccionamiento jugable de la 1.2.0, sobre Codex R20 y con ChatGPT
+- **Decidido:**
+  - **No es otra etapa de estabilización ni de documentación:** debe terminar «con mejoras reales que pueda jugar, sentir y evaluar».
+  - **Las distracciones son herramientas de supervivencia.** «No quiero convertir el videojuego en un juego de acción.» El Inquilino sigue siendo una amenaza.
+  - **Primero se perfeccionan los escondites que hay.** Ninguno nuevo en los pisos 1 y 3 todavía.
+  - **CX-52 es requisito** antes de preparar el siguiente paquete de Android.
+- **Autorizado:** corregir CX-53 (lanzamientos), CX-54 (inspección), CX-55 (salida del ropero) y CX-56 (audio); limitar `creador:manos.ver` a desarrollo; estudiar CL-13 y el abuso de las latas; ajustes focalizados
+  de animación, sonido y jugabilidad.
+- **Restricciones:**
+  - Ella no atraviesa muebles ni se teletransporta; si no hay ruta, investiga desde donde sí alcanza.
+  - La salida del escondite, «sin invulnerabilidad, cancelación de persecuciones ni teletransportes»; quedarse descubierto sigue siendo la captura.
+  - Nada de penalizaciones artificiales a las latas sin evidencia de que hagan falta.
+  - Solo desde `C:`. Sin commits, push, fusiones ni publicaciones; sin tocar `main`, versiones, firma ni el AAB 1.1.0. Sin Vitest, B8, mediciones restringidas ni dependencias nuevas. D-067 sigue vigente.
+  - Pruebas focalizadas; ampliar solo si se justifica.
+- **Pendiente de él:** jugarlo con la [guía](../pruebas/GUIA-PROTOTIPOS.md) y decidir qué entra en la 1.2.0. **De Codex:** verificar lo corregido.
+- **Estado:** hecho, sin publicar ni guardar en Git. Ver `CLAUDE-REPORT.md` R33.
