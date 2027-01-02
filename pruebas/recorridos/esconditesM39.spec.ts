@@ -190,7 +190,8 @@ test.describe('Escondites (M39)', () => {
       const hojas = cual.id === 'dentro203' ? [[true, true, 1], [true, true, 1]] : [];
       r.vueltas.forEach((v, i) => {
         expect(v, `vuelta ${i + 1}`).toMatchObject({
-          adentro: { fase: 'dentro', usos: i + 1, tapado: { escondite402: 0.55, cama203: 0.8, dentro203: 0.45 }[cual.id], abajo: cual.id !== 'dentro203' },
+          // `abajo` es ella poniendo las manos en el piso: sin ella ahí, no (M40). Que lo haga al llegar lo prueba esconditesM40.
+          adentro: { fase: 'dentro', usos: i + 1, tapado: { escondite402: 0.55, cama203: 0.8, dentro203: 0.45 }[cual.id], abajo: false },
           afuera: { fase: 'fuera', refugio: false, interior: false, cubierta: false, cercania: 1, metido: false, hojas: cual.piso === 'piso2' ? (cual.id === 'dentro203' ? hojas : expect.anything()) : [] },
         });
       });

@@ -225,7 +225,8 @@ test('él va a ver qué se rompió y no me caza por eso; si le doy a él, no le 
     entidad.manifestar(yo.x + (alCuerpo ? -3 : -13), yo.z, ctx);
     entidad.cambiarEstado('investigando', ctx);
     entidad.irHacia(entidad.posicion.x, entidad.posicion.z, ctx);
-    m.mirar({ x: yo.x - 5, y: alCuerpo ? 1.3 : 1.6, z: yo.z });
+    // (Más arriba que de frente: a cuatro metros hay una bolsa de basura, y en ella no se rompe; sueltosM40.)
+    m.mirar({ x: yo.x - 5, y: alCuerpo ? 1.3 : 2.6, z: yo.z });
     paso();
     s.ruidos.length = 0;
     m.tecla('KeyG');

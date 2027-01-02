@@ -1,6 +1,7 @@
 // LO QUE SE ROMPE POR FUERA DEL JUEGO Y EL CUERPO DE ELLA (M29), en el juego real. Lo que vigilo:
 // 1) si el navegador le quita el audio, vuelve solo, con las mismas fuentes: ni un nodo de más, ni un bucle doble, ni un ruido
-//    para la criatura;
+//    para la criatura. Las sigo una por una (M40, CL-13): el juego sigue vivo mientras tanto, y un tubo que parpadea apaga y prende
+//    su zumbido. Contarlas no distingue eso de un bucle duplicado; saber cuál es cada una, sí;
 // 2) en pausa no lo despierto; si no vuelve, pongo la pausa UNA vez, lo digo, y continuar lo intenta otra vez;
 // 3) si el navegador exige un gesto, el siguiente basta;
 // 4) perder la tarjeta gráfica pone la pausa y la imagen vuelve;
@@ -46,17 +47,42 @@ test('el audio que se corta vuelve solo, con lo mismo que sonaba; en pausa no; y
       while (!listo() && performance.now() - t < ms) await espera(20);
       return Math.round(performance.now() - t);
     };
-    const activas = () => [...(audio as unknown as { activas: Set<{ bucle: boolean; terminada: boolean }> }).activas].filter((f) => f.bucle && !f.terminada).length;
+    // Cada bucle con su nombre: qué muestra es, y dónde suena.
+    type Bucle = { bucle: boolean; terminada: boolean; posicion: { x: number; y: number; z: number } | null; fuente: { buffer: AudioBuffer }; detener(f?: number): void };
+    const muestras = new Map<AudioBuffer, string>();
+    for (const [id, variantes] of (audio as unknown as { biblioteca: { buffers: Map<string, AudioBuffer[]> } }).biblioteca.buffers) for (const b of variantes) muestras.set(b, id);
+    const nombres = new Map<Bucle, string>();
+    const callados = new Set<Bucle>();
+    const mirar = () => {
+      const vivos = [...(audio as unknown as { activas: Set<Bucle> }).activas].filter((f) => f.bucle && !f.terminada);
+      for (const f of vivos) {
+        if (nombres.has(f)) continue;
+        // (El búfer se lo pregunto en vida: al terminar se desconecta.)
+        const p = f.posicion;
+        nombres.set(f, `${muestras.get(f.fuente.buffer) ?? '¿?'}${p ? `@${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}` : ''}`);
+        const detener = f.detener.bind(f);
+        f.detener = (fundido) => {
+          callados.add(f);
+          detener(fundido);
+        };
+      }
+      return vivos.filter((f) => !callados.has(f));
+    };
+    // Lo que el juego pide que suene sin parar, desde ahora.
+    const pedidos: string[] = [];
+    audio.observar((id, o) => void (o.bucle && pedidos.push(id)));
     // Un bucle y una fuente larga, para seguirlas de cerca.
     const bucle = audio.reproducir('zumbido', { bucle: true, volumen: 0.1, posicion: { x: 3, y: 1, z: 3 } })!;
     await espera(300);
+    pedidos.length = 0;
     let creados = 0;
     const crear = c.createGain.bind(c);
     c.createGain = () => (creados++, crear());
     let ruidos = 0;
     // Solo cuento lo que no hizo él (su respiración sigue).
     const deja = bus.on('ruido', (x) => void (x.origen !== 'jugador' && ruidos++));
-    const antes = { bucles: activas(), reloj: c.currentTime };
+    const sonaban = mirar();
+    const antes = { bucles: sonaban.length, reloj: c.currentTime };
     // 1. El sistema me lo quita.
     c.dispatchEvent(new Event('error'));
     await c.suspend();
@@ -64,7 +90,22 @@ test('el audio que se corta vuelve solo, con lo mismo que sonaba; en pausa no; y
     const sueltosEnSilencio = audio.reproducir('clic');
     const creadosEnSilencio = creados;
     const tardo = await hasta(() => c.state === 'running');
-    const vuelta = { tardo, estado: c.state, bucles: activas(), sigue: !bucle.terminada, reloj: c.currentTime >= antes.reloj, sueltosEnSilencio, creadosEnSilencio, ruidos, nivel: 0 };
+    const suenan = mirar();
+    const nuevos = suenan.filter((f) => !sonaban.includes(f)).map((f) => nombres.get(f)!);
+    const todos = suenan.map((f) => nombres.get(f)!);
+    const bucles = {
+      // De los que sonaban, los que se perdieron sin que nadie los apagara.
+      perdidos: sonaban.filter((f) => !suenan.includes(f) && !callados.has(f)).map((f) => nombres.get(f)!),
+      // La misma muestra dos veces en el mismo sitio.
+      dobles: todos.filter((n, i) => todos.indexOf(n) !== i),
+      // Empezaron sin que el juego los pidiera: los habría puesto la vuelta del audio.
+      sinPedir: nuevos.filter((n) => {
+        const k = pedidos.indexOf(n.split('@')[0]);
+        return k < 0 || pedidos.splice(k, 1).length === 0;
+      }),
+    };
+    const ambiente = { antes: antes.bucles, despues: suenan.length, empezaron: nuevos, apagados: sonaban.filter((f) => callados.has(f)).map((f) => nombres.get(f)!) };
+    const vuelta = { tardo, estado: c.state, bucles, sigue: !bucle.terminada && suenan.includes(bucle as unknown as Bucle), reloj: c.currentTime >= antes.reloj, sueltosEnSilencio, creadosEnSilencio, ruidos, nivel: 0 };
     await espera(300);
     vuelta.nivel = audio.salida.fin.gain.value;
     // 2. En pausa se queda en pausa.
@@ -80,17 +121,20 @@ test('el audio que se corta vuelve solo, con lo mismo que sonaba; en pausa no; y
     await hasta(() => c.state === 'running');
     // 3. No vuelve por más que lo pida.
     const volver = c.resume.bind(c);
-    let pedidos = 0;
-    c.resume = () => (pedidos++, new Promise<void>(() => undefined));
+    let intentos = 0;
+    c.resume = () => (intentos++, new Promise<void>(() => undefined));
     await c.suspend();
     const pausoALos = await hasta(() => J.estado === 'pausa', 9000);
     await espera(200);
-    const perdido = { pausoALos, estado: J.estado, aviso: document.getElementById('aviso-tecnico')?.textContent ?? null, pedidos };
+    const perdido = { pausoALos, estado: J.estado, aviso: document.getElementById('aviso-tecnico')?.textContent ?? null, intentos };
     (window as unknown as { __volver: () => void }).__volver = () => (c.resume = volver);
     deja();
-    return { antes, vuelta, enPausa, cruzada, perdido };
+    return { antes, ambiente, vuelta, enPausa, cruzada, perdido };
   });
-  expect(r.vuelta).toMatchObject({ estado: 'running', bucles: r.antes.bucles, sigue: true, reloj: true, sueltosEnSilencio: null, creadosEnSilencio: 0, ruidos: 0 });
+  // Lo que el edificio prendió o apagó por su cuenta en ese rato: queda escrito en el informe de la prueba.
+  test.info().annotations.push({ type: 'bucles', description: JSON.stringify(r.ambiente) });
+  expect(r.antes.bucles, 'algo sonaba: lo mío y el edificio').toBeGreaterThan(1);
+  expect(r.vuelta).toMatchObject({ estado: 'running', bucles: { perdidos: [], dobles: [], sinPedir: [] }, sigue: true, reloj: true, sueltosEnSilencio: null, creadosEnSilencio: 0, ruidos: 0 });
   expect(r.vuelta.tardo).toBeLessThan(1500);
   expect(r.vuelta.nivel, 'con la compuerta abierta').toBeGreaterThan(0.95);
   expect(r.enPausa).toBe('suspended');
