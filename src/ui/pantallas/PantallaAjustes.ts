@@ -369,7 +369,7 @@ export class PantallaAjustes extends Pantalla {
       <p>Pulgar izquierdo: joystick (llévalo al borde y sostenlo para correr) · Arrastra a la derecha para mirar · Botones a la derecha</p>`;
     if (CON_NOVEDADES && novedadesActivas()) {
       const nuevo = document.createElement('p');
-      nuevo.textContent = 'Con una botella o una lata en la mano, el señuelo la lanza; agachado, la deja en el piso sin ruido. Los escondites (una mesa cubierta, una cama, un ropero abierto) se usan con interactuar.';
+      nuevo.textContent = 'Con una botella o una lata en la mano, el señuelo la lanza (si lo mantienes, más lejos); agachado, la deja en el piso sin ruido. Los escondites (una mesa cubierta, una cama, un ropero abierto) se usan con interactuar.';
       tabla.append(nuevo);
     }
     return tabla;

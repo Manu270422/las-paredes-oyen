@@ -5,7 +5,10 @@ import type { FuenteSonido } from '../../audio/FuenteSonido';
 import type { OpcionesSonido } from '../../audio/TiposAudio';
 import { crearMuestras, envolvente, fundidos, normalizar, ruido } from '../../audio/sintesis/Sintetizador';
 
-/** Lo que hace falta del motor para tocar un sonido propio: lo reproduce como a los suyos. */
+/**
+ * Lo que hace falta del motor para tocar un sonido propio: lo reproduce como a los suyos. Pero `sonar` viene DESPUÉS de las reglas de
+ * `reproducir`, así que las repito aquí (CX-56, ver `tocar`).
+ */
 type Motor = { contexto: BaseAudioContext; sonar(b: AudioBuffer, o: OpcionesSonido): FuenteSonido };
 interface Punto {
   readonly x: number;
@@ -110,9 +113,17 @@ export class SonidosSueltos {
     this.sonar(lista[Math.floor(Math.random() * lista.length)], p, volumen, tono, retraso);
   }
 
+  /**
+   * Con el reloj del audio detenido (sin gesto todavía, la aplicación en segundo plano, el sistema me lo quitó), lo que pida ahora sonaría
+   * al volver, tarde y todo junto: lo descarto, como el motor. Lo que oye ella es otra cosa (el evento `ruido`) y ese no se pierde.
+   */
+  private tocar(b: AudioBuffer, o: OpcionesSonido): FuenteSonido | null {
+    return this.motor.contexto.state === 'running' ? this.motor.sonar(b, o) : null;
+  }
+
   rotura(p: Punto): void {
     this.preparar(true);
-    this.motor.sonar(this.rompe, { posicion: { x: p.x, y: p.y + 0.05, z: p.z }, volumen: 1, variacion: 0.04, reverb: 0.55, distanciaReferencia: 2.4 });
+    this.tocar(this.rompe, { posicion: { x: p.x, y: p.y + 0.05, z: p.z }, volumen: 1, variacion: 0.04, reverb: 0.55, distanciaReferencia: 2.4 });
   }
 
   crujido(p: Punto, volumen: number): void {
@@ -120,12 +131,12 @@ export class SonidosSueltos {
     this.sonar(this.cruje, p, volumen, 1, 0);
   }
 
-  rueda(p: Punto, volumen: number, tono: number): FuenteSonido {
+  rueda(p: Punto, volumen: number, tono: number): FuenteSonido | null {
     this.preparar(true);
-    return this.motor.sonar(this.roce, { posicion: { x: p.x, y: p.y + 0.05, z: p.z }, volumen, tono, reverb: 0.3, distanciaReferencia: 1.2 });
+    return this.tocar(this.roce, { posicion: { x: p.x, y: p.y + 0.05, z: p.z }, volumen, tono, reverb: 0.3, distanciaReferencia: 1.2 });
   }
 
   private sonar(b: AudioBuffer, p: Punto, volumen: number, tono: number, retraso: number): void {
-    this.motor.sonar(b, { posicion: { x: p.x, y: p.y + 0.05, z: p.z }, volumen, tono, variacion: 0.03, reverb: 0.35, retraso, distanciaReferencia: 1.2 });
+    this.tocar(b, { posicion: { x: p.x, y: p.y + 0.05, z: p.z }, volumen, tono, variacion: 0.03, reverb: 0.35, retraso, distanciaReferencia: 1.2 });
   }
 }

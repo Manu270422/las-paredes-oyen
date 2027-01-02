@@ -9,7 +9,7 @@
 // Y lo que le agrega (M39): si se detiene a escuchar cerca, se acerca y tantea (escondites/Ronda.ts); si me descubre, tengo el tiempo justo
 // de salir por el otro lado; y si me escondo siempre en el mismo sitio, algún día va a mirar ahí.
 // No se guarda nada de esto: cargar, morir o cambiar de piso me dejan afuera (Jugador.teletransportar me suelta).
-import { Group, type Vector3 } from 'three';
+import { Group, Vector3 } from 'three';
 import type { EstadoEntrada } from '../entrada/AccionesEntrada';
 import type { Entidad } from '../ia/Entidad';
 import { crearZonaToque, vincular, type Interactuable } from '../interaccion/Interactuable';
@@ -26,7 +26,7 @@ import type { Forma, Ojos } from './escondites/Forma';
 import { FormaCama } from './escondites/FormaCama';
 import { FormaMesa } from './escondites/FormaMesa';
 import { FormaRopero } from './escondites/FormaRopero';
-import { Ronda, type Punto, type Sitio } from './escondites/Ronda';
+import { largo, Ronda, type Punto, type Sitio } from './escondites/Ronda';
 import type { Mueble } from './Muebles';
 import type { Lado } from './TelaEscondite';
 
@@ -38,16 +38,29 @@ const ALCANCE = 1.15;
 const DESCANSO = 4;
 /** Espacio de más entre mi cuerpo y el mueble al salir. */
 const HOLGURA = 0.07;
-/** Si ella tapa una salida (metros), prefiero otra; si las tapa todas, espero esto (segundos) y salgo igual. */
+/**
+ * A menos de esto de ella (metros) no salgo; si no queda otra, apretándome a su lado. Más cerca ya no cabemos los dos: nunca le paso por
+ * dentro (CX-55). Si las tapa todas, sigo intentando, y esto (segundos) es lo que tardo en conformarme con apretarme.
+ */
 const SALIDA_OCUPADA = 0.75;
+const APRETADO = 0.55;
 const ESPERA_OCUPADA = 2;
+/** Cada cuánto miro el camino de ella cuando se acerca a un mueble (metros). Su cuerpo ocupa lo que el mío: CONFIG.radioJugador. */
+const SU_PASO = 0.05;
+/** Por dónde salgo de cada lado: por el medio, o corrido (parte de la mitad del largo). */
+const SALGO_POR = [0, -0.55, 0.55] as const;
 /** Cada cuánto (segundos) digo por escrito que camina cerca, y desde dónde (metros). */
 const CADA_PASOS = 2.4;
 const PASOS_CERCA = 6;
-/** A oscuras, mis ojos se acostumbran: cuánto más claro acabo viendo. Con la linterna prendida, nada. */
-const OJOS_HECHOS = 2.1;
-/** Cuánto pesa, al huir, salir lejos de ella. */
-const LEJOS_DE_ELLA = 0.45;
+/** Con una lámpara encendida a menos de esto (m) en mi cuarto, los ojos solo se hacen hasta aquí. */
+const DESLUMBRA = 7;
+const CON_LAMPARA = 2.1;
+/**
+ * Al huir salgo por donde a ella le toque andar más, rodeando el mueble, hasta estos metros; hacia dónde miro solo desempata. Adentro no
+ * puedo mirar sino hacia el lado por el que entré: si mandara la mirada, debajo de la cama la otra salida no existiría (M40).
+ */
+const LEJOS_DE_ELLA = 5;
+const DESEMPATA = 0.3;
 /** Ella aprende: desde cuántas veces en el mismo sitio, cuánto crece por cada una la probabilidad de que vaya a mirar, y hasta dónde va (m). */
 const APRENDE = { desde: 2, cada: 0.18, tope: 0.55, radio: 12 } as const;
 
@@ -156,7 +169,7 @@ export class Escondite implements Interactuable, Refugio, Sitio {
     if (ctx.programador.ahora < this.descansoHasta || ctx.grabadora.midiendo || ctx.jugador.pie !== 'piso') return false;
     const [desde, hasta] = this.def.noEntre ?? [];
     if (desde && hasta && ctx.progreso.tiene(desde) && !ctx.progreso.tiene(hasta)) return false;
-    return this.distanciaAlBorde(j) < ALCANCE && this.forma.lista(ctx) && this.entradaPara(j, ctx) !== null;
+    return this.alBorde(j) < ALCANCE && this.forma.lista(ctx) && this.entradaPara(j, ctx) !== null;
   }
 
   puntoInteraccion(destino: Vector3): Vector3 {
@@ -190,9 +203,9 @@ export class Escondite implements Interactuable, Refugio, Sitio {
   }
 
   // --- Lo que ve el jugador (Refugio) ---
-  /** Mientras camina hacia mí viene de pie; al llegar, pone las manos en el piso. En un ropero, nunca: estoy de pie. */
+  /** Viene de pie; al llegar, si tiene sitio para inclinarse, pone las manos en el piso. En un ropero, nunca: estoy de pie. */
   get abajo(): boolean {
-    return this.forma.aRas && !this.ronda.anda;
+    return this.forma.aRas && this.ronda.seAgacha;
   }
 
   get tapado(): number {
@@ -210,6 +223,10 @@ export class Escondite implements Interactuable, Refugio, Sitio {
   rondar(entidad: Entidad, ctx: ContextoJuego, resta: number, dt: number): void {
     if (this.fase === 'dentro' && novedadesActivas()) this.ronda.seguir(entidad, ctx, this.lado, resta, dt);
     else this.ronda.olvidar();
+  }
+
+  ceder(entidad: Entidad, ctx: ContextoJuego, dt: number): void {
+    if (this.fase === 'dentro' && novedadesActivas()) this.ronda.echarseAtras(entidad, ctx, dt);
   }
 
   dejaVer(ojos: Ojos, x: number, y: number, z: number): boolean {
@@ -325,16 +342,25 @@ export class Escondite implements Interactuable, Refugio, Sitio {
     j.posicion.set(this.centro.x, 0, this.centro.z);
     this.avisarPasos(dt, ctx);
     this.notar(ctx);
+    this.ronda.atender();
+    // A oscuras, mis ojos se acostumbran. Con mi linterna prendida, no; con una lámpara en el cuarto, menos.
     const r = ctx.renderizador;
-    r.adaptacion = amortiguar(r.adaptacion, ctx.linterna.iluminando ? 1 : OJOS_HECHOS, ctx.linterna.iluminando ? 6 : 0.7, dt);
+    const { iluminando } = ctx.linterna;
+    r.adaptacion = amortiguar(r.adaptacion, iluminando ? 1 : this.hayLampara(ctx) ? Math.min(CON_LAMPARA, this.forma.ojosHechos) : this.forma.ojosHechos, iluminando ? 6 : 0.7, dt);
     if (this.esperando >= 0) {
       this.esperando -= dt;
-      this.intentarSalir(ctx, this.esperando < 0);
+      this.intentarSalir(ctx, this.esperando < 0 || this.descubierto);
     }
     // El vaivén de estar agazapado: con el aire contenido, ni eso.
     const vaiven = ctx.ajustes.valores.movimientoCabeza && !j.respiracion.aguantando ? Math.sin(this.tiempo * (1.4 + j.estres * 2.4)) * 0.006 : 0;
     const v = this.ojos(j, 1);
     return { ...v, y: m.ojos + vaiven, giro: 0 };
+  }
+
+  private hayLampara(ctx: ContextoJuego): boolean {
+    const { x, z } = this.centro;
+    const aqui = ctx.nivel.habitacionEn(x, z);
+    return ctx.nivel.lamparas.some((l) => l.brillo > 0.25 && Math.hypot(l.posicion.x - x, l.posicion.z - z) < DESLUMBRA && ctx.nivel.habitacionEn(l.posicion.x, l.posicion.z) === aqui);
   }
 
   /** Mis ojos, junto a la abertura; asomo un poco hacia donde miro. */
@@ -386,17 +412,19 @@ export class Escondite implements Interactuable, Refugio, Sitio {
   // --- Salir ---
   private pedirSalir(ctx: ContextoJuego): void {
     if (this.esperando >= 0) return;
-    if (this.intentarSalir(ctx, false)) return;
+    if (this.intentarSalir(ctx, this.descubierto)) return;
     this.esperando = ESPERA_OCUPADA;
+    // Ya sabe que estoy aquí: se está echando atrás para lanzarse, y salgo apenas deje sitio. No hay nada que explicar.
+    if (this.descubierto) return;
     ctx.bus.emit('subtitulo', { texto: '[Hay algo justo afuera. No puedes salir todavía]', duracion: 2, tipo: 'efecto' });
   }
 
-  /** Busco por dónde y empiezo a salir. `igual`: aunque ella tape la salida (nunca quedo encerrado por eso). */
+  /** Busco por dónde y empiezo a salir. `igual`: aunque tenga que apretarme a su lado. */
   private intentarSalir(ctx: ContextoJuego, igual: boolean): boolean {
     const j = ctx.jugador;
     const salida = this.mejorSalida(j.yaw, ctx, igual);
     if (!salida) {
-      // Todo tapado por muebles: no atravieso nada. Sigo intentando mientras el piso no cambie.
+      // Todo tapado, por muebles o por ella: no atravieso nada. Sigo intentando; ella se mueve.
       if (igual) this.esperando = ESPERA_OCUPADA;
       return false;
     }
@@ -452,9 +480,21 @@ export class Escondite implements Interactuable, Refugio, Sitio {
   }
 
   // --- Geometría ---
-  private distanciaAlBorde(p: Punto): number {
+  alBorde(p: Punto): number {
     const { minX, maxX, minZ, maxZ } = this.caja;
     return Math.hypot(Math.max(minX - p.x, 0, p.x - maxX), Math.max(minZ - p.z, 0, p.z - maxZ));
+  }
+
+  apoyo(p: Punto): { punto: Vector3; frente: Vector3 } {
+    const { minX, maxX, minZ, maxZ } = this.caja;
+    const { alto, sale, alMedio } = this.forma.mano;
+    // La cara que tiene delante, aunque no sea una de las que se abren.
+    const [dx, dz] = [Math.max(minX - p.x, p.x - maxX), Math.max(minZ - p.z, p.z - maxZ)];
+    const lado = dx > dz ? { nx: Math.sign(p.x - this.centro.x), nz: 0 } : { nx: 0, nz: Math.sign(p.z - this.centro.z) };
+    const medio = this.medio(lado) - 0.06;
+    const s = limitar(lado.nx ? p.z - this.centro.z : p.x - this.centro.x, -medio, medio) * (1 - alMedio);
+    const q = this.frente(lado, s, sale);
+    return { punto: new Vector3(q.x, alto, q.z), frente: new Vector3(lado.nx, 0, lado.nz) };
   }
 
   /** El nivel entrega copias de las cajas: lo reconozco por dónde está. */
@@ -515,26 +555,85 @@ export class Escondite implements Interactuable, Refugio, Sitio {
     return true;
   }
 
-  /** La salida libre más parecida a donde miro. Si ella ya sabe que estoy aquí, también cuenta que quede lejos de ella. */
+  /** A cuánto está lo más cercano que estorba (metros), contando este mueble; adentro, negativo. */
+  private espacio(p: Punto, ctx: ContextoJuego): number {
+    let menor = Infinity;
+    for (const c of ctx.nivel.cajasCercanas(p.x, p.z)) {
+      const dentro = Math.min(p.x - c.minX, c.maxX - p.x, p.z - c.minZ, c.maxZ - p.z);
+      menor = Math.min(menor, dentro > 0 ? -dentro : Math.hypot(Math.max(c.minX - p.x, 0, p.x - c.maxX), Math.max(c.minZ - p.z, 0, p.z - c.maxZ)));
+    }
+    return menor;
+  }
+
+  /** ¿Ella pasa derecho de un punto a otro? Si ya estaba más apretada de lo que cabe, puede ir saliendo; no meterse más. */
+  private pasaElla(a: Punto, b: Punto, ctx: ContextoJuego): boolean {
+    const n = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / SU_PASO));
+    let antes = this.espacio(a, ctx);
+    for (let k = 1; k <= n; k++) {
+      const d = this.espacio({ x: interpolar(a.x, b.x, k / n), z: interpolar(a.z, b.z, k / n) }, ctx);
+      if (d < CONFIG.radioJugador - 0.005 && d < antes - 0.0005) return false;
+      antes = d;
+    }
+    return true;
+  }
+
+  rodeo(a: Punto, b: Punto, ctx: ContextoJuego): Punto[] | null {
+    if (this.espacio(b, ctx) < CONFIG.radioJugador - 0.005) return null;
+    if (this.pasaElla(a, b, ctx)) return [b];
+    // Por las esquinas de este mueble, con su cuerpo de margen: la vuelta más corta que esté libre.
+    const { minX, maxX, minZ, maxZ } = this.caja;
+    const m = CONFIG.radioJugador + 0.03;
+    const esquinas: Punto[] = [{ x: minX - m, z: minZ - m }, { x: maxX + m, z: minZ - m }, { x: maxX + m, z: maxZ + m }, { x: minX - m, z: maxZ + m }];
+    const libres = esquinas.map((q) => this.espacio(q, ctx) >= CONFIG.radioJugador - 0.005);
+    let mejor: Punto[] | null = null;
+    let menos = Infinity;
+    for (let i = 0; i < 4; i++) {
+      for (const giro of [1, 3]) {
+        const camino: Punto[] = [];
+        let [desde, mide]: [Punto, number] = [a, 0];
+        for (let k = 0; k < 3; k++) {
+          const c = (i + k * giro) % 4;
+          const q = esquinas[c];
+          if (!libres[c] || !this.pasaElla(desde, q, ctx)) break;
+          mide += Math.hypot(q.x - desde.x, q.z - desde.z);
+          camino.push(q);
+          desde = q;
+          const todo = mide + Math.hypot(b.x - q.x, b.z - q.z);
+          if (todo >= menos || !this.pasaElla(q, b, ctx)) continue;
+          menos = todo;
+          mejor = [...camino, b];
+        }
+      }
+    }
+    return mejor;
+  }
+
+  salidas(ctx: ContextoJuego): Salida[] {
+    return this.forma.lados.flatMap((lado) => SALGO_POR.map((f) => ({ ...this.junto(lado, f * this.medio(lado)), lado }))).filter((p) => this.libre(p, ctx, true) && this.despejado(this.centro, p, ctx));
+  }
+
+  deja(ella: Punto, salidas: readonly Punto[]): boolean {
+    return salidas.some((p) => Math.hypot(ella.x - p.x, ella.z - p.z) >= SALIDA_OCUPADA);
+  }
+
+  /** La salida libre más parecida a donde miro. Si ella ya sabe que estoy aquí, la que le quede más lejos. */
   private mejorSalida(yaw: number, ctx: ContextoJuego, igual: boolean): Salida | null {
     const e = ctx.entidad;
     let mejor: Salida | null = null;
     let nota = -Infinity;
-    for (const lado of this.forma.lados) {
-      for (const f of [0, -0.55, 0.55]) {
-        const p = this.junto(lado, f * this.medio(lado));
-        if (!this.libre(p, ctx, true) || !this.despejado(this.centro, p, ctx)) continue;
-        const deElla = e.fisica ? Math.hypot(e.posicion.x - p.x, e.posicion.z - p.z) : Infinity;
-        if (!igual && deElla < SALIDA_OCUPADA) continue;
-        const dx = p.x - this.centro.x;
-        const dz = p.z - this.centro.z;
-        let n = (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz);
-        if (this.descubierto) n += Math.min(deElla, 3) * LEJOS_DE_ELLA;
-        if (n > nota) {
-          nota = n;
-          mejor = { ...p, lado };
-        }
+    for (const p of this.salidas(ctx)) {
+      const deElla = e.fisica ? Math.hypot(e.posicion.x - p.x, e.posicion.z - p.z) : Infinity;
+      if (deElla < (igual ? APRETADO : SALIDA_OCUPADA)) continue;
+      const dx = p.x - this.centro.x;
+      const dz = p.z - this.centro.z;
+      let n = (-Math.sin(yaw) * dx - Math.cos(yaw) * dz) / Math.hypot(dx, dz);
+      if (this.descubierto && e.fisica) {
+        const vuelta = this.rodeo(e.posicion, p, ctx);
+        n = n * DESEMPATA + (vuelta ? Math.min(largo(e.posicion, vuelta), LEJOS_DE_ELLA) : LEJOS_DE_ELLA);
       }
+      if (n <= nota) continue;
+      nota = n;
+      mejor = p;
     }
     return mejor;
   }

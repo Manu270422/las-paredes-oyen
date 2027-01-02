@@ -29,7 +29,9 @@ export class FormaMesa implements Forma {
   readonly aRas = true;
   readonly lados = LADOS;
   readonly zona = { alto: 0.95, hondo: 1 };
-  readonly puesto = { lejos: 0.5, costado: 0 };
+  readonly puesto = { lejos: 0.8, costado: 0 };
+  readonly mano = { alto: 0.42, sale: 0.01, alMedio: 0.5 };
+  readonly ojosHechos = 2.1;
   readonly toque = { id: 'tela', volumen: 0.75, tono: 0.72 } as const;
   readonly tela: TelaEscondite;
   private readonly sabana: Object3D;

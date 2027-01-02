@@ -3,13 +3,15 @@
 //
 // - Se ve y se puede rodear: no cierra el paso y no me frena.
 // - Despacio (agachado, o escuchando) no se cae: tambalea, suena casi nada y lo aparto. De pie, se cae y rueda.
-// - En el aire choca con muros, puertas cerradas, muebles y techo: nunca los atraviesa. La botella se rompe; la lata rebota.
-import { Color, Float32BufferAttribute, Group, LatheGeometry, MathUtils, Mesh, MeshStandardMaterial, Vector2, Vector3, type Quaternion } from 'three';
+// - En el aire choca con muros, puertas (también la hoja abierta), muebles y techo. La botella se rompe; la lata rebota; en algo blando,
+//   ni lo uno ni lo otro.
+// - Nada lo pasa al otro lado de nada (CX-53): ni lanzarlo pegado a una puerta, ni patearlo contra ella. Lo muevo a pasos cortos.
+import { Color, Float32BufferAttribute, Group, LatheGeometry, MathUtils, Mesh, MeshStandardMaterial, Quaternion, Vector2, Vector3 } from 'three';
 import type { FuenteSonido } from '../../audio/FuenteSonido';
 import { CONFIG } from '../../config/ConfiguracionJuego';
 import { crearZonaToque, vincular, type Interactuable } from '../../interaccion/Interactuable';
 import type { ContextoJuego } from '../../nucleo/ContextoJuego';
-import { resolverCirculo } from '../Colisiones';
+import { puntoDentro, resolverCirculo } from '../Colisiones';
 import type { TipoSuelto } from '../datos/TiposMapa';
 import type { SonidosSueltos, Toque } from './SonidosSueltos';
 
@@ -69,8 +71,17 @@ const CURVA = 0.85;
 const GRAVEDAD = 9.8;
 const PASO = 1 / 240;
 const REBOTE = 0.34;
-/** Más despacio que esto (m/s) ya no rebota: se queda. */
+/** Un sofá, una cama o un muro con colchones se tragan el golpe: lo que conserva ahí. */
+const REBOTE_BLANDO = 0.08;
+/** De a cuánto lo corro por el piso (m). Una hoja cerrada mide 7 cm: de un solo empujón largo quedaría del otro lado. */
+const TRAMO = 0.02;
+/** Lo que tarda en acomodarse tumbado cuando deja de rebotar (s). */
+const ASIENTA = 0.14;
+/** Más despacio que esto (m/s) ya no rebota: se queda. Y contra algo de lado, ni se nota. */
 const SE_QUEDA = 1.1;
+const ROZA = 0.35;
+/** En el aire va dando vueltas: ocupa algo más que de pie (m). */
+export const HOLGURA = 0.02;
 /** El cuerpo de ella, para lo que llega por el aire (m). */
 const CUERPO = { radio: 0.3, alto: 2.1 };
 
@@ -83,6 +94,13 @@ export interface Paso {
 }
 /** Contra qué dio en el aire. */
 export type Choque = 'algo' | 'piso' | 'ella';
+/** Con qué tropieza: hacia dónde lo devuelve, y dónde queda si lo saco de ahí. */
+export interface Tope {
+  readonly nx: number;
+  readonly nz: number;
+  readonly x: number;
+  readonly z: number;
+}
 
 /** La malla, una por clase y por piso. */
 export function modeloSuelto(tipo: TipoSuelto): { geometria: LatheGeometry; material: MeshStandardMaterial } {
@@ -109,9 +127,11 @@ export interface Dueno {
   readonly tengoLaMano: boolean;
   tomar(s: Suelto, ctx: ContextoJuego): void;
   /** Lo que frena a algo en el aire a esa altura. */
-  choca(x: number, y: number, z: number, radio: number, ctx: ContextoJuego): { nx: number; nz: number } | null;
+  choca(x: number, y: number, z: number, radio: number, ctx: ContextoJuego): Tope | null;
   /** Sobre qué cae ahí algo que viene de esa altura (m): el piso, o la tapa de un mueble. */
   suelo(x: number, y: number, z: number, ctx: ContextoJuego): number;
+  /** ¿Lo último con lo que dio es blando? */
+  readonly enBlando: boolean;
 }
 
 export class Suelto implements Interactuable {
@@ -136,8 +156,15 @@ export class Suelto implements Interactuable {
   /** En el aire: cómo va y cuántas veces ha rebotado. */
   private readonly va = new Vector3();
   rebotes = 0;
-  /** Lo acaban de apartar: falta ver que no haya quedado dentro de un muro. */
+  /** Lo acaban de apartar: falta ver por dónde pudo irse. */
   private apartado = false;
+  /** El último sitio donde de verdad cupo: de ahí sale cualquier empujón. */
+  private readonly cupo = new Vector2();
+  /** Acaba de empezar a caerse: falta ver hacia dónde tiene sitio. */
+  private sinRumbo = false;
+  /** Cómo venía girando en el aire, y lo que le falta para quedar tumbado del todo (1 a 0). */
+  private readonly venia = new Quaternion();
+  private asienta = 0;
   private suena: FuenteSonido | null = null;
   /** De qué lado se va a rodar al caer: lo decide el sitio donde está, para que no dependa del cuadro en que lo toco. */
   private costado = 1;
@@ -190,8 +217,9 @@ export class Suelto implements Interactuable {
   parar(x: number, y: number, z: number): void {
     this.callar();
     this.fase = 'parado';
-    this.inclina = this.gira = this.tiembla = this.v = this.vuelta = this.silencio = this.rebotes = 0;
-    this.apartado = false;
+    this.inclina = this.gira = this.tiembla = this.v = this.vuelta = this.silencio = this.rebotes = this.asienta = 0;
+    this.apartado = this.sinRumbo = false;
+    this.cupo.set(x, z);
     this.costado = Math.sin(x * 12.99 + z * 78.23) >= 0 ? 1 : -1;
     this.raiz.visible = true;
     this.raiz.position.set(x, y, z);
@@ -199,7 +227,7 @@ export class Suelto implements Interactuable {
   }
 
   get quieto(): boolean {
-    return this.fase !== 'cayendo' && this.fase !== 'aire' && this.tiembla <= 0 && this.v <= 0;
+    return this.fase !== 'cayendo' && this.fase !== 'aire' && this.tiembla <= 0 && this.v <= 0 && this.asienta <= 0;
   }
 
   /** Alguien pasa: `(x, z)` su sitio, `radio` su cuerpo, `paso` a cuánto va y desde cuánto lo tumba. Devuelve cuánto suena, o 0. */
@@ -223,6 +251,7 @@ export class Suelto implements Interactuable {
     if (this.fase === 'cayendo') return 0;
     if (this.fase === 'parado' && rapidez >= tumba) {
       this.fase = 'cayendo';
+      this.sinRumbo = true;
       // Se va hacia donde lo empujo.
       this.hacia = Math.atan2(vx * 0.7 + nx * rapidez * 0.3, vz * 0.7 + nz * rapidez * 0.3);
       this.inclina = 0.12;
@@ -273,15 +302,19 @@ export class Suelto implements Interactuable {
     this.rebotes = 0;
     this.raiz.position.copy(desde);
     this.va.copy(va);
-    this.gira = 9 + Math.random() * 4;
+    // Más fuerte, más vueltas.
+    this.gira = -(5 + Math.random() * 3 + va.length() * 0.55);
+    this.ladea = (Math.random() - 0.5) * 3;
   }
+  private ladea = 0;
 
   /** Un trozo de vuelo. Devuelve contra qué dio, si dio con algo. */
   volar(dt: number, ctx: ContextoJuego): Choque | null {
     const p = this.raiz.position;
     const { va, clase } = this;
-    const radio = clase.radio + 0.02;
+    const radio = clase.radio + HOLGURA;
     this.raiz.rotateX(this.gira * dt);
+    this.raiz.rotateZ(this.ladea * dt);
     const n = Math.max(1, Math.ceil(dt / PASO));
     const h = dt / n;
     for (let i = 0; i < n; i++) {
@@ -289,32 +322,49 @@ export class Suelto implements Interactuable {
       va.y -= GRAVEDAD * h;
       p.addScaledVector(va, h);
       const { entidad } = ctx;
-      if (entidad.fisica && this.rebotes === 0 && p.y - entidad.posicion.y < CUERPO.alto && Math.hypot(p.x - entidad.posicion.x, p.z - entidad.posicion.z) < CUERPO.radio + radio) return 'ella';
+      if (entidad.fisica && this.rebotes === 0 && p.y - entidad.posicion.y < CUERPO.alto && Math.hypot(p.x - entidad.posicion.x, p.z - entidad.posicion.z) < CUERPO.radio + radio) {
+        // Le rebota en el cuerpo y cae a sus pies: no la atraviesa.
+        this.golpe = va.length();
+        va.multiplyScalar(-0.16);
+        return 'ella';
+      }
       if (p.y > CONFIG.alturaTecho - radio) {
         p.y = CONFIG.alturaTecho - radio;
-        va.y = -Math.abs(va.y) * REBOTE;
+        this.golpe = Math.abs(va.y);
+        va.y = -this.golpe * REBOTE;
         return 'algo';
       }
       const muro = this.dueno.choca(p.x, p.y, p.z, radio, ctx);
       if (muro) {
-        // Vuelve por donde vino, con menos: queda del lado de acá.
-        p.addScaledVector(va, -h);
+        // Queda del lado de acá, justo tocándolo.
+        p.x = muro.x;
+        p.z = muro.z;
+        // (Si ya se iba, solo lo estaba rozando.)
         const contra = va.x * muro.nx + va.z * muro.nz;
         if (contra < 0) {
-          va.x -= (1 + REBOTE) * contra * muro.nx;
-          va.z -= (1 + REBOTE) * contra * muro.nz;
+          const { enBlando } = this.dueno;
+          const vuelve = 1 + (enBlando ? REBOTE_BLANDO : REBOTE);
+          va.x -= vuelve * contra * muro.nx;
+          va.z -= vuelve * contra * muro.nz;
+          this.golpe = -contra;
+          // De refilón o ya sin fuerza, resbala: ni suena otra vez ni se rompe.
+          if (this.golpe > ROZA) {
+            va.multiplyScalar(enBlando ? 0.45 : 0.8);
+            return 'algo';
+          }
         }
-        va.multiplyScalar(0.8);
-        return 'algo';
       }
       const suelo = this.dueno.suelo(p.x, antes, p.z, ctx);
       if (p.y - radio <= suelo && va.y < 0) {
         p.y = suelo + radio;
+        this.golpe = -va.y;
         return 'piso';
       }
     }
     return null;
   }
+  /** Lo duro que fue el último golpe (m/s), de frente contra lo que dio. */
+  golpe = 0;
 
   /** Lo que lleva de rapidez (m/s). */
   get impulso(): number {
@@ -324,11 +374,15 @@ export class Suelto implements Interactuable {
   /** Dio en el piso: rebota si todavía trae fuerza; si no, se queda tumbado y rueda lo que le quede. */
   tocarPiso(): void {
     const { va, raiz, clase } = this;
+    const { enBlando } = this.dueno;
     this.rebotes++;
-    if (-va.y > SE_QUEDA && this.rebotes < 5) {
+    if (!enBlando && -va.y > SE_QUEDA && this.rebotes < 5) {
       va.y = -va.y * REBOTE;
       va.x *= 0.62;
       va.z *= 0.62;
+      // Cada golpe le cambia el giro: de punta, de lado, casi nunca igual.
+      this.gira = MathUtils.clamp(this.gira * -(0.45 + Math.random() * 0.5) + (Math.random() - 0.5) * 7, -13, 13);
+      this.ladea = (Math.random() - 0.5) * 9;
       return;
     }
     const suelo = Math.max(0, raiz.position.y - clase.radio - 0.02);
@@ -336,9 +390,13 @@ export class Suelto implements Interactuable {
     this.inclina = Math.PI / 2;
     this.rumbo = Math.atan2(va.x, va.z);
     this.yaw = this.rumbo + Math.PI / 2;
-    // Encima de una mesa no sigue rodando: se caería.
-    this.v = suelo > 0.05 ? 0 : Math.min(1.4, Math.hypot(va.x, va.z) * 0.7);
+    // Encima de una mesa no sigue rodando: se caería. Y en algo blando se hunde donde da.
+    this.v = suelo > 0.05 || enBlando ? 0 : Math.min(1.4, Math.hypot(va.x, va.z) * 0.7);
     raiz.position.y = suelo;
+    this.cupo.set(raiz.position.x, raiz.position.z);
+    // Del giro que traía a quedar tumbado, va; no salta.
+    this.venia.copy(raiz.quaternion).multiply(this.malla.quaternion);
+    this.asienta = 1;
     raiz.quaternion.identity();
     this.colocar(0);
     if (this.v > 0.3) this.rodar();
@@ -358,11 +416,13 @@ export class Suelto implements Interactuable {
     const { sonidos } = this.dueno;
     const { toque, tono, radio, alto, acostado } = this.clase;
     // Entre el zapato y el muro, manda el muro: se queda en el rincón.
-    if (this.apartado) resolverCirculo(p, this.fase === 'parado' ? radio : acostado, ctx.nivel.cajasCercanas(p.x, p.z));
+    if (this.apartado) this.correr(this.fase === 'parado' ? radio : acostado, ctx);
     this.apartado = false;
     if (this.quieto) return;
     this.reloj += dt;
+    if (this.asienta > 0) this.asienta = Math.max(0, this.asienta - dt / ASIENTA);
     if (this.fase === 'cayendo') {
+      if (this.sinRumbo) this.caerDondeQuepa(ctx);
       // Un péndulo al revés: arranca despacio y se desploma. En pasos cortos, igual a 30 que a 144 cuadros.
       const n = Math.ceil(dt * 240);
       for (let i = 0; i < n && this.inclina < Math.PI / 2; i++) {
@@ -375,6 +435,7 @@ export class Suelto implements Interactuable {
         // Desde ahora mi sitio es su centro, no su base (se ve igual: ver `colocar`).
         p.x += Math.sin(this.hacia) * (alto / 2);
         p.z += Math.cos(this.hacia) * (alto / 2);
+        this.correr(acostado, ctx);
         // Rueda de costado: casi en cruz con la dirección en que cayó.
         this.rumbo = this.hacia + this.costado * 1.15;
         sonidos.toque(toque, p, 0.85, 0.82 * tono);
@@ -389,7 +450,7 @@ export class Suelto implements Interactuable {
       this.vuelta += paso / radio;
       this.rumbo += paso / CURVA;
       const antes = { x: p.x, z: p.z };
-      if (resolverCirculo(p, acostado, ctx.nivel.cajasCercanas(p.x, p.z))) {
+      if (this.correr(acostado, ctx)) {
         // Contra algo: vuelve, con mucho menos.
         if (this.v > 0.35) sonidos.toque(toque, p, Math.min(0.5, this.v * 0.4), 0.9 * tono);
         this.rumbo = Math.atan2(p.x - antes.x, p.z - antes.z);
@@ -400,6 +461,43 @@ export class Suelto implements Interactuable {
     }
     if (this.tiembla > 0) this.tiembla = Math.max(0, this.tiembla - dt / 1.1);
     this.colocar(dt);
+  }
+
+  /** De donde cupo hasta donde lo empujaron, sin cruzar nada. Devuelve si algo lo frenó. */
+  private correr(radio: number, ctx: ContextoJuego): boolean {
+    const { cupo } = this;
+    const p = this.raiz.position;
+    const [dx, dz] = [p.x - cupo.x, p.z - cupo.y];
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / TRAMO));
+    const cajas = ctx.nivel.cajasCercanas(cupo.x, cupo.y);
+    let freno = false;
+    p.x = cupo.x;
+    p.z = cupo.y;
+    for (let i = 0; i < n; i++) {
+      p.x += dx / n;
+      p.z += dz / n;
+      freno = resolverCirculo(p, radio, cajas) || freno;
+    }
+    cupo.set(p.x, p.z);
+    return freno;
+  }
+
+  /** Se cae hacia donde lo empujan o, si ahí hay una puerta, un muro o un mueble, hacia el lado libre que le quede más cerca. */
+  private caerDondeQuepa(ctx: ContextoJuego): void {
+    this.sinRumbo = false;
+    const p = this.raiz.position;
+    const { alto, radio } = this.clase;
+    const cajas = ctx.nivel.cajasCercanas(p.x, p.z);
+    const cabe = (hacia: number): boolean => {
+      for (let d = alto * 0.25; d <= alto; d += alto * 0.25) if (puntoDentro(p.x + Math.sin(hacia) * d, p.z + Math.cos(hacia) * d, cajas, radio * 0.5)) return false;
+      return true;
+    };
+    for (let giro = 0; giro < Math.PI; giro += 0.35)
+      for (const lado of [this.costado, -this.costado]) {
+        if (!cabe(this.hacia + giro * lado)) continue;
+        this.hacia += giro * lado;
+        return;
+      }
   }
 
   private colocar(dt: number): void {
@@ -418,6 +516,13 @@ export class Suelto implements Interactuable {
     // Se apoya en su propio grosor.
     malla.position.set(0, Math.sin(Math.abs(angulo)) * this.clase.radio, acostado ? -this.clase.alto / 2 : 0);
     malla.rotateY(this.vuelta);
+    if (this.asienta <= 0) return;
+    // `venia` está en el mundo: lo paso al marco de la raíz, que ya giró, y muevo el centro con él.
+    const k = this.asienta * this.asienta;
+    const suyo = raiz.quaternion.clone().invert().multiply(this.venia);
+    malla.quaternion.slerp(suyo, k);
+    malla.position.set(0, -this.clase.alto / 2, 0).applyQuaternion(malla.quaternion);
+    malla.position.y += this.clase.radio + k * HOLGURA;
   }
 
   callar(): void {

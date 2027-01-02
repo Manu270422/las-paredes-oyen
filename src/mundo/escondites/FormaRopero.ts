@@ -49,6 +49,10 @@ export class FormaRopero implements Forma {
   readonly zona = { alto: 1.9, hondo: 0.55 };
   /** La cabeza le cuelga por delante del cuerpo: más cerca, atravesaba la puerta. */
   readonly puesto = { lejos: 1, costado: 0.44 };
+  /** En el canto de la hoja, delante de la rendija: los dedos me pasan por enfrente. */
+  readonly mano = { alto: 1.22, sale: 0.13, alMedio: 0.95 };
+  /** Por la rendija entra muy poco, y es lo único que se mira. */
+  readonly ojosHechos = 4;
   readonly toque = { id: 'rasguno', volumen: 0.8, tono: 0.7 } as const;
   private hojas: Hoja[] = [];
   private antes: number[] = [];

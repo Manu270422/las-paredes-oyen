@@ -54,6 +54,7 @@ export class EstadoCazando implements EstadoIA {
       entidad.pose = 'quieto';
       entidad.velocidadActual = 0;
       entidad.mirarHacia(j.x, j.z, dt, 6);
+      if (CON_NOVEDADES) ctx.jugador.refugio?.ceder?.(entidad, ctx, dt);
       return;
     }
     // A quien está del otro lado de una puerta con llave no lo siento por cercanía: solo lo oigo.

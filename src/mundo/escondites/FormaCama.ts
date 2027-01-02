@@ -35,7 +35,11 @@ export class FormaCama implements Forma {
   /** Los listones, en sombra. */
   readonly interior: Mesh;
   readonly zona = { alto: 0.75, hondo: 1 };
-  readonly puesto = { lejos: 0.55, costado: 0 };
+  readonly puesto = { lejos: 0.62, costado: 0 };
+  /** Sobre el colchón, junto a la orilla. */
+  readonly mano = { alto: 0.52, sale: -0.1, alMedio: 0.3 };
+  /** Aquí abajo no hay ninguna luz cerca: con lo de la mesa, sus piernas a medio metro se perdían en lo negro (M40). */
+  readonly ojosHechos = 4;
   readonly toque = { id: 'crujido_madera', volumen: 0.8, tono: 1.3 } as const;
   private hundido = 0;
 

@@ -48,6 +48,8 @@ export interface Refugio {
   quizaSeVe?(x: number, y: number, z: number): boolean;
   /** Ella está escuchando a pocos metros: le quedan `resta` segundos de paciencia. Lo que haga aquí mientras tanto (M39). */
   rondar?(entidad: Entidad, ctx: ContextoJuego, resta: number, dt: number): void;
+  /** Ya me descubrió y se va a lanzar (es el aviso de siempre): si tapa la única salida, se echa atrás y deja un paso (M40). */
+  ceder?(entidad: Entidad, ctx: ContextoJuego, dt: number): void;
   /** Segundos de más entre que me descubre y se me echa encima: lo que tardo en salir de aquí (M39). */
   readonly demora?: number;
   /** Dejo todo como estaba (morir, cargar, cambiar de piso, volver al menú). Se puede llamar dos veces. */

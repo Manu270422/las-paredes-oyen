@@ -33,6 +33,7 @@ export class Vidrios {
   private readonly pedazos: Pedazo[] = [];
   private siguiente = 0;
   private quedan = 0;
+  private libre: (x: number, z: number) => boolean = () => true;
   private readonly m = new Matrix4();
   private readonly t = new Vector3();
   private readonly dq = new Quaternion();
@@ -50,8 +51,8 @@ export class Vidrios {
     this.malla.frustumCulled = false;
   }
 
-  /** `impulso`: con cuánta fuerza dio (m/s). `suelo`: a qué altura caen los pedazos (m). */
-  romper(p: Vector3, impulso: number, suelo: number): void {
+  /** `impulso`: con cuánta fuerza dio (m/s). `suelo`: a qué altura caen los pedazos (m). `libre`: ¿cabe uno ahí? */
+  romper(p: Vector3, impulso: number, suelo: number, libre: (x: number, z: number) => boolean): void {
     const fuerza = Math.min(2.2, 0.7 + impulso * 0.18);
     for (let i = 0; i < POR_BOTELLA; i++) {
       const k = this.siguiente++ % (POR_BOTELLA * BOTELLAS);
@@ -69,6 +70,7 @@ export class Vidrios {
     }
     this.malla.count = Math.min(this.siguiente, POR_BOTELLA * BOTELLAS);
     this.quedan = DURAN;
+    this.libre = libre;
     this.manchas.push({ x: p.x, y: suelo, z: p.z, callada: 0 });
     if (this.manchas.length > BOTELLAS) this.manchas.shift();
     this.pintar(0);
@@ -96,7 +98,15 @@ export class Vidrios {
     this.pedazos.forEach((e, i) => {
       if (!e.quieto) {
         e.v.y -= 9.8 * dt;
+        const { x, z } = e.p;
         e.p.addScaledVector(e.v, dt);
+        if (dt > 0 && !this.libre(e.p.x, e.p.z)) {
+          // Da contra la puerta o el muro donde se rompió: se queda de este lado.
+          e.p.x = x;
+          e.p.z = z;
+          e.v.x *= -0.25;
+          e.v.z *= -0.25;
+        }
         this.dq.setFromEuler(new Euler(e.giro.x * dt, e.giro.y * dt, e.giro.z * dt));
         e.q.multiply(this.dq);
         if (e.p.y <= e.suelo && e.v.y < 0) {

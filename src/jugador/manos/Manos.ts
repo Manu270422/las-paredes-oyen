@@ -62,12 +62,14 @@ const AURICULAR = { sitio: new Vector3(0.012, 0.04, -0.015), giro: new Euler(0.9
 
 /** Lo que hace la mano abierta y cuánto se queda (s). La cerradura de la calle la retiene hasta que cede o la suelto. */
 type Gesto = 'empuja' | 'tira' | 'toma' | 'forcejea' | 'abre' | 'lanza' | 'deja';
-const DURA: Record<Gesto, number> = { empuja: 0.4, tira: 0.5, toma: 0.36, forcejea: 0.6, abre: 0.72, lanza: 0.34, deja: 0.42 };
+const DURA: Record<Gesto, number> = { empuja: 0.4, tira: 0.5, toma: 0.36, forcejea: 0.6, abre: 0.72, lanza: 0.3, deja: 0.42 };
 /** Lo que se queda la mano donde estaba lo que voy a llevar, antes de traerlo (s). */
 const COGIDO = 0.16;
 
 /** Lo que llevo en la izquierda (M39): dónde va la mano y cómo se tuerce, con el pulgar arriba (marco de la cámara). */
 const LLEVA = { sitio: new Vector3(-0.16, -0.12, -0.44), giro: new Euler(0.25, -0.3, 0, 'YXZ'), antebrazo: 1.35 };
+/** Con el brazo atrás para lanzarlo (M40): cuánto se corre de ahí, y cuánto se echa atrás la muñeca. */
+const ATRAS = { va: new Vector3(-0.055, 0.115, 0.1), muneca: 0.62 };
 /**
  * Por dónde se coge cada cosa, medido sobre el modelo: `sitio`, el hueco del puño (marco de la mano); `alto`, a qué altura de la cosa (m);
  * `puno`, cuánto se cierra. La botella, por el cuello, colgando: es lo que cabe en una mano, y no se lleva como un garrote.
@@ -190,7 +192,8 @@ export class Manos {
   private readonly p = new Vector3();
 
   constructor(private readonly juego: JuegoConManos, opciones?: Partial<Opciones>) {
-    this.opciones = { ver: false, grabadora: false, liviano: false, ...(opciones ?? leerJSON<Opciones>(CLAVE)) };
+    // Lo que guardó el panel del creador solo vale donde existe el panel: en otra compilación mandaría más que Ajustes → Video (M40).
+    this.opciones = { ver: false, grabadora: false, liviano: false, ...(opciones ?? (import.meta.env.DEV ? leerJSON<Opciones>(CLAVE) : null)) };
     juego.ctx.ajustes.suscribir(() => this.refrescar());
     this.refrescar();
   }
@@ -325,6 +328,8 @@ export class Manos {
     // `mano`: lo toqué yo, con una pulsación. (Lo que se mueve solo, o por ella, no lo trae.)
     // La cuenta solo sube: la chispa de una palanca que llega cuando ya toco otra cosa trae un número menor.
     if (r.mano === undefined || r.mano <= this.hecho) return;
+    // Lo que ya lancé suena allá (`entorno`), por mi gesto: la mano no va a buscarlo.
+    if (r.causa === 'otro' && r.origen === 'entorno') return;
     this.hecho = r.mano;
     const enfocado = this.juego.interaccion.enfocado as Pieza | null;
     if (r.causa === 'mueble') return this.alcanzar(enfocado?.hacia === 0 ? 'empuja' : 'tira', r, enfocado && cogerPieza(enfocado));
@@ -647,16 +652,21 @@ export class Manos {
     p.x += -corre * CORRIENDO.x - agacha * AGACHADO.x * 0.5 - cerca * PEGADO.x;
     p.y += corre * CORRIENDO.y + agacha * AGACHADO.y + cerca * PEGADO.y;
     p.z += corre * CORRIENDO.z + agacha * AGACHADO.z + cerca * PEGADO.z - Math.sin(this.fase) * 0.017 * corre * this.quieto;
+    // El brazo atrás: sube junto a la cabeza y, con toda la fuerza, no se queda quieto del todo.
+    const atras = this.juego.ctx.nivel.sueltos?.impulso ?? 0;
+    p.addScaledVector(ATRAS.va, atras);
+    p.y += Math.sin(this.antes * 31) * 0.0016 * atras * atras * this.quieto;
     p.multiply(this.escala);
     if (lee > 0.001) p.lerp(this.lectura.borde('izquierdo', this.juego.ctx.camara, this.v).add(HOJA.sitio), suave(lee));
     // De donde venga (de tomar algo, de una puerta), va; no salta.
     if (this.llega) this.lugar.copy(p);
-    else this.lugar.lerp(p, 1 - Math.exp(-16 * dt));
+    else this.lugar.lerp(p, 1 - Math.exp(-(atras > 0 ? 24 : 16) * dt));
     this.llega = false;
+    this.echa = hacia(this.echa, atras, 22, dt);
     mano.raiz.position.set(this.lugar.x - abajo * 0.1, this.lugar.y - abajo * 0.32, this.lugar.z + abajo * 0.14);
     const { giro } = LLEVA;
     const k = suave(lee);
-    mano.raiz.rotation.set(MathUtils.lerp(giro.x, HOJA.giro.x, k) + abajo * 0.5 + this.cabeceo, MathUtils.lerp(giro.y, HOJA.giro.y, k), MathUtils.lerp(giro.z, HOJA.giro.z, k) - this.alabeo, 'YXZ');
+    mano.raiz.rotation.set(MathUtils.lerp(giro.x, HOJA.giro.x, k) + abajo * 0.5 + this.cabeceo + this.echa * ATRAS.muneca, MathUtils.lerp(giro.y, HOJA.giro.y, k), MathUtils.lerp(giro.z, HOJA.giro.z, k) - this.alabeo, 'YXZ');
     this.vuelta = hacia(this.vuelta, MathUtils.lerp(LLEVA.antebrazo, HOJA.antebrazo, k), 14, dt);
     mano.raiz.rotateOnAxis(ANTEBRAZO, this.vuelta);
     this.puno = hacia(this.puno, MathUtils.lerp(this.coge.puno, HOJA.puno, k), 18, dt);
@@ -786,11 +796,14 @@ export class Manos {
       vuelta = sacude * 0.17;
       p.z += Math.abs(sacude) * 0.006;
     } else if (gesto === 'lanza') {
-      // Ya salió de la mano: el brazo termina el movimiento y se abre.
-      const sale = suave(t / 0.09);
-      p.set(-0.19 + sale * 0.07, -0.05 + sale * 0.03 - va * 0.05, -0.36 - sale * 0.24);
-      agarra = 0.9 - suave(t / 0.05) * 0.9;
-      cabeceo = 0.75 - sale * 0.75;
+      // Ya salió de la mano: de atrás hacia adelante, se abre, y el brazo cae por su propio peso. La muñeca no pasa de la horizontal:
+      // con los dedos hacia abajo, el antebrazo quedaba a la altura de los ojos y la manga tapaba media pantalla.
+      const sale = suave(t / 0.07);
+      const cae = suave((t - 0.08) / 0.22);
+      p.set(-0.2 + sale * 0.09, -0.02 - sale * 0.055 - cae * 0.13, -0.36 - sale * 0.22 + cae * 0.1);
+      agarra = 0.9 - suave(t / 0.05) * 0.9 + cae * 0.3;
+      cabeceo = 0.9 - sale * 0.52 - cae * 0.1;
+      this.echa = 0;
     } else if (gesto === 'deja') {
       // Baja con ella, la suelta y vuelve vacía.
       agarra = 0.9 - suave((t - 0.12) / 0.1) * 0.9;
@@ -842,6 +855,8 @@ export class Manos {
     if (mano.llave) mano.llave.visible = false;
   }
   private vuelta = 0;
+  /** Cuánto está echada atrás la muñeca para lanzar. */
+  private echa = 0;
   private puno = 0;
   private pinza = 0;
 

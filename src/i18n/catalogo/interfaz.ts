@@ -32,10 +32,16 @@ const NOVEDADES: Record<string, string> = {
     'You see your hands: the flashlight, the recorder and whatever you touch. They’re only visual: they don’t change the light, the sounds or what it hears. On Low quality they use a lighter model.',
   'Recoger la botella': 'Pick up the bottle',
   'Recoger la lata': 'Pick up the can',
-  'Con {senuelo} lo lanzas: suena donde cae. Agachado, lo dejas en el piso sin ruido.':
-    'Throw it with {senuelo}: it makes noise where it lands. While crouching, you set it down quietly.',
-  'Con una botella o una lata en la mano, el señuelo la lanza; agachado, la deja en el piso sin ruido. Los escondites (una mesa cubierta, una cama, un ropero abierto) se usan con interactuar.':
-    'With a bottle or a can in hand, the decoy button throws it; while crouching, you set it down quietly. Hiding spots (a covered table, a bed, an open wardrobe) use the interact button.',
+  'Con {senuelo} lo lanzas: suena donde cae. Si lo mantienes, llega más lejos. Agachado, lo dejas en el piso sin ruido.':
+    'Throw it with {senuelo}: it makes noise where it lands. Hold it to throw farther. While crouching, you set it down quietly.',
+  'El botón de la cinta ahora lanza: suena donde cae. Si lo mantienes, llega más lejos. Agachado, lo dejas en el piso sin ruido.':
+    'The tape button now throws: it makes noise where it lands. Hold it to throw farther. While crouching, you set it down quietly.',
+  'Lanzar; si lo mantienes, más lejos': 'Throw; hold to throw farther',
+  'Suelta para lanzar': 'Release to throw',
+  'Dejar sin ruido': 'Set down quietly',
+  'En la escalera, no.': 'Not on the stairs.',
+  'Con una botella o una lata en la mano, el señuelo la lanza (si lo mantienes, más lejos); agachado, la deja en el piso sin ruido. Los escondites (una mesa cubierta, una cama, un ropero abierto) se usan con interactuar.':
+    'With a bottle or a can in hand, the decoy button throws it (hold it to throw farther); while crouching, you set it down quietly. Hiding spots (a covered table, a bed, an open wardrobe) use the interact button.',
   'Aquí no hay dónde dejarlo.': 'There’s nowhere to put it down here.',
   'Dejas la botella atrás.': 'You leave the bottle behind.',
   'Dejas la lata atrás.': 'You leave the can behind.',

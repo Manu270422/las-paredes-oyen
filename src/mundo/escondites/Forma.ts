@@ -63,8 +63,15 @@ export interface Forma {
   readonly interior: Object3D | null;
   /** Lo que se toca: hasta qué altura (m), y qué parte del fondo del mueble (si tiene puertas, por detrás de ellas). */
   readonly zona: { readonly alto: number; readonly hondo: number };
-  /** Dónde se para ella si se acerca: a cuánto del borde, y corrida cuánto de en medio (0: enfrente). En metros. */
+  /**
+   * Dónde se para ella si se acerca: a cuánto del borde, y corrida cuánto de en medio (0: enfrente). En metros. Es lo que su cuerpo necesita
+   * por delante: inclinada sobre él, la cabeza y los brazos le llegan casi a un metro (M40).
+   */
   readonly puesto: { readonly lejos: number; readonly costado: number };
+  /** Dónde pone la mano: a qué altura, cuánto sobresale ahí del borde (m), y cuánto se va hacia el medio (0: enfrente de ella; 1: del todo). */
+  readonly mano: { readonly alto: number; readonly sale: number; readonly alMedio: number };
+  /** Cuánto más claro acabo viendo con los ojos hechos a lo oscuro de aquí. */
+  readonly ojosHechos: number;
   /** Lo que suena si ella lo toca. */
   readonly toque: { readonly id: IdSonido; readonly volumen: number; readonly tono: number };
   /** Desde el centro hasta mis ojos, por ese lado (m). */
